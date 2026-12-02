@@ -1430,6 +1430,7 @@ Din cele 30 de puncte ale analizei, 14 sunt rezolvate, 6 parțial, iar 10 rămâ
 2. **Baza:** Firebase (Firestore) nu poate găzdui schema; s-a ales Supabase (9.25). Autorul a creat proiectul și a dat parola bazei. Schema a fost pusă din `schema.sql`, prin SQL Editor, din Chrome.
 3. **Reparațiile și îmbunătățirile** (9.26, 9.27), fiecare cu testul ei. Testele au ajuns la **146**: criptografie 56, API 29, server 47 (37 pe PostgreSQL), site 14.
 4. **Folosirea reală:** serverul pe Supabase, un scrutin simulat înainte și unul după optimizare (măsurătorile), apoi site-ul în Chrome: lista scrutinelor din Supabase, verificarea publică în browser (16 fire, 1,3 s) și procesul-verbal cu anul.
+5. **CI-ul după PR #6:** pe GitHub, CI-ul rulează testele de două ori (o dată la push, o dată pentru PR). Una dintre rulări a picat la testul „o tranzacție întreruptă de server”, cealaltă a trecut. Cauza era în test, nu în server. Testul începea să aștepte eroarea tranzacției abia după ce primea răspunsul la `pg_terminate_backend`, iar pe Linux eroarea sosea uneori înainte. Node raportează o promisiune respinsă pe care încă n-o așteaptă nimeni ca eroare netratată („unhandled rejection”) și pică testul. Eroarea s-a reprodus local, cu aceeași stivă, întârziind răspunsul cu 500 ms. Testul a fost reparat în PR #7: le așteaptă pe amândouă deodată, cu `Promise.all`, și verifică și mesajul erorii.
 
 ---
 

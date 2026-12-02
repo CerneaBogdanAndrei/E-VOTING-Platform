@@ -102,9 +102,13 @@ describe('backend: baza de date ca în producție (Supabase)', { skip: !availabl
     const db = new Database({ databaseUrl: TEST_DB } as AppConfig)
     try {
       const running = db.transaction((client) => client.query('SELECT pg_sleep(30)'))
-      const pid = await runningPid('SELECT pg_sleep')
-      await sql('SELECT pg_terminate_backend($1)', [pid])
-      await assert.rejects(running)
+      // Le așteptăm pe amândouă deodată: eroarea tranzacției poate sosi înaintea răspunsului la
+      // pg_terminate_backend (pe Linux se întâmplă), iar o promisiune respinsă pe care încă n-o
+      // așteaptă nimeni e raportată de Node ca eroare netratată și pică testul.
+      await Promise.all([
+        assert.rejects(running, /terminating connection|Connection terminated/),
+        runningPid('SELECT pg_sleep').then((pid) => sql('SELECT pg_terminate_backend($1)', [pid])),
+      ])
       // bazinul a renunțat la conexiunea moartă și deschide alta
       assert.equal((await db.query<{ x: number }>('SELECT 1 AS x')).rows[0].x, 1)
       assert.equal((await db.transaction((client) => client.query<{ x: number }>('SELECT 2 AS x'))).rows[0].x, 2)
