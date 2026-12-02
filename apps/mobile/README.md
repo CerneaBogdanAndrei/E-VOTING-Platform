@@ -16,7 +16,7 @@ Pe telefon, `EXPO_PUBLIC_API_URL` trebuie să fie IP-ul calculatorului din rețe
 | Folder / fișier | Ce conține |
 | --- | --- |
 | `app.json`, `metro.config.js`, `plugins/` | Configurarea Expo, Metro (urmărește și `packages/`), pluginul de împachetare Android. |
-| `src/app/` | Ecranele (Expo Router): `index.tsx` (lista scrutinelor), `scrutin/[id]/` (`index`, `inregistrare`, `ocr`, `nfc`, `vot`, `confirmare`, `verifica`), `_layout.tsx`. |
+| `src/app/` | Ecranele (Expo Router): `index.tsx` (lista scrutinelor), `scrutin/[id]/` (`index`, `inregistrare`, `ocr`, `nfc`, `vot` (cu recuperarea chitanței dacă răspunsul la vot se pierde), `confirmare`, `verifica`), `_layout.tsx`. |
 | `src/components/ui/` | O componentă per fișier: `Screen`, `Card`, `Button`, `Tag`, `Notice`, `Field`, `Typography`, `ModeBanner`, `Loading`. |
 | `src/components/election/` | `VoterSteps`, `PrimaryAction`, `CandidateList`, `ResultCard`, `IntervalNote` („votul se închide peste…”). |
 | `src/components/identity/` | `MrzSummary`, `ModeTabs`, `KeyValueRow`. |

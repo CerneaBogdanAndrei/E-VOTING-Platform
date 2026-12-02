@@ -40,6 +40,17 @@ Alte valori din raportul pentru 10.000:
 - pachetul public de audit (`audit-bundle`): 21,7 MB;
 - durata totală a simulării: ~13 minute.
 
+### Cu baza pe Supabase (2 decembrie)
+
+Același simulator, cu serverul pe calculator și baza pe Supabase, în Irlanda (40 de alegători, câte 4 deodată; `docs/evaluare/supabase-02-dec.json`). Fiecare drum până la bază durează ~55 ms, deci aici contează câte drumuri face serverul cât timp un scrutin e blocat. Măsurat înainte și după ce votul a trecut de la 6 la 4 drumuri sub blocare, iar înregistrarea la blocare partajată:
+
+| Ce s-a măsurat | Înainte | După |
+| --- | --- | --- |
+| Voturi procesate pe secundă | 1,53 | 2,71 |
+| Trimiterea unui vot, dus-întors (media) | 873 ms | 555 ms |
+| Înregistrarea, dus-întors (media) | 1.123 ms | 416 ms |
+| Rezultatul exact, verificatorul trece | da | da |
+
 ### Cum citești coloanele din fișierele JSON
 
 | Câmp | Ce înseamnă |
@@ -76,11 +87,11 @@ assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1)
 
 | Suită | Câte teste | Ce verifică |
 | --- | --- | --- |
-| `packages/crypto` | 54 | JSON canonic, HMAC (cu vectorul oficial RFC 4231), ElGamal, adunarea criptotextelor, baby-step giant-step, buletine valide, toate tipurile de buletine invalide (vot 2, vot −1, două voturi, niciun vot, dovezi copiate din alt scrutin, buletin copiat de alt alegător), Benaloh (inclusiv datele incomplete), trustees care trișează, verificatorul pe 13 tipuri de manipulare (inclusiv ore greșite), verificarea în paralel pe fire reale (raport identic), intrările malformate, cheile Ed25519 de ordin mic. |
-| `packages/api` | 27 | Acordul numeralelor și duratele în română, CNP (și lista CSV), MRZ (exemplele oficiale ICAO, buletinul vechi, CEI, zgomot de OCR), DG1 și, pe serverul simulat, un scrutin complet, re-înregistrarea, votul alb, modificarea și ștergerea, intervalul, uneltele de test și membrii comisiei. |
-| `apps/backend` | 33 | Opțiunile SSL ale conexiunii (3 teste, fără bază). Pe un PostgreSQL real: tot fluxul, token-uri greșite, import și după deschidere, re-înregistrare, NFC (cip valid, DG1 modificat, CSCA străin, semnătură alterată), autentificare, buletine invalide, două voturi simultane, board-ul append-only și paginat, trustee care trișează, verificatorul, căutarea CNP-urilor în toată baza (nu trebuie să existe niciunul), un administrator care modifică board-ul direct în bază, jurnalul de audit; intervalul (vot înainte de deschidere, 16 voturi simultane cu ore crescătoare, închiderea automată); membrii comisiei și rolurile, modificare/ștergere, votul alb, scoaterea din lista de eligibili, scrutinul „doar NFC”; limitarea de rată; CLI-urile reale, ca procese separate (și verificarea pe două fire). |
-| `apps/web` | 11 | Site-ul întreg, într-un browser simulat (jsdom), pe backend-ul simulat: lista scrutinelor, căutarea pe board (fără alarma falsă), Benaloh, verificatorul public, procesul-verbal, închiderea cu confirmare, token-urile trustees, scoaterea din listă, „doar NFC”. |
-| **Total** | **125** | |
+| `packages/crypto` | 56 | JSON canonic, HMAC (cu vectorul oficial RFC 4231), ElGamal, adunarea criptotextelor, baby-step giant-step, buletine valide, toate tipurile de buletine invalide (vot 2, vot −1, două voturi, niciun vot, dovezi copiate din alt scrutin, buletin copiat de alt alegător), Benaloh (inclusiv datele incomplete), trustees care trișează, verificatorul pe 15 tipuri de manipulare (inclusiv ore greșite, opțiuni inventate în rezultat, scrutin fără trustees), verificarea în paralel pe fire reale (raport identic), intrările malformate, cheile Ed25519 de ordin mic. |
+| `packages/api` | 29 | Acordul numeralelor, duratele și data cu anul, în română; chitanța recuperată după credential; CNP (și lista CSV), MRZ (exemplele oficiale ICAO, buletinul vechi, CEI, zgomot de OCR), DG1 și, pe serverul simulat, un scrutin complet, re-înregistrarea, votul alb, modificarea și ștergerea, intervalul, uneltele de test și membrii comisiei. |
+| `apps/backend` | 47 | Fără bază (10): opțiunile conexiunii (SSL, `DATABASE_PASSWORD`, adresa copiată greșit, mărimea bazinului), scriptul `sql/schema.sql` la zi, `/health` cu baza căzută. Pe un PostgreSQL real (37): scriptul SQL creează exact schema migrărilor, migrări simultane, conexiuni tăiate din bază (libere și în plină tranzacție), înregistrări simultane, o parolă cu caractere speciale; apoi Pe un PostgreSQL real: tot fluxul, token-uri greșite, import și după deschidere, re-înregistrare, NFC (cip valid, DG1 modificat, CSCA străin, semnătură alterată), autentificare, buletine invalide, două voturi simultane, board-ul append-only (și `TRUNCATE`, rezultatul, decriptările) și paginat, chitanța recuperată după credential, trustee care trișează, verificatorul, căutarea CNP-urilor în toată baza (nu trebuie să existe niciunul), un administrator care modifică board-ul direct în bază, jurnalul de audit; intervalul (vot înainte de deschidere, 16 voturi simultane cu ore crescătoare, închiderea automată); membrii comisiei și rolurile, modificare/ștergere, votul alb, scoaterea din lista de eligibili, scrutinul „doar NFC”; limitarea de rată; CLI-urile reale, ca procese separate (și verificarea pe două fire). |
+| `apps/web` | 14 | Site-ul întreg, într-un browser simulat (jsdom), pe backend-ul simulat: lista scrutinelor, căutarea pe board (fără alarma falsă), Benaloh, verificatorul public, procesul-verbal (cu anul), închiderea cu confirmare, token-urile trustees, scoaterea din listă, „doar NFC” (și la modificare), token-ul comisiei verificat o dată, eroarea de rețea care nu deloghează. |
+| **Total** | **146** | |
 
 ### Cum rulezi testele pe PC
 
@@ -102,7 +113,7 @@ Fără `TEST_DATABASE_URL`, testele de server apar ca „sărite” (`SKIP`), nu
 
 ### Pe GitHub
 
-La fiecare `git push`, `ci.yml` rulează linterul, verificarea formatării și aceleași 125 de teste pe serverele GitHub, cu un PostgreSQL pornit ca serviciu. Pe pagina proiectului, la **Actions**, vezi ✓ sau ✗ pentru fiecare push.
+La fiecare `git push`, `ci.yml` rulează linterul, verificarea formatării și aceleași 146 de teste pe serverele GitHub, cu un PostgreSQL pornit ca serviciu. Pe pagina proiectului, la **Actions**, vezi ✓ sau ✗ pentru fiecare push.
 
 ### Testul reparat recent
 

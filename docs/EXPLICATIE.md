@@ -151,6 +151,12 @@ Din punctele slabe găsite de analiză (`ANALIZA.md`) s-au rezolvat cele mai imp
 - **Calitate:** `prettier` și `oxlint` la rădăcină, pași noi în CI, formatările comune mutate în `packages/api/src/format.ts`, CLI-urile testate ca procese separate. Testele au crescut de la 78 la 93, apoi la 125 după a doua verificare (verificarea în paralel, reparațiile găsite în Chrome, scoaterea din lista de eligibili, testele site-ului, „doar NFC”, procesul-verbal; vezi `GHID-COMPLET.md`, 9.15–9.24).
 - **La verificarea finală (18 nov.)** s-au reparat două probleme: ora primirii se ia acum după blocarea board-ului (altfel două voturi simultane puteau intra în ordinea inversă orelor, iar verificatorul ar fi raportat fals o manipulare) și verificarea de sănătate a containerului backend folosește `127.0.0.1` (cu `localhost`, Docker îl marca „unhealthy”). Apoi tot sistemul a fost pornit cu Docker Compose și un scrutin complet a trecut prin HTTPS.
 
+## Pasul 13. Baza pe Supabase, reparații și îmbunătățiri (2 dec. 2026)
+
+- **Baza de date online, pe Supabase** (nu pe Firebase: Firestore nu e SQL, iar integritatea votului stă în `UNIQUE`, chei străine, blocări și trigger-e). Schema e pusă din `apps/backend/sql/schema.sql`, toată schema într-un script generat din migrări (`npm run sql -w @evoting/backend`) și verificat de teste. Serverul s-a legat prin Session pooler, iar un scrutin simulat complet a trecut de verificator.
+- **Reparații:** serverul se oprea dacă pica o conexiune la bază; migrările foloseau un lock nesigur prin pooler; „Modifică scrutinul” pierdea „doar NFC”; panoul comisiei reverifica token-ul la fiecare pagină și deloga la orice eroare de rețea; două goluri în verificator; procesul-verbal fără an; cardul verde pe mobil la o verificare picată; Compose fără `DATABASE_CA`.
+- **Adăugate:** migrarea `005_append_only.sql`, `/health` cu baza, recuperarea chitanței după credential, `DATABASE_PASSWORD` și `DATABASE_POOL_MAX`, mai puține drumuri până la bază cât timp scrutinul e blocat (pe Supabase: 1,53 → 2,71 buletine/s). Testele: 146. Detalii în `GHID-COMPLET.md`, 9.25–9.28.
+
 ---
 
 # Partea II: fiecare fișier, pe rând
@@ -184,7 +190,7 @@ Din punctele slabe găsite de analiză (`ANALIZA.md`) s-au rezolvat cele mai imp
 
 | Fișier | Ce face |
 | --- | --- |
-| `ci.yml` | La fiecare push, pe serverele GitHub: instalează tot, rulează linterul și verificarea formatării, cele 125 de teste (cu un PostgreSQL pornit ca serviciu; 11 dintre ele folosesc site-ul într-un browser simulat), construiește tot și rulează `npm audit`; separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
+| `ci.yml` | La fiecare push, pe serverele GitHub: instalează tot, rulează linterul și verificarea formatării, cele 146 de teste (cu un PostgreSQL pornit ca serviciu; 14 dintre ele folosesc site-ul într-un browser simulat), construiește tot și rulează `npm audit`; separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
 | `android-apk.yml` | Construiește APK-ul. Pornește când se modifică aplicația mobilă sau pachetele comune, sau manual (Actions → Android APK → Run workflow). Pașii: Node 22 și Java 17, construirea pachetelor comune, `expo prebuild` (generează proiectul Android), `gradlew assembleRelease` (compilează; doar arm64, ca fișierul să fie mai mic), apoi copierea APK-ului în `apk/`, încărcarea lui ca artifact și commit-ul pe branch. Câmpul opțional `api_url` leagă APK-ul de un server real. |
 
 ## `packages/crypto/`: criptografia
@@ -326,7 +332,7 @@ Exportă tot ce folosesc celelalte pachete.
 
 ### `test/`
 
-54 de teste, câte un fișier pe temă:
+56 de teste, câte un fișier pe temă:
 
 | Fișier | Ce verifică |
 | --- | --- |
@@ -334,7 +340,7 @@ Exportă tot ce folosesc celelalte pachete.
 | `elgamal.test.ts` | Decriptare corectă, randomizare (același vot dă criptotexte diferite), proprietatea homomorfă, BSGS. |
 | `ballot.test.ts` | Buletin corect acceptat; respinse: vot 2, vot −1, suma 2, suma 0, „viclean” +2/−1, dovezi refolosite în alt scrutin, buletin copiat de alt credential, criptotext înlocuit, formă greșită; Benaloh. |
 | `trustee.test.ts` | Dovada cheii legată de scrutin și trustee, chei invalide, cheie secretă nepotrivită, decriptarea cere toți trustees, trustee care trișează. |
-| `verifier.test.ts` | 13 tipuri de manipulare (buletin modificat, hash-uri refăcute, ordine schimbată, buletin șters, vot adăugat, vot dublu, decriptare modificată, rezultat falsificat, agregat greșit, istorie rescrisă, cheie fără dovadă, ore în afara ordinii sau a intervalului), scrutin încă deschis, progresul raportat. |
+| `verifier.test.ts` | 15 tipuri de manipulare (buletin modificat, hash-uri refăcute, ordine schimbată, buletin șters, vot adăugat, vot dublu, decriptare modificată, rezultat falsificat, rezultat cu o opțiune inventată sau dublată, scrutin fără trustees, agregat greșit, istorie rescrisă, cheie fără dovadă, ore în afara ordinii sau a intervalului), scrutin încă deschis, progresul raportat. |
 | `parallel.test.ts` | Verificarea pe `worker_threads` reale dă exact raportul de pe un fir (și cu buletine trișate), ordinea rezultatelor, agregatul pe bucăți, un fir căzut, o intrare malformată, auditul Benaloh cu date incomplete, cheile Ed25519 de ordin mic. |
 | `helpers.ts` | `simulateElection` (un scrutin complet fără server), `testKey` și `forgeBallot` (buletin „trișat”). |
 
@@ -365,9 +371,9 @@ Numele pachetului (`@evoting/crypto`), comenzile `build` și `test` și setăril
 | `src/identity/mrz.ts` | Parserul MRZ: curăță textul OCR, recunoaște TD1 (CEI), TD2 (buletinul vechi) și TD3 (pașaport), verifică cifrele de control ICAO și reconstituie CNP-ul. |
 | `src/identity/mrz-build.ts` | `buildTd1`, `buildTd2`: MRZ-uri de test pentru demonstrații, teste și cipuri simulate. |
 | `src/identity/dg1.ts` | DG1 e structura `61 { 5F1F <MRZ> }`: scoate MRZ-ul din DG1 (și invers, pentru teste), base64 ↔ octeți. |
-| `src/voter.ts` | Pașii alegătorului: `authenticate`, `prepareBallot`, `submitBallot`, `verifyOwnBallot`. |
-| `src/format.ts` | Etichetele și formatările comune site-ului și aplicației: stări, metode, niveluri, roluri, „Vot alb”, date, hash-uri, procente, durate, poziția față de interval (`intervalPhase`). |
-| `test/cnp.test.ts`, `mrz.test.ts`, `dg1.test.ts`, `mock.test.ts`, `format.test.ts` | 25 de teste: acordul numeralelor și duratele în română, lista CSV de CNP-uri, scoaterea din lista de eligibili pe backend-ul simulat, CNP, exemplele oficiale ICAO, buletinul vechi, CEI, zgomot OCR, DG1 și, pe backend-ul simulat, un scrutin complet verificat de verificatorul public, re-înregistrarea, votul alb, modificarea și ștergerea, intervalul, uneltele de test și membrii. |
+| `src/voter.ts` | Pașii alegătorului: `authenticate`, `prepareBallot`, `submitBallot`, `recoverReceipt` (chitanța unui vot ajuns pe board al cărui răspuns s-a pierdut), `verifyOwnBallot`. |
+| `src/format.ts` | Etichetele și formatările comune site-ului și aplicației: stări, metode, niveluri, roluri, „Vot alb”, date (scurte și, pentru procesul-verbal, cu anul: `formatFullDateTime`), hash-uri, procente, durate, poziția față de interval (`intervalPhase`). |
+| `test/cnp.test.ts`, `mrz.test.ts`, `dg1.test.ts`, `mock.test.ts`, `format.test.ts` | 29 de teste: acordul numeralelor, duratele și data cu anul, în română; chitanța recuperată după credential; lista CSV de CNP-uri, scoaterea din lista de eligibili pe backend-ul simulat, CNP, exemplele oficiale ICAO, buletinul vechi, CEI, zgomot OCR, DG1 și, pe backend-ul simulat, un scrutin complet verificat de verificatorul public, re-înregistrarea, votul alb, modificarea și ștergerea, intervalul, uneltele de test și membrii. |
 
 ## `apps/backend/`: serverul
 
@@ -390,9 +396,13 @@ Un folder per modul; `src/app.module.ts` le enumeră.
 | `migrations/001_init.sql` | Creează cele **nouă tabele** (DOCUMENTATIE §7.1) și **trigger-ul** care interzice `UPDATE` și `DELETE` pe `ballots`, adică board-ul append-only. Constrângerile `UNIQUE` garantează o înregistrare per persoană și un vot per credential chiar și la cereri simultane. |
 | `migrations/002_rls.sql` | Row Level Security pe toate tabelele, ca API-ul REST public al Supabase să nu vadă nimic. |
 | `migrations/003_settings_members_challenges.sql` | Coloana `candidates.kind` (votul alb) și tabelele `commission_members` (membrii comisiei, cu hash-ul token-ului și rolul) și `auth_challenges` (provocările de autentificare), cu Row Level Security. |
-| `src/db/database.service.ts` | Conexiunea la PostgreSQL (un pool de 20 de conexiuni), cu ajutorul `transaction(...)` (BEGIN … COMMIT, ROLLBACK la eroare) și `isUniqueViolation`. |
-| `src/db/pg-options.ts` | Opțiunile de conexiune: SSL automat pentru bazele care nu sunt locale, verificarea certificatului cu `DATABASE_CA` și avertismentul când lipsește. |
-| `src/db/migrate.ts` | Aplică fișierele din `migrations/` o singură dată, în ordine, cu un lacăt ca două instanțe să nu migreze simultan. |
+| `migrations/004_require_nfc.sql` | Coloana `elections.require_nfc`: setarea „doar NFC”. |
+| `migrations/005_append_only.sql` | `TRUNCATE` oprit pe board; decriptările parțiale și rezultatul devin append-only; funcțiile trigger-elor cu `search_path` fix (cerința Security Advisor-ului din Supabase). |
+| `sql/schema.sql` | Toată schema într-un singur script, de lipit în SQL Editor-ul Supabase: migrările în ordine, notate în `schema_migrations`, într-o tranzacție. Generat de `src/db/schema-sql.ts` (`npm run sql`). |
+| `src/db/database.service.ts` | Conexiunea la PostgreSQL (un pool de 20 de conexiuni, `DATABASE_POOL_MAX`), cu ajutorul `transaction(...)` (BEGIN … COMMIT, ROLLBACK la eroare) și `isUniqueViolation`. Ascultă erorile conexiunilor, ca o conexiune căzută (pooler-ul Supabase, rețeaua) să nu oprească procesul. |
+| `src/db/pg-options.ts` | Opțiunile de conexiune: SSL automat pentru bazele care nu sunt locale, verificarea certificatului cu `DATABASE_CA` și avertismentul când lipsește; `DATABASE_PASSWORD`, mesaje clare pentru o adresă copiată greșit, `poolSize`, numele `evoting-backend`. |
+| `src/db/migrate.ts` | Aplică fișierele din `migrations/` o singură dată, în ordine, fiecare în tranzacția ei, cu un lacăt de tranzacție ca două instanțe să nu migreze simultan (merge și prin pooler-ul Supabase). |
+| `src/db/schema-sql.ts`, `schema-sql-cli.ts` | Construiesc `sql/schema.sql` din migrări (`npm run sql`). |
 | `src/db/migrate-cli.ts` | Același lucru, rulat din linia de comandă. |
 
 ### Securitate comună
@@ -412,17 +422,17 @@ Un folder per modul; `src/app.module.ts` le enumeră.
 | Fișier | Ce face |
 | --- | --- |
 | `src/elections/elections.controller.ts` | Toate rutele `/elections/...`: le leagă de servicii și pune protecțiile (rolul din comisie, token de trustee sau limita strictă). Ruta `board/page` e declarată înaintea lui `board/:hash`. |
-| `src/elections/elections.repository.ts` | **Citirile publice**: `list`, `get`, `board`, `boardPage` (cele mai noi primele), `findBallot`, `head`, `registrations`, `tally`, `result`, `auditBundle` (dintr-un singur instantaneu consistent al bazei). Tot aici: `lock` (`SELECT … FOR UPDATE` pe rândul scrutinului, care serializează schimbările de stare și adăugările pe board) și `params` (cheia, numărul de candidați, starea și intervalul). |
+| `src/elections/elections.repository.ts` | **Citirile publice**: `list`, `get`, `board`, `boardPage` (cele mai noi primele), `findBallot`, `head`, `registrations`, `tally`, `result`, `auditBundle` (dintr-un singur instantaneu consistent al bazei). Tot aici: `lock` (`SELECT … FOR UPDATE` pe rândul scrutinului, care serializează schimbările de stare și adăugările pe board; `FOR SHARE` la înregistrare), `castState` (la vot, într-o singură interogare: înregistrat, a votat, ultima intrare), `findByCredential` (chitanța pierdută) și `params` (cheia, numărul de candidați, starea și intervalul). |
 | `src/elections/elections.service.ts` | **Acțiunile comisiei**: `create` (validare, scrutin, candidați și vot alb, trustees cu token-uri hash-uite), `update` și `remove` (doar în `draft`), `importEligible` (CSV → doar HMAC-uri, în grupuri de 1.000, în `draft` sau `open`), `open` (cere toate cheile, lista nevidă și `closesAt` în viitor), `close` (calculează și publică agregatul), `closeExpired` (scrutinele ajunse la `closesAt`). |
 | `src/elections/auto-close.service.ts` | Închiderea automată: la fiecare `AUTO_CLOSE_INTERVAL_MS` (implicit un minut) cheamă `closeExpired`; în jurnal, actorul e `server`. |
 | `src/elections/election.rows.ts` | Rândurile din PostgreSQL și transformarea lor în obiectele din contract; `candidateRows` (votul alb ultimul); `slug` pentru ID-ul scrutinului. |
 | `src/trustees/trustees.service.ts` | `byToken` (serverul păstrează doar SHA-256 al token-ului) și `submitKey`: verifică dovada Schnorr, salvează Yᵢ și, după ultimul trustee, publică Y. |
-| `src/registration/registration.service.ts` | `registerOcr` (CNP validat) și `registerNfc` (DG1 + SOD → Passive Authentication → MRZ → CNP), apoi `register`: HMAC(CNP), eligibilitate, **re-înregistrarea** (dacă persoana n-a votat și noul nivel de încredere nu e mai mic, credentialul vechi și provocările lui se șterg), inserare, erori „există deja” traduse. În jurnal nu intră HMAC-ul. |
+| `src/registration/registration.service.ts` | `registerOcr` (CNP validat) și `registerNfc` (DG1 + SOD → Passive Authentication → MRZ → CNP), apoi `register`: HMAC(CNP), blocarea partajată a scrutinului (înregistrările merg în paralel), eligibilitatea, **re-înregistrarea** (dacă persoana n-a votat și noul nivel de încredere nu e mai mic, credentialul vechi și provocările lui se șterg), inserare, erori „există deja” traduse. În jurnal nu intră HMAC-ul. |
 | `src/auth/auth.service.ts` | `challenge` (nonce de 32 de octeți, valabil 2 minute, în tabela `auth_challenges`) și `verify` (`DELETE … RETURNING`, semnătura, apoi sesiunea). Provocarea se consumă la prima încercare. |
 | `src/auth/auth.controller.ts` | Rutele `/auth/challenge` și `/auth/verify`. |
-| `src/ballots/ballots.service.ts` | `cast`: sesiunea, buletinul reconstruit din câmpurile cunoscute, intervalul scrutinului, semnătura și dovezile verificate **în afara tranzacției**, apoi, cu scrutinul blocat, starea, înregistrarea, votul anterior, **ora primirii luată acum** (`boardTime`: niciodată mai devreme decât intrarea anterioară) și verificată din nou față de interval, intrarea legată de cea precedentă și codul de urmărire. |
+| `src/ballots/ballots.service.ts` | `cast`: sesiunea, buletinul reconstruit din câmpurile cunoscute, intervalul scrutinului, semnătura și dovezile verificate **în afara tranzacției**, apoi, cu scrutinul blocat, starea și (într-o singură interogare) înregistrarea, votul anterior și ultima intrare, **ora primirii luată acum** (`boardTime`: niciodată mai devreme decât intrarea anterioară) și verificată din nou față de interval, intrarea legată de cea precedentă și codul de urmărire. |
 | `src/tally/tally.service.ts` | Decriptarea parțială a unui trustee, verificată față de agregat; după ultimul, `publishResult`: totalurile, rândul din `results`, starea `tallied`. |
-| `src/system/system.controller.ts` | `/health`. |
+| `src/system/system.controller.ts` | `/health`, care verifică și baza de date (503 dacă nu răspunde în 5 s, fără detalii în răspuns). |
 
 ### NFC
 
@@ -438,37 +448,39 @@ Un folder per modul; `src/app.module.ts` le enumeră.
 | --- | --- |
 | `Dockerfile`, `docker-entrypoint.sh` | Imaginea serverului. La pornire, dacă `GENERATE_TEST_PKI=true`, generează PKI-ul de test (doar pentru demo). |
 | `test/helpers.ts` | Golește baza de test, pornește serverul real pe un port liber, clienți cu și fără token de comisie, `rejects` (verifică un `ApiError` cu codul așteptat). |
-| `test/election-flow.e2e.test.ts` | 16 teste, tot fluxul: crearea scrutinului și token-urile; cheile trustees (token greșit, dovadă falsă); importul eligibililor (doar HMAC-uri în bază, și după deschidere); înregistrarea OCR și re-înregistrarea; înregistrarea NFC (cip valid acceptat; respinse: DG1 modificat, CSCA străin, semnătură alterată; NFC neînlocuibil prin OCR); votul, autentificarea și buletinele invalide; votul dublu simultan; trigger-ul append-only; paginarea; închiderea, trustee-ul care trișează și rezultatul; verificatorul; căutarea CNP-urilor în toată baza; un administrator care modifică board-ul direct în bază; jurnalul de audit. |
+| `test/election-flow.e2e.test.ts` | 17 teste, tot fluxul: crearea scrutinului și token-urile; cheile trustees (token greșit, dovadă falsă); importul eligibililor (doar HMAC-uri în bază, și după deschidere); înregistrarea OCR și re-înregistrarea; înregistrarea NFC (cip valid acceptat; respinse: DG1 modificat, CSCA străin, semnătură alterată; NFC neînlocuibil prin OCR); votul, autentificarea și buletinele invalide; votul dublu simultan; trigger-ele append-only (și `TRUNCATE`); paginarea; închiderea, trustee-ul care trișează și rezultatul; rezultatul și decriptările care nu se mai pot modifica din bază; chitanța recuperată după credential; verificatorul; căutarea CNP-urilor în toată baza; un administrator care modifică board-ul direct în bază; jurnalul de audit. |
 | `test/interval.e2e.test.ts` | 5 teste: vot înainte de deschidere, deschidere cu închiderea în trecut, 16 voturi simultane cu ore crescătoare care trec de verificator, ceasuri diferite pe instanțe (`boardTime`), închiderea automată. |
-| `test/commission.e2e.test.ts` | 3 teste: membrii comisiei și rolurile (observatorul doar citește, revocarea, numele în jurnal), modificarea și ștergerea doar în configurare, votul alb. |
-| `test/rate-limit.e2e.test.ts` | 3 teste: ghicirea token-ului comisiei e oprită cu 429, rutele publice nu sunt afectate, `/health`. |
+| `test/commission.e2e.test.ts` | 5 teste: membrii comisiei și rolurile (observatorul doar citește, revocarea, numele în jurnal), modificarea și ștergerea doar în configurare, votul alb, scoaterea din lista de eligibili, scrutinul „doar NFC”. |
+| `test/rate-limit.e2e.test.ts` | 3 teste: ghicirea token-ului comisiei e oprită cu 429, rutele publice nu sunt afectate, `/health` (și baza). |
+| `test/database.e2e.test.ts` | 6 teste „ca în producție”: `sql/schema.sql` creează exact schema migrărilor; trei migrări deodată; conexiuni libere și o tranzacție tăiate din bază (`pg_terminate_backend`); înregistrări simultane; o parolă cu caractere speciale prin `DATABASE_PASSWORD`. |
 | `test/cli.e2e.test.ts` | 1 test: CLI-urile reale rulate ca procese separate (keygen cu și fără parolă, status, decrypt refuzat înainte de închidere și fără parolă, decrypt reușit, verificarea online și offline, pe unul și pe două fire, un fișier Benaloh incomplet cu codul 2, codul de ieșire la un hash publicat greșit). |
-| `test/pg-options.test.ts` | 3 teste fără bază de date: SSL-ul conexiunii (`sslmode`, `DATABASE_SSL`, `DATABASE_CA`). |
+| `test/pg-options.test.ts` | 6 teste fără bază de date: SSL-ul conexiunii (`sslmode`, `DATABASE_SSL`, `DATABASE_CA`), `DATABASE_PASSWORD`, adresa copiată greșit din Supabase, `DATABASE_POOL_MAX`. |
+| `test/schema-sql.test.ts`, `test/health.test.ts` | 2 + 2 teste fără bază: `sql/schema.sql` la zi cu migrările; `/health` cu baza indisponibilă (503) și disponibilă. |
 
 ## `apps/web/`: site-ul
 
 | Fișier | Ce face |
 | --- | --- |
 | `src/main.tsx` | Punctul de intrare: pornește React și încarcă `styles/index.css`. |
-| `src/App.tsx` | Lista paginilor și adresele lor. |
+| `src/App.tsx` | Lista paginilor și adresele lor; paginile comisiei sunt sub o singură rută `comisie`, învelită într-un singur `AdminGate`. |
 | `src/api/index.ts` | Alege clientul: real dacă există `VITE_API_URL`, simulat altfel. |
 | `src/api/admin.ts` | Ține token-ul comisiei în `sessionStorage` (se pierde la închiderea tab-ului), oferă ieșirea din cont, identitatea autentificată (`useAdmin`) și `canEdit` (doar rolul `comisie` vede butoanele care schimbă ceva). |
 | `src/api/config.ts` | Citește `VITE_API_URL`. |
 | `src/components/layout/Layout.tsx` | Bara de sus: logo, meniu (Scrutine, Comisie, Cum funcționează) și modul (simulat sau URL-ul serverului). |
-| `src/components/layout/AdminGate.tsx` | Ecranul de login al comisiei. Verifică token-ul (rădăcină sau de membru) prin `/admin/check`, pune numele și rolul în context și abia apoi arată paginile comisiei. |
+| `src/components/layout/AdminGate.tsx` | Ecranul de login al comisiei. Verifică token-ul (rădăcină sau de membru) prin `/admin/check`, o singură dată pentru tot panoul, pune numele și rolul în context și abia apoi arată paginile comisiei. Token-ul se uită doar la 401; la o eroare de rețea apare „Încearcă din nou”. |
 | `src/components/ui/` | Componente mici, una per fișier: `StatusBadge`, `Hash` (hash scurtat, la click se copiază întreg), `Stat`, `Countdown` („se închide peste…”), `Feedback` (`Loading`, `ErrorBox`, `Message`). |
 | `src/pages/Home.tsx` | Lista scrutinelor, cu numărul de opțiuni (și „+ vot alb”) și cât mai e până la deschidere sau închidere. |
 | `src/pages/About.tsx` | Explicația pentru public, cu formule. |
 | `src/pages/commission/CommissionList.tsx` | Tabelul scrutinelor pentru comisie; cine e autentificat și cu ce rol. |
-| `src/pages/commission/CommissionNew.tsx`, `CommissionEdit.tsx` | Crearea unui scrutin și modificarea lui în configurare. |
+| `src/pages/commission/CommissionNew.tsx`, `CommissionEdit.tsx` | Crearea unui scrutin și modificarea lui în configurare (inclusiv „doar NFC”). |
 | `src/pages/commission/ElectionForm.tsx` | Formularul comun: titlu, interval, candidați (cu reordonare), votul alb, „doar NFC”, trustees (doar la creare). |
-| `src/pages/election/ProcesVerbal.tsx` | Procesul-verbal de tipărit: date generale, participare, rezultat, hash-ul board-ului, verificarea rulată din pagină, semnăturile; stilurile de tipărire în `styles/print.css`. |
+| `src/pages/election/ProcesVerbal.tsx` | Procesul-verbal de tipărit: date generale (datele cu anul), participare, rezultat, hash-ul board-ului, verificarea rulată din pagină, semnăturile; stilurile de tipărire în `styles/print.css`. |
 | `src/pages/commission/CommissionElection.tsx` | Pagina unui scrutin pentru comisie: starea, ceasul, modifică/șterge (în configurare), deschide/închide, trustees, opțiunile; restul în `parts/`. Observatorii văd tot, fără butoane. |
 | `src/pages/commission/CommissionMembers.tsx` | Membrii comisiei: creare (token afișat o dată), listă, revocare. |
 | `src/pages/commission/parts/` | `Steps` (etapele), `TrusteeTokens` (comenzile afișate o dată), `EligibleImport` (CSV-ul, și cu votul deschis), `BoardHead` (hash-ul de publicat independent), `AuditLog` (jurnalul, cu închiderea automată marcată), `MockToolsPanel` (uneltele de test, doar în mod simulat). |
 | `src/pages/election/ElectionPublic.tsx` | Pagina publică: statisticile, ceasul și cele cinci tab-uri. |
 | `src/pages/election/tabs/` | `BoardTab` (căutarea codului verifică local hash-urile; board-ul pe pagini de câte 50), `ResultTab` (votul alb separat), `VerificationTab` (verificatorul cu bară de progres și raport), `BenalohTab` (auditul unui buletin), `ParametersTab` (și felul înregistrării: OCR și NFC sau doar NFC). |
-| `vitest.config.ts`, `tsconfig.test.json`, `test/` | Cele 11 teste automate ale site-ului (Vitest, jsdom, Testing Library), pe backend-ul simulat: paginile publice și panoul comisiei. |
+| `vitest.config.ts`, `tsconfig.test.json`, `test/` | Cele 14 teste automate ale site-ului (Vitest, jsdom, Testing Library), pe backend-ul simulat: paginile publice și panoul comisiei. |
 | `src/lib/format.ts`, `src/lib/useAsync.ts` | Formatările (re-exportate din `@evoting/api`) și încărcarea asincronă a datelor în pagini. |
 | `src/lib/verify-workers.ts`, `src/lib/verify.worker.ts` | Verificarea publică în paralel, pe Web Workers (câte unul pe nucleu, cel mult 16). |
 | `src/lib/trusteeTokens.ts` | Token-urile trustees păstrate în `sessionStorage` până când comisia confirmă că le-a transmis; fișierul `.txt` cu comenzile. |
@@ -498,9 +510,9 @@ Un folder per modul; `src/app.module.ts` le enumeră.
 | `src/app/scrutin/[id]/inregistrare.tsx` | Alegerea între scanare și NFC (la un scrutin „doar NFC”, doar NFC, cu explicația de ce), plus explicația re-înregistrării (alt telefon, înainte de vot). |
 | `src/app/scrutin/[id]/ocr.tsx` | Trei moduri: Cameră (fotografie, OCR nativ, parsare MRZ), Text MRZ (introdus de mână sau „buletin de test”) și Doar CNP; apoi generează credentialul și se înregistrează. |
 | `src/app/scrutin/[id]/nfc.tsx` | CAN-ul (6 cifre), apoi „Citește cipul” (modulul nativ) sau „Simulează citirea cipului” (fără modul nativ, în mod simulat). Trimite DG1 și SOD la server. |
-| `src/app/scrutin/[id]/vot.tsx` | Alegerea candidatului, criptarea pe telefon, confirmarea, auditul Benaloh (recriptare după audit), trimiterea. |
+| `src/app/scrutin/[id]/vot.tsx` | Alegerea candidatului, criptarea pe telefon, confirmarea, auditul Benaloh (recriptare după audit), trimiterea; dacă răspunsul se pierde, dar votul e pe board, chitanța se recuperează după credential. |
 | `src/app/scrutin/[id]/confirmare.tsx` | Codul de urmărire, cu buton de copiere. |
-| `src/app/scrutin/[id]/verifica.tsx` | Caută codul pe board și recalculează local hash-urile; pentru buletinul propriu compară și cu amprenta păstrată. |
+| `src/app/scrutin/[id]/verifica.tsx` | Caută codul pe board și recalculează local hash-urile; pentru buletinul propriu compară și cu amprenta păstrată; o nepotrivire apare cu roșu. |
 | `modules/evoting-nfc/` | Modulul nativ NFC, în Kotlin (detaliat mai jos). |
 | `modules/evoting-ocr/` | Modulul nativ OCR, în Kotlin (detaliat mai jos). |
 | `AGENTS.md` | Îndrumări generice pentru unelte AI, venite cu șablonul Expo. |

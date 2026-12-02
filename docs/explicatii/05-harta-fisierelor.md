@@ -109,30 +109,34 @@ E-VOTING-Platform
 | `src/identity/mrz.ts` | Citește MRZ-ul (TD1, TD2, TD3), verifică cifrele de control și reconstituie CNP-ul. |
 | `src/identity/mrz-build.ts` | Construiește MRZ-uri de test (buletin vechi, CEI). |
 | `src/identity/dg1.ts` | Scoate MRZ-ul din DG1-ul citit de pe cip. |
-| `src/voter.ts` | Pașii alegătorului: autentificare, criptare, trimitere, verificare. |
+| `src/voter.ts` | Pașii alegătorului: autentificare, criptare, trimitere, chitanța recuperată după credential, verificare. |
 | `src/format.ts` | Etichetele și formatările comune site-ului și aplicației (stări, date, durate, „Vot alb”, cât mai e din interval). |
 | `src/index.ts` | Exportă tot. |
-| `test/cnp.test.ts`, `mrz.test.ts`, `dg1.test.ts`, `mock.test.ts`, `format.test.ts` | 27 de teste: CNP (și lista CSV), MRZ, DG1, formatările în română și scrutine complete pe serverul simulat (inclusiv re-înregistrare, vot alb, interval, membri, scoaterea din lista de eligibili, „doar NFC”). |
+| `test/cnp.test.ts`, `mrz.test.ts`, `dg1.test.ts`, `mock.test.ts`, `format.test.ts` | 29 de teste (și chitanța recuperată, data cu anul): CNP (și lista CSV), MRZ, DG1, formatările în română și scrutine complete pe serverul simulat (inclusiv re-înregistrare, vot alb, interval, membri, scoaterea din lista de eligibili, „doar NFC”). |
 | `README.md` | Harta pachetului. |
 
 ## `apps/backend/`: serverul
 
 | Fișier | Ce face |
 | --- | --- |
-| `.env` | Secretele serverului pentru `npm run dev`: `DATABASE_URL` (Supabase), `CNP_HMAC_KEY`, `ADMIN_TOKEN`. Nu intră în Git. |
+| `.env` | Secretele serverului pentru `npm run dev`: `DATABASE_URL` și `DATABASE_PASSWORD` (Supabase), `CNP_HMAC_KEY`, `ADMIN_TOKEN`, `SESSION_SECRET`. Nu intră în Git. |
 | `.env.example` | Modelul, fără secrete. |
 | `Dockerfile` | Rețeta imaginii Docker a serverului. |
 | `docker-entrypoint.sh` | La pornirea containerului, generează certificatele de test dacă e cerut. |
 | `migrations/001_init.sql` | Creează cele nouă tabele și trigger-ul care interzice modificarea board-ului. |
 | `migrations/002_rls.sql` | Activează Row Level Security pe toate tabelele (blochează API-ul public Supabase). |
 | `migrations/003_settings_members_challenges.sql` | Votul alb (`candidates.kind`), membrii comisiei și provocările de autentificare în bază. |
+| `migrations/004_require_nfc.sql` | Setarea „doar NFC”. |
+| `migrations/005_append_only.sql` | `TRUNCATE` oprit pe board; rezultatul și decriptările parțiale nu se mai pot modifica sau șterge. |
+| `sql/schema.sql` | Toată schema într-un singur script, de lipit în SQL Editor-ul Supabase (generat cu `npm run sql`). |
 | `src/main.ts` | Pornește serverul. |
 | `src/app.ts` | Aplică migrările, construiește aplicația Nest, adaugă antetele de securitate (`helmet`) și CORS. |
 | `src/app.module.ts` | Leagă controllerele, serviciile și limitarea de rată; comentariul de sus e harta modulelor. |
 | `src/config.ts` | Citește și verifică variabilele de mediu. |
-| `src/db/database.service.ts` | Conexiunea la bază și tranzacțiile. |
-| `src/db/pg-options.ts` | Pornește SSL pentru bazele online (Supabase) și avertizează dacă certificatul nu se verifică. |
-| `src/db/migrate.ts` | Aplică migrările o singură dată, în ordine. |
+| `src/db/database.service.ts` | Conexiunea la bază și tranzacțiile; o conexiune căzută nu oprește serverul. |
+| `src/db/pg-options.ts` | Pornește SSL pentru bazele online (Supabase) și avertizează dacă certificatul nu se verifică; parola separat (`DATABASE_PASSWORD`), mărimea bazinului (`DATABASE_POOL_MAX`). |
+| `src/db/migrate.ts` | Aplică migrările o singură dată, în ordine, cu un lock de tranzacție. |
+| `src/db/schema-sql.ts`, `schema-sql-cli.ts` | Fac `sql/schema.sql` din migrări (`npm run sql`). |
 | `src/db/migrate-cli.ts` | Același lucru, din linia de comandă (`npm run migrate`). |
 | `src/common/security.ts` | Token-uri aleatoare, comparație în timp constant, sesiunile alegătorilor. |
 | `src/common/throttle.ts` | Limita strictă de rată (30 de cereri pe minut). |
@@ -142,7 +146,7 @@ E-VOTING-Platform
 | `src/admin/members.service.ts` | Membrii comisiei: creare, listă, revocare. |
 | `src/audit/audit.service.ts` | Scrie și citește jurnalul de audit. |
 | `src/elections/elections.controller.ts` | Rutele `/elections/...`. |
-| `src/elections/elections.repository.ts` | Citirile publice (lista, scrutinul, board-ul, rezultatul, pachetul de audit) și blocarea rândului scrutinului. |
+| `src/elections/elections.repository.ts` | Citirile publice (lista, scrutinul, board-ul, căutarea după cod sau după credential, rezultatul, pachetul de audit) și blocarea rândului scrutinului (exclusivă sau partajată). |
 | `src/elections/elections.service.ts` | Acțiunile comisiei: creare, modificare, ștergere, import eligibili, deschidere, închidere. |
 | `src/elections/auto-close.service.ts` | Închide singur scrutinele ajunse la ora închiderii. |
 | `src/elections/election.rows.ts` | Rândurile din bază transformate în obiectele din contract. |

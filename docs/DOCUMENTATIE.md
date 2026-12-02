@@ -62,11 +62,11 @@ Limitări asumate (din plan): rezistența la constrângere și la cumpărarea vo
 Toate componentele vorbesc doar cu backend-ul. O dovadă generată pe telefon e verificată de **exact același cod** pe server, în browser și în verificatorul CLI.
 
 ```
-packages/crypto/     ElGamal pe ristretto255, dovezi ZK, board, numărare, verificatorul public, verificarea în paralel (+ 54 de teste)
+packages/crypto/     ElGamal pe ristretto255, dovezi ZK, board, numărare, verificatorul public, verificarea în paralel (+ 56 de teste)
 packages/api/        contractul HTTP (contract/), clientul (client/), backend-ul simulat (mock/), CNP, MRZ, DG1 (identity/),
-                     formatările comune (format.ts) (+ 27 de teste)
+                     formatările comune (format.ts) (+ 29 de teste)
 apps/backend/        NestJS + PostgreSQL, un folder per modul: admin, elections, trustees, registration, auth, ballots,
-                     tally, nfc, audit, system (+ 30 de teste e2e și 3 fără bază)
+                     tally, nfc, audit, system; migrations/ și sql/schema.sql (+ 37 de teste e2e și 10 fără bază)
 apps/web/            panoul comisiei (scrutine, membri) și pagina publică: board, rezultat, verificare publică, audit Benaloh
 apps/mobile/         aplicația alegătorului (Expo + Expo Router) și modulele native modules/evoting-nfc, modules/evoting-ocr
 tools/trustee/       CLI: generarea cheii xᵢ (opțional criptată cu parolă), decriptarea parțială
@@ -107,7 +107,7 @@ Tehnologiile, conform planului:
 npm install                 # instalează toate pachetele monorepo-ului (fără aplicația mobilă)
 npm run build               # construiește pachetele, backend-ul, CLI-urile și site-ul
 npm run lint && npm run format:check
-npm test                    # 54 + 27 de teste unitare, 33 pentru server (30 end-to-end pe PostgreSQL), 11 pentru site (Vitest)
+npm test                    # 56 + 29 de teste unitare, 47 pentru server (37 end-to-end pe PostgreSQL), 14 pentru site (Vitest)
 ```
 
 Testele end-to-end folosesc baza `postgres://evoting:evoting@localhost:5432/evoting_test`, sau variabila `TEST_DATABASE_URL`. Dacă baza nu e disponibilă, sunt sărite cu un mesaj. Testele **golesc** baza la fiecare rulare. Cel mai simplu, cu Docker:
@@ -150,6 +150,8 @@ Apoi îndrepți clienții spre server:
 - web: `VITE_API_URL=http://localhost:3000` în `apps/web/.env.local`, apoi `npm run dev -w @evoting/web`;
 - mobil: `EXPO_PUBLIC_API_URL=http://<IP-ul calculatorului>:3000` în `apps/mobile/.env.local`. Pe telefon, `localhost` e telefonul însuși.
 
+Cu baza pe **Supabase**: tabelele se creează lipind `apps/backend/sql/schema.sql` în SQL Editor (sau le creează serverul la pornire), iar în `.env` intră adresa Session pooler-ului, `DATABASE_PASSWORD`, `DATABASE_SSL=on` și `DATABASE_POOL_MAX=10` (pașii în `GHID-COMPLET.md`, 10.6).
+
 Variabilele de mediu ale serverului (`apps/backend/src/config.ts`):
 
 | Variabila | Implicit | Rol |
@@ -162,6 +164,7 @@ Variabilele de mediu ale serverului (`apps/backend/src/config.ts`):
 | `AUTO_CLOSE_INTERVAL_MS` | 60000 | Cât de des închide serverul scrutinele ajunse la `closesAt` (0 = deloc). |
 | `TRUST_PROXY` | 0 | Numărul de proxy-uri din față (Caddy = 1), ca IP-ul real să vină din `X-Forwarded-For`. |
 | `DATABASE_SSL`, `DATABASE_CA` | automat, – | SSL spre bază (pornit implicit pentru servere nelocale); cu CA-ul dat, certificatul bazei se verifică. |
+| `DATABASE_PASSWORD`, `DATABASE_POOL_MAX` | –, 20 | Parola bazei separat de adresă (fără codificarea caracterelor speciale); câte conexiuni ține serverul (10 pe Supabase gratuit). |
 | `PORT`, `NODE_ENV` | 3000, – | Portul; `production` pornește avertismentele de configurare. |
 
 ### 3.5 Docker Compose (cu HTTPS)
@@ -480,7 +483,7 @@ Fiecare eroare are un loc exact: „buletinul #42”, „trustee-ul t2, candidat
 
 ### 7.1 Cele unsprezece tabele (`apps/backend/migrations/`)
 
-Migrarea `001_init.sql` creează primele nouă tabele și trigger-ul append-only, `002_rls.sql` pornește Row Level Security, iar `003_settings_members_challenges.sql` adaugă coloana `candidates.kind` și tabelele `commission_members` și `auth_challenges`. Migrările se aplică automat la pornire, o singură dată fiecare (`schema_migrations`).
+Migrarea `001_init.sql` creează primele nouă tabele și trigger-ul append-only, `002_rls.sql` pornește Row Level Security, `003_settings_members_challenges.sql` adaugă coloana `candidates.kind` și tabelele `commission_members` și `auth_challenges`, `004_require_nfc.sql` adaugă setarea „doar NFC”, iar `005_append_only.sql` oprește `TRUNCATE` pe board și face append-only și decriptările parțiale și rezultatul. Migrările se aplică automat la pornire, o singură dată fiecare (`schema_migrations`, cu un lock de tranzacție, deci merg și prin pooler-ul Supabase). Toată schema, într-un singur script de lipit în SQL Editor-ul Supabase, e `apps/backend/sql/schema.sql` (generat cu `npm run sql -w @evoting/backend`; un test verifică să fie identic cu migrările).
 
 | Tabelă | Conținut | Observații |
 | --- | --- | --- |
@@ -489,9 +492,9 @@ Migrarea `001_init.sql` creează primele nouă tabele și trigger-ul append-only
 | `trustees` | nume, hash-ul token-ului, Yᵢ, dovada Schnorr | niciodată xᵢ |
 | `eligible_voters` | `cnp_hmac` | populată la import |
 | `registrations` | `cnp_hmac` (unic), credential (unic), metodă, nivel de încredere | singura legătură cu identitatea e HMAC-ul |
-| `ballots` | criptotexte, dovezi, semnătură, ballot_hash, prev_hash, hash, received_at | append-only (trigger), un vot per credential |
-| `partial_decryptions` | Dᵢⱼ și dovezile | un rând per trustee |
-| `results` | totaluri, număr de buletine | public |
+| `ballots` | criptotexte, dovezi, semnătură, ballot_hash, prev_hash, hash, received_at | append-only (trigger-e pentru `UPDATE`, `DELETE`, `TRUNCATE`), un vot per credential |
+| `partial_decryptions` | Dᵢⱼ și dovezile | un rând per trustee; append-only |
+| `results` | totaluri, număr de buletine | public; append-only |
 | `audit_log` | actor, acțiune, payload, oră | acțiunile comisiei (cu numele membrului), ale trustees și ale serverului |
 | `commission_members` | nume, rol (`comisie` / `observator`), hash-ul token-ului, data revocării | token-ul în clar se arată o singură dată |
 | `auth_challenges` | credentialul, nonce-ul, expirarea | provocările de autentificare, consumate la prima folosire |
@@ -501,7 +504,7 @@ Migrarea `001_init.sql` creează primele nouă tabele și trigger-ul append-only
 | Metodă | Rută | Cine | Protecție |
 | --- | --- | --- | --- |
 | GET | `/elections`, `/elections/:id` | oricine | – |
-| GET | `/elections/:id/board`, `/board/page?page=&size=`, `/board/:hash`, `/board-head` | oricine | – |
+| GET | `/elections/:id/board`, `/board/page?page=&size=`, `/board/:hash`, `/board/credential/:cheie`, `/board-head` | oricine | – |
 | GET | `/elections/:id/registrations`, `/tally`, `/result`, `/audit-bundle` | oricine | – |
 | POST | `/elections` (cu `allowBlank`, `requireNfc`) | comisia | rolul `comisie` |
 | PATCH, DELETE | `/elections/:id` (doar în `draft`) | comisia | rolul `comisie` |
@@ -514,7 +517,7 @@ Migrarea `001_init.sql` creează primele nouă tabele și trigger-ul append-only
 | POST | `/elections/:id/register/ocr`, `/register/nfc` | aplicația | limită strictă |
 | POST | `/auth/challenge`, `/auth/verify` | aplicația | limită strictă |
 | POST | `/elections/:id/ballots` | aplicația | sesiune semnată |
-| GET | `/health` | monitorizare | – |
+| GET | `/health` (verifică și baza; 503 dacă nu răspunde) | monitorizare | – |
 
 Limitarea de rată:
 
@@ -536,6 +539,8 @@ Limitarea de rată:
 | Rezultatul | publicat automat după ultima decriptare; starea devine `tallied` |
 
 Politica de revot (întrebare deschisă în plan) e implementată ca **un singur vot per credential**.
+
+Serializarea: votul, deschiderea, închiderea și modificarea listei blochează exclusiv rândul scrutinului (`FOR UPDATE`); înregistrarea îl blochează partajat (`FOR SHARE`), deci înregistrările unor persoane diferite merg în paralel. Sub blocare, votul face 4 drumuri până la bază (blocarea, o singură citire pentru înregistrat / a votat / ultima intrare, inserarea, COMMIT), ceea ce contează cu o bază la distanță (Supabase, §10.2).
 
 Răspunsurile au antetele de securitate puse de `helmet` (HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, fără `X-Powered-By`).
 
@@ -598,11 +603,11 @@ Rezultate obținute la rulare:
 
 | Suită | Teste | Ce acoperă |
 | --- | --- | --- |
-| `packages/crypto` | 54 | Pe fișiere: `encoding` (JSON canonic, HMAC cu vectorul RFC 4231, hex strict), `elgamal` (criptare, randomizare, homomorfism, BSGS), `ballot` (buletine valide, toate tipurile de buletine invalide, refolosirea dovezilor, forma, Benaloh), `trustee` (chei, decriptare, trustee care trișează), `verifier` (13 tipuri de manipulare, inclusiv ore în afara ordinii sau a intervalului, scrutin deschis, progres), `parallel` (raport identic pe `worker_threads` reale, inclusiv cu buletine trișate; ordinea rezultatelor; agregatul pe bucăți; fir căzut; intrare malformată; Benaloh cu date incomplete; chei Ed25519 de ordin mic) |
-| `packages/api` | 27 | `format` (și procentele cu virgulă), `mock` (și scrutinul „doar NFC”), (acordul numeralelor, duratele, faza intervalului), `cnp` (validare, format, generator), `mrz` (exemplele ICAO TD1 și TD2, buletin vechi, CEI, zgomot OCR, text fără MRZ), `dg1` (împachetare, DG1 invalid, base64), `mock` (scoaterea din lista de eligibili, scrutin complet, scrutinele de demonstrație, re-înregistrare, vot alb, modificare și ștergere, interval și închidere automată, uneltele de test și membrii) |
-| `apps/backend` | 33 | `pg-options` (3, fără bază: SSL-ul conexiunii). Pe PostgreSQL real: `election-flow.e2e` (16: tot fluxul, token-uri, import și după deschidere, re-înregistrare, NFC cu PKI de test, autentificare, buletine invalide, vot dublu simultan, trigger append-only, paginare, agregat, trustee care trișează, verificatorul, CNP absent din bază, manipulare directă în bază, jurnal de audit), `interval.e2e` (5: vot înainte de deschidere, deschidere după închidere, 16 voturi simultane cu ore crescătoare, ceasuri diferite, închiderea automată), `commission.e2e` (5: membri și roluri, modificare și ștergere, vot alb, scoaterea din lista de eligibili, scrutinul „doar NFC” cu un cip de test), `rate-limit.e2e` (3) și `cli.e2e` (1: `evoting-trustee` cu cheie criptată și necriptată, `evoting-verify` online și offline, pe unul și pe două fire, un fișier Benaloh incomplet, ca procese separate) |
+| `packages/crypto` | 56 | Pe fișiere: `encoding` (JSON canonic, HMAC cu vectorul RFC 4231, hex strict), `elgamal` (criptare, randomizare, homomorfism, BSGS), `ballot` (buletine valide, toate tipurile de buletine invalide, refolosirea dovezilor, forma, Benaloh), `trustee` (chei, decriptare, trustee care trișează), `verifier` (15 tipuri de manipulare, inclusiv ore în afara ordinii sau a intervalului, un rezultat cu opțiuni inventate sau dublate, un scrutin fără trustees, scrutin deschis, progres), `parallel` (raport identic pe `worker_threads` reale, inclusiv cu buletine trișate; ordinea rezultatelor; agregatul pe bucăți; fir căzut; intrare malformată; Benaloh cu date incomplete; chei Ed25519 de ordin mic) |
+| `packages/api` | 29 | `format` (și procentele cu virgulă, data completă cu anul), `mock` (și scrutinul „doar NFC”), (acordul numeralelor, duratele, faza intervalului), `cnp` (validare, format, generator), `mrz` (exemplele ICAO TD1 și TD2, buletin vechi, CEI, zgomot OCR, text fără MRZ), `dg1` (împachetare, DG1 invalid, base64), `mock` (chitanța recuperată după credential, scoaterea din lista de eligibili, scrutin complet, scrutinele de demonstrație, re-înregistrare, vot alb, modificare și ștergere, interval și închidere automată, uneltele de test și membrii) |
+| `apps/backend` | 47 | Fără bază (10): `pg-options` (6: SSL, `DATABASE_PASSWORD`, adresa copiată greșit, `DATABASE_POOL_MAX`), `schema-sql` (2: `sql/schema.sql` la zi), `health` (2: 503 fără detalii). Pe PostgreSQL real (37): `election-flow.e2e` (17: tot fluxul, token-uri, import și după deschidere, re-înregistrare, NFC cu PKI de test, autentificare, chitanța recuperată, buletine invalide, vot dublu simultan, trigger-ele append-only (și `TRUNCATE`, rezultatul, decriptările), paginare, agregat, trustee care trișează, verificatorul, CNP absent din bază, manipulare directă în bază, jurnal de audit), `database.e2e` (6: `schema.sql` = migrările, trei migrări deodată, conexiuni libere și o tranzacție tăiate din bază, înregistrări simultane, parolă cu caractere speciale), `interval.e2e` (5: vot înainte de deschidere, deschidere după închidere, 16 voturi simultane cu ore crescătoare, ceasuri diferite, închiderea automată), `commission.e2e` (5: membri și roluri, modificare și ștergere, vot alb, scoaterea din lista de eligibili, scrutinul „doar NFC” cu un cip de test), `rate-limit.e2e` (3) și `cli.e2e` (1: `evoting-trustee` cu cheie criptată și necriptată, `evoting-verify` online și offline, pe unul și pe două fire, un fișier Benaloh incomplet, ca procese separate) |
 
-| `apps/web` | 11 | Vitest + jsdom + Testing Library, site-ul întreg pe backend-ul simulat: `public` (7: lista, căutarea pe board fără alarma falsă, cod inexistent, Benaloh în trei culori, verificatorul, hash-ul publicat greșit, procesul-verbal), `commission` (4: închiderea cu confirmare, token-urile trustees, scoaterea din listă, „doar NFC”) |
+| `apps/web` | 14 | Vitest + jsdom + Testing Library, site-ul întreg pe backend-ul simulat: `public` (7: lista, căutarea pe board fără alarma falsă, cod inexistent, Benaloh în trei culori, verificatorul, hash-ul publicat greșit, procesul-verbal cu anul), `commission` (7: închiderea cu confirmare, token-urile trustees, scoaterea din listă, „doar NFC” la creare și la modificare, token-ul verificat o dată, eroarea de rețea care nu deloghează) |
 
 Pe lângă acestea, verificări manuale:
 
@@ -640,6 +645,8 @@ Toate măsurătorile sunt pe un singur calculator, unde clientul, serverul și P
 - Validarea unui buletin pe server (semnătură + dovezi) durează ~25 ms de CPU. Un singur proces Node validează deci ~40 de buletine pe secundă. Pentru alegerile unei facultăți e suficient: 10.000 de voturi într-o zi înseamnă sub 0,2 voturi pe secundă în medie.
 - Timpul de criptare de pe un telefon Android real e o metrică din plan care rămâne de măsurat pe dispozitiv. În browser, pe build-ul web al aplicației, criptarea a durat ~9 ms.
 - **Verificarea în paralel** (18 nov.): semnăturile, dovezile și agregatul se împart pe toate nucleele (`evoting-verify --workers N`, Web Workers pe site). Pe 1.000 de buletine, pe un PC cu 8 nuclee fizice (16 logice): ~30 s pe un fir, ~6 s pe 16 fire (de ~5 ori mai rapid), cu raport identic (`docs/evaluare/verificare-paralela-18-nov.json`; tabelul complet în `GHID-COMPLET.md`, Partea 12).
+
+**Cu baza pe Supabase** (2 decembrie; serverul pe PC, baza în eu-west-1, planul gratuit; 40 de alegători, câte 4 deodată; `docs/evaluare/supabase-02-dec.json`): fiecare drum până la bază ia ~55 ms, deci contează câte drumuri face votul cât timp scrutinul e blocat. După reducerea lor de la 6 la 4 și blocarea partajată la înregistrare: **1,53 → 2,71 buletine/s**, trimiterea 873 → 555 ms, înregistrarea 1.123 → 416 ms; rezultatul exact și verificatorul trecut, ambele dăți.
 
 **Remăsurat pe 18 noiembrie**, pe codul final (interval aplicat, provocări în bază, ora luată după blocare), cu 1.000 de alegători, pe un PC cu Windows și PostgreSQL în Docker Desktop (`docs/evaluare/simulare-1000-18-nov.json`): rezultatul a fost exact, iar verificatorul, inclusiv verificarea orelor, a trecut cu 8 alegători în paralel. Timpii au fost cu 25–30% mai mari la toate metricile (criptare 24,1 ms, trimitere 270 ms, 14,3 buletine/s, verificare 32,9 ms per buletin), inclusiv la cele care rulează doar local (criptarea, verificarea), deci diferența vine de la calculator, nu de la modificări.
 

@@ -26,4 +26,4 @@ Teoria și formulele: [docs/DOCUMENTATIE.md §5](../../docs/DOCUMENTATIE.md#5-ce
 
 ## Teste
 
-`npm test -w @evoting/crypto` rulează 54 de teste, câte un fișier pe temă: `encoding`, `elgamal`, `ballot`, `trustee`, `verifier`, `parallel` (verificarea pe `worker_threads` reale, intrările malformate, auditul Benaloh incomplet, cheile de ordin mic). `test/helpers.ts` are `simulateElection` (un scrutin complet fără server) și `forgeBallot` (buletine trișate).
+`npm test -w @evoting/crypto` rulează 56 de teste, câte un fișier pe temă: `encoding`, `elgamal`, `ballot`, `trustee`, `verifier` (și un rezultat cu opțiuni inventate sau dublate, un scrutin fără trustees), `parallel` (verificarea pe `worker_threads` reale, intrările malformate, auditul Benaloh incomplet, cheile de ordin mic). `test/helpers.ts` are `simulateElection` (un scrutin complet fără server) și `forgeBallot` (buletine trișate).

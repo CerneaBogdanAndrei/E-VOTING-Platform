@@ -45,7 +45,7 @@ apk/                APK-ul construit de GitHub Actions
 ```bash
 npm install && npm run build
 npm run lint && npm run format:check
-npm test                                   # 54 + 27 de teste unitare, 33 pentru server (30 end-to-end pe PostgreSQL), 11 pentru site
+npm test                                   # 56 + 29 de teste unitare, 47 pentru server (37 end-to-end pe PostgreSQL), 14 pentru site
 
 npm run dev -w @evoting/web                # site-ul, cu backend simulat: http://localhost:5173
 cd apps/mobile && npm install && npx expo start   # aplicația mobilă (Expo Go)
@@ -67,16 +67,28 @@ Fără `TEST_DATABASE_URL`, testele serverului sunt sărite, nu picate. Pașii d
 ## Baza de date în Supabase
 
 1. Creezi proiectul pe [supabase.com](https://supabase.com). Parola bazei de date o păstrezi doar la tine, nu o trimiți nimănui.
-2. Butonul **Connect** din partea de sus → **Session pooler** → copiezi URI-ul (portul 5432) și înlocuiești `[YOUR-PASSWORD]`.
-3. În `apps/backend/.env` (nu se urcă pe GitHub) pui:
+2. **Tabelele:** în panoul Supabase, **SQL Editor** → **New query** → lipești tot fișierul
+   [`apps/backend/sql/schema.sql`](apps/backend/sql/schema.sql) → **Run**. E toată schema (cele 11 tabele, constrângerile,
+   trigger-ele append-only, Row Level Security), generată din migrări cu `npm run sql -w @evoting/backend`. Pasul e
+   opțional: la prima pornire, serverul creează singur aceleași tabele (sau `npm run migrate -w @evoting/backend`).
+3. Butonul **Connect** → **Direct** → **Session pooler** → copiezi adresa (portul 5432).
+4. În `apps/backend/.env` (nu se urcă pe GitHub) pui:
    ```
-   DATABASE_URL=postgresql://postgres.<ref>:<parola>@aws-0-eu-central-1.pooler.supabase.com:5432/postgres
+   DATABASE_URL=postgresql://postgres.<ref>@aws-1-eu-west-1.pooler.supabase.com:5432/postgres
+   DATABASE_PASSWORD=<parola bazei>
+   DATABASE_SSL=on
+   DATABASE_POOL_MAX=10
    CNP_HMAC_KEY=<openssl rand -hex 32>
    ADMIN_TOKEN=<openssl rand -hex 24>
+   SESSION_SECRET=<openssl rand -hex 32>
    ```
-4. `npm run build -w @evoting/backend && npm run dev -w @evoting/backend`. La pornire, backend-ul creează singur
-   tabelele (migrările din `apps/backend/migrations/`), deci nu trebuie să lipești nimic în SQL Editor. Dacă vrei
-   doar tabelele, fără să pornești serverul: `npm run migrate -w @evoting/backend`.
+   Parola stă separat de adresă, deci caracterele speciale din ea nu trebuie codificate. **`CNP_HMAC_KEY` se păstrează**
+   cât timp există baza, altfel lista de eligibili nu mai poate fi folosită.
+5. `npm run build -w @evoting/backend && npm run dev -w @evoting/backend`; `http://localhost:3000/health` răspunde
+   `{"ok":true,"database":true,…}`. Pașii, măsurătorile și de ce Supabase și nu Firebase:
+   [docs/GHID-COMPLET.md, 9.25 și 10.6](docs/GHID-COMPLET.md#106-baza-de-date-în-supabase).
+
+Nu rula testele pe Supabase: ele golesc baza.
 
 SSL-ul se activează automat pentru orice server care nu e local (`DATABASE_SSL=off` îl oprește). În Docker Compose,
 unde baza locală din container nu are SSL, pune `DATABASE_SSL=on` în `.env` când folosești Supabase. Migrarea

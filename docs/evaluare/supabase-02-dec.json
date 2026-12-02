@@ -1,0 +1,99 @@
+{
+  "date": "2026-12-02",
+  "what": "evoting-simulate --voters 40 --candidates 3 --trustees 3 --concurrency 4 --nfc 0.3, cu serverul pe acest calculator (RATE_LIMIT=off) și baza pe Supabase; aceleași condiții înainte și după reducerea drumurilor până la bază cât timp scrutinul e blocat (votul: 6 → 4) și blocarea partajată la înregistrare",
+  "database": "Supabase, plan gratuit (Nano), PostgreSQL 17.12, eu-west-1 (Irlanda), prin Session pooler; SELECT 1 prin /health: 54–58 ms dus-întors",
+  "machine": "Intel Core i7-10700F (8 nuclee fizice, 16 logice), Windows 11, Node 24.19",
+  "before": {
+    "voters": 40,
+    "candidates": 3,
+    "trustees": 3,
+    "concurrency": 4,
+    "nfcShare": 0.3,
+    "encryptAndProveMs": {
+      "avg": 21.82,
+      "p50": 19.54,
+      "p95": 28.73,
+      "max": 81.65
+    },
+    "castRoundtripMs": {
+      "avg": 873.21,
+      "p50": 1044.67,
+      "p95": 1150.78,
+      "max": 1153.92
+    },
+    "registerRoundtripMs": {
+      "avg": 1122.66,
+      "p50": 1143.71,
+      "p95": 1152.11,
+      "max": 1397.78
+    },
+    "ballotsPerSecond": 1.53,
+    "closeAggregateMs": 732,
+    "partialDecryptMs": {
+      "avg": 15.07,
+      "p50": 14.42,
+      "p95": 16.53,
+      "max": 16.53
+    },
+    "verifyTotalMs": 1180,
+    "verifyPerBallotMs": 29.51,
+    "verifyThreads": 16,
+    "verifyParallelMs": 561,
+    "verifySpeedup": 2.11,
+    "verifyParallelSameReport": true,
+    "auditBundleBytes": 91805,
+    "resultCorrect": true,
+    "verifierOk": true,
+    "totalSeconds": 35.4,
+    "electionId": "simulare-40-alegatori-2026-12-02-19-11-5840d8"
+  },
+  "after": {
+    "voters": 40,
+    "candidates": 3,
+    "trustees": 3,
+    "concurrency": 4,
+    "nfcShare": 0.3,
+    "encryptAndProveMs": {
+      "avg": 21.23,
+      "p50": 18.81,
+      "p95": 29.39,
+      "max": 81.16
+    },
+    "castRoundtripMs": {
+      "avg": 555.31,
+      "p50": 564.87,
+      "p95": 699.61,
+      "max": 807.17
+    },
+    "registerRoundtripMs": {
+      "avg": 416.31,
+      "p50": 409.07,
+      "p95": 736.22,
+      "max": 753.81
+    },
+    "ballotsPerSecond": 2.71,
+    "closeAggregateMs": 731.2,
+    "partialDecryptMs": {
+      "avg": 14.44,
+      "p50": 13.34,
+      "p95": 16.72,
+      "max": 16.72
+    },
+    "verifyTotalMs": 1167,
+    "verifyPerBallotMs": 29.16,
+    "verifyThreads": 16,
+    "verifyParallelMs": 563,
+    "verifySpeedup": 2.07,
+    "verifyParallelSameReport": true,
+    "auditBundleBytes": 91819,
+    "resultCorrect": true,
+    "verifierOk": true,
+    "totalSeconds": 24.3,
+    "electionId": "simulare-40-alegatori-2026-12-02-19-15-20c4cf"
+  },
+  "gain": {
+    "ballotsPerSecond": [1.53, 2.71],
+    "castRoundtripAvgMs": [873.21, 555.31],
+    "registerRoundtripAvgMs": [1122.66, 416.31]
+  }
+}
