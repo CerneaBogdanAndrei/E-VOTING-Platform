@@ -10,6 +10,7 @@ import {
   createMockBackend,
   dg1FromMrz,
   prepareBallot,
+  recoverReceipt,
   submitBallot,
   verifyOwnBallot,
   type CreateElectionInput,
@@ -85,6 +86,29 @@ describe('backend-ul simulat, cu criptografie reală', () => {
     assert.equal(report.ok, true, JSON.stringify(report.steps, null, 2))
   })
 
+  it('chitanța pierdută (răspunsul la vot n-a ajuns) se recuperează de pe board, după credential', { timeout: 60_000 }, async () => {
+    const { client: api, tools } = createMockBackend({ latency: false, seedVoters: { open: 1, tallied: 1 } })
+    const { election } = await api.createElection(input())
+    await tools.simulateTrusteeKeys(election.id)
+    await api.importEligible(election.id, '5040312170018\n6050101400015')
+    const opened = await api.openElection(election.id)
+    const voter = generateCredential()
+    const waiting = generateCredential()
+    await api.registerOcr(election.id, { cnp: '5040312170018', credentialPubkey: voter.publicKey })
+    await api.registerOcr(election.id, { cnp: '6050101400015', credentialPubkey: waiting.publicKey })
+
+    // cine n-a votat nu are ce recupera
+    assert.equal(await recoverReceipt(api, election.id, waiting.publicKey), null)
+    await assert.rejects(api.findBallotByCredential(election.id, waiting.publicKey), status(404))
+
+    // votul ajunge pe board, dar „telefonul” nu păstrează chitanța; a doua încercare primește 409
+    const original = await submitBallot(api, opened, voter, prepareBallot(opened, voter, 1))
+    await assert.rejects(submitBallot(api, opened, voter, prepareBallot(opened, voter, 1)), status(409))
+    const recovered = await recoverReceipt(api, election.id, voter.publicKey.toUpperCase())
+    assert.deepEqual(recovered, original)
+    assert.deepEqual(await verifyOwnBallot(api, election.id, recovered!), { status: 'ok', seq: 1 })
+  })
+
   it('scrutinele de demonstrație trec verificatorul public', { timeout: 120_000 }, async () => {
     const { client: api } = createMockBackend({ latency: false, seedVoters: { open: 3, tallied: 4 } })
     for (const id of ['consiliu-aciee-2026', 'consultare-liga-2026']) {
@@ -157,6 +181,42 @@ describe('backend-ul simulat, cu criptografie reală', () => {
     const { election: draft } = await api.createElection(input())
     await api.deleteElection(draft.id)
     await assert.rejects(api.getElection(draft.id), status(404))
+  })
+
+  it('scoaterea din lista de eligibili: ca pe serverul real (înregistrarea nevotată dispare, votul rămâne)', { timeout: 60_000 }, async () => {
+    const { client: api, tools } = createMockBackend({ latency: false, seedVoters: { open: 1, tallied: 1 } })
+    const { election } = await api.createElection(input())
+    await tools.simulateTrusteeKeys(election.id)
+    await api.importEligible(election.id, '5040312170018\n6050101400015\n1960101400011')
+    const opened = await api.openElection(election.id)
+    const voter = generateCredential()
+    const waiting = generateCredential()
+    await api.registerOcr(election.id, { cnp: '5040312170018', credentialPubkey: voter.publicKey })
+    await api.registerOcr(election.id, { cnp: '6050101400015', credentialPubkey: waiting.publicKey })
+    await submitBallot(api, opened, voter, prepareBallot(opened, voter, 0))
+    const result = await api.removeEligible(election.id, '5040312170018\n6050101400015\n1960101400011\n2900101400014\n123')
+    assert.deepEqual({ ...result, invalid: result.invalid.length }, { removed: 2, registrationsRemoved: 1, notFound: 1, voted: 1, invalid: 1 })
+    assert.deepEqual((await api.getElection(election.id)).stats, { eligible: 1, registered: 1, ballots: 1 })
+    await assert.rejects(submitBallot(api, opened, waiting, prepareBallot(opened, waiting, 1)), status(403))
+    await api.closeElection(election.id)
+    await assert.rejects(api.removeEligible(election.id, '5040312170018'), status(409))
+  })
+
+  it('scrutinul „doar NFC”: OCR-ul refuzat, NFC acceptat, alegătorii simulați trec prin NFC', { timeout: 60_000 }, async () => {
+    const { client: api, tools } = createMockBackend({ latency: false, seedVoters: { open: 1, tallied: 1 } })
+    const { election } = await api.createElection(input({ requireNfc: true }))
+    assert.equal(election.requireNfc, true)
+    await tools.simulateTrusteeKeys(election.id)
+    await api.importEligible(election.id, '5040312170018\n6050101400015\n1960101400011')
+    await api.openElection(election.id)
+    await assert.rejects(api.registerOcr(election.id, { cnp: '5040312170018', credentialPubkey: generateCredential().publicKey }), status(403))
+    const dg1 = dg1FromMrz(buildTd1({ surname: 'Ion', givenNames: 'Ana', documentNumber: 'GL1', cnp: '6050101400015', sex: 'F', expiry: '330101' }))
+    const reg = await api.registerNfc(election.id, { dg1: bytesToBase64(dg1), sod: '', credentialPubkey: generateCredential().publicKey })
+    assert.equal(reg.trustLevel, 'criptografic')
+    assert.equal(await tools.simulateVoters(election.id, 2), 2)
+    const regs = await api.getRegistrations(election.id)
+    assert.equal(regs.length, 3)
+    assert.ok(regs.every((r) => r.method === 'nfc'))
   })
 
   it('votul e refuzat în afara intervalului, iar la closesAt serverul închide singur', { timeout: 60_000 }, async () => {

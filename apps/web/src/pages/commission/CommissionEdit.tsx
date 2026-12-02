@@ -4,7 +4,7 @@ import { ErrorBox, Loading } from '../../components/ui'
 import { useAsync } from '../../lib/useAsync'
 import { ElectionForm } from './ElectionForm'
 
-/** Modificarea unui scrutin în configurare: titlu, interval, candidați, vot alb. */
+/** Modificarea unui scrutin în configurare: titlu, interval, candidați, vot alb și „doar NFC”. */
 export function CommissionEdit() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
@@ -28,8 +28,9 @@ export function CommissionEdit() {
         <ElectionForm
           initial={e}
           submitLabel="Salvează modificările"
-          onSubmit={async ({ title, opensAt, closesAt, candidates, allowBlank }) => {
-            await api.updateElection(e.id, { title, opensAt, closesAt, candidates, allowBlank })
+          onSubmit={async ({ title, opensAt, closesAt, candidates, allowBlank, requireNfc }) => {
+            // trustees nu se trimit: nu se pot schimba după creare (au token-uri emise)
+            await api.updateElection(e.id, { title, opensAt, closesAt, candidates, allowBlank, requireNfc })
             navigate(`/comisie/${e.id}`)
           }}
         />

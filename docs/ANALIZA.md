@@ -113,14 +113,14 @@ Comportamentul nu s-a schimbat; toate exporturile publice ale pachetelor sunt ac
 - workflow-ul APK nu mai pornește de pe un branch vechi; `apps/web/.gitignore` nu mai are șablonul Vite; fișierele rămase din șablonul Expo (`LICENSE`, `.claude/`) au fost șterse;
 - în `BallotsService.cast` a dispărut un `catch` redundant, iar `slug()` folosește intervalul Unicode scris explicit.
 
-## 5. Ce s-a rezolvat după analiză (17–18 noiembrie)
+## 5. Ce s-a rezolvat după analiză (17 noiembrie – 2 decembrie)
 
-Din cele 30 de puncte din secțiunea 2: **11 rezolvate, 6 parțial, 13 rămase**. Testele au crescut de la 78 la 93 (crypto 45, api 20, backend 28).
+Din cele 30 de puncte din secțiunea 2: **14 rezolvate, 6 parțial, 10 rămase**. Testele au crescut de la 78 la 93 (crypto 45, api 20, backend 28), apoi, la a doua verificare din 18–19 nov., la 125 (crypto 54, api 27, backend 33, site 11), iar în runda din 2 decembrie la 146 (crypto 56, api 29, backend 47, site 14).
 
 | # | Punctul | Starea | Ce s-a făcut / ce lipsește |
 | --- | --- | --- | --- |
 | 1 | Intervalul decorativ | rezolvat | Votul e refuzat înainte de `opensAt` și după `closesAt`; serverul închide singur la `closesAt` (`AutoCloseService`, la fiecare minut); deschiderea e refuzată dacă data închiderii a trecut; site-ul și aplicația arată cât mai e. |
-| 2 | Eligibili doar în `draft`, fără ștergere | parțial | Importul merge și cu votul deschis. Ștergerea unui CNP din listă nu există. |
+| 2 | Eligibili doar în `draft`, fără ștergere | rezolvat | Importul merge și cu votul deschis. Scoaterea din listă (18 nov.): `POST /elections/:id/eligible/remove`, în configurare sau cu votul deschis; înregistrarea celor care n-au votat se șterge și ea, cine a votat rămâne; în jurnal doar numerele. |
 | 3 | Scrutinul nu se poate edita sau șterge | rezolvat | `PATCH` și `DELETE /elections/:id`, în `draft` (titlu, interval, candidați, vot alb); trustees rămân. Anularea unui scrutin deschis nu există. |
 | 4 | Comisia e un singur token | rezolvat | Membri cu nume, rol (`comisie` / `observator`) și token propriu (doar SHA-256 pe server), revocare; actorul din jurnal e `comisie:<nume>`. `ADMIN_TOKEN` rămâne rădăcina. |
 | 5 | Politica de revot neexplicată | rămâne | „Primul vot contează”, explicat într-o propoziție pe ecranul de confirmare. |
@@ -132,18 +132,18 @@ Din cele 30 de puncte din secțiunea 2: **11 rezolvate, 6 parțial, 13 rămase**
 | 11 | Schema n-din-n | rămâne | t-din-n e în etapa C. |
 | 12 | Fișierul de cheie în clar | rezolvat | `keygen --encrypt` / `--password`: scrypt + AES-256-GCM; `decrypt` cere parola. |
 | 13 | Starea în memorie | parțial | Provocările sunt în tabela `auth_challenges`; avertisment dacă lipsește `SESSION_SECRET` în producție. Contoarele limitării de rată sunt încă în memoria fiecărei instanțe. |
-| 14 | `rejectUnauthorized: false` fără `DATABASE_CA` | parțial | Avertisment la pornire; verificarea rămâne opțională. |
+| 14 | `rejectUnauthorized: false` fără `DATABASE_CA` | parțial | Avertisment la pornire; verificarea rămâne opțională. Docker Compose transmite acum `DATABASE_CA` (înainte nu, deci verificarea nu se putea porni din `.env`). |
 | 15 | CORS deschis, fără antete de securitate | rezolvat | `helmet` (HSTS, nosniff, X-Frame-Options etc.); avertisment pentru CORS deschis în producție; Compose restrânge CORS la originile site-ului. |
 | 16 | Fără HTTPS în Compose | rezolvat | Caddy (`infra/Caddyfile`): `https://localhost`, API la `/api`, certificat local sau Let's Encrypt; `TRUST_PROXY`. Verificat cap-coadă pe 18 nov. |
-| 17 | Nivelul optic fără setare per scrutin | rămâne | |
+| 17 | Nivelul optic fără setare per scrutin | rezolvat | Setarea „doar NFC” (19 nov.): `elections.require_nfc` (migrarea 004), bifa din formular, OCR-ul refuzat cu 403, setarea publică (API, site, procesul-verbal); aplicația mobilă nu mai oferă scanarea. |
 | 18 | CSCA România, Chip Authentication | rămâne | |
 | 19 | Verificatorul nu verifică timpii | rezolvat | Ore valide, crescătoare și în `[opensAt, closesAt]`. Serverul ia ora după blocarea board-ului (reparat pe 18 nov.). |
 | 20 | Cod criptografic neauditat | rămâne | |
 | 21 | Board și audit-bundle fără paginare | parțial | `GET /elections/:id/board/page`, folosit de site. Pachetul de audit se descarcă tot întreg (fără NDJSON). |
-| 22 | Verificare liniară, pe un fir | rămâne | |
+| 22 | Verificare liniară, pe un fir | rezolvat | Semnăturile, dovezile și agregatul se verifică pe bucăți, pe toate nucleele: `worker_threads` (`evoting-verify --workers N`, CLI-ul trustee, simulatorul) și Web Workers (site). Raport identic cu cel pe un fir. 1.000 de buletine: ~30 s → ~6 s pe 16 nuclee logice (×4,9; i7-10700F, 8 nuclee fizice) (`docs/evaluare/verificare-paralela-18-nov.json`). Semnăturile în lot rămân. |
 | 23 | ~25 ms de validare per buletin pe server | rămâne | |
 | 24 | `useAsync` și `format.ts` duplicate | parțial | Formatările sunt acum în `packages/api/src/format.ts`, comune; `useAsync` e încă duplicat. |
-| 25 | Fără teste pentru interfețe | rămâne | |
+| 25 | Fără teste pentru interfețe | parțial | Site-ul: 14 teste automate cu Vitest, jsdom și Testing Library (din 19 nov.), pe backend-ul simulat, rulate de CI; plus verificarea cap-coadă în Chrome. Aplicația mobilă: încă fără teste de interfață. |
 | 26 | Fără teste pentru CLI-uri | rezolvat | `cli.e2e.test.ts` rulează `evoting-trustee` și `evoting-verify` ca procese separate (simulatorul nu are test propriu). |
 | 27 | Fără linter și formatter unitar | rezolvat | `oxlint` și `prettier` la rădăcină; CI rulează `lint` și `format:check`. |
 | 28 | Versiuni foarte noi, fără `npm audit` | parțial | `npm audit` în CI (fără să blocheze); planul de actualizare rămâne. |
@@ -152,4 +152,8 @@ Din cele 30 de puncte din secțiunea 2: **11 rezolvate, 6 parțial, 13 rămase**
 
 Pe lângă acestea, la verificarea finală (18 nov.) s-au reparat două probleme: ora primirii putea ieși în ordine inversă la voturi simultane (acum se ia după blocarea board-ului; două teste noi) și verificarea de sănătate a containerului backend chema `localhost` (IPv6 în container) și marca serverul „unhealthy”; acum cheamă `127.0.0.1`.
 
-**Ce urmează**, din planul de mai sus: etapa C (t-din-n, verificarea în paralel, CSCA România, autoritatea de înregistrare) și etapa D (teste pentru interfețe, `useAsync` comun, măsurători pe telefon).
+**A doua verificare (18 nov., seara).** Codul a fost recitit integral, testele rulate pe PostgreSQL și site-ul folosit cap-coadă în Chrome (comisie, membri, trustees cu CLI-ul, vot, închidere, decriptare, verificare). Reparate: o alarmă falsă „conținut modificat” în căutarea de pe board după editarea câmpului; o acuzație falsă la auditul Benaloh cu date incomplete (acum avertisment, codul 2 în CLI); confirmare la „Închide votul”; CLI-urile care se prăbușeau pe Windows la `process.exit()` după `fetch` (cod de ieșire greșit); `format:check` picat local pe Windows din cauza CRLF (`.gitattributes` cere LF); `sslmode=disable` ignorat; erorile ascunse de închiderea automată; cheile Ed25519 de ordin mic acceptate ca credential; o intrare malformată care oprea verificatorul; acordul numeralelor în română. Apoi: scoaterea din lista de eligibili (punctul 2) și token-urile trustees păstrate în tab până la confirmare (nu se mai pierd la navigare). Pe 19 nov.: testele automate ale site-ului (punctul 25), scrutinul „doar NFC” (punctul 17), procesul-verbal de tipărit și zecimalele cu virgulă. Detalii în `GHID-COMPLET.md`, 9.15–9.24.
+
+**Runda din 2 decembrie: baza pe Supabase.** Firebase a fost exclus: Firestore nu e SQL (fără `UNIQUE`, chei străine, blocări, trigger-e, pe care se sprijină integritatea votului), iar PostgreSQL-ul din Firebase e gratuit doar 90 de zile. Baza e acum pe Supabase (eu-west-1, plan gratuit), creată din `apps/backend/sql/schema.sql` (toată schema într-un script, generat din migrări și verificat de teste), cu Security Advisor fără avertismente și API-ul public blocat de RLS (verificat cu cheia publică). Reparate: serverul se oprea dacă pica o conexiune la bază (eveniment `error` neascultat pe bazin și pe tranzacție); lock-ul de sesiune al migrărilor, nesigur prin pooler-ul Supabase (acum lock de tranzacție); „Modifică scrutinul” pierdea bifa „doar NFC”; panoul comisiei reverifica token-ul la fiecare pagină (pe ruta cu limită strictă) și deloga la orice eroare de rețea; verificatorul arunca excepție la un scrutin fără trustees și nu observa opțiuni inventate sau dublate în rezultat; procesul-verbal fără an; cardul verde pe mobil la o verificare picată; Compose fără `DATABASE_CA`. Adăugate: migrarea `005_append_only.sql` (`TRUNCATE` oprit pe board; rezultatul și decriptările append-only), `/health` cu baza (503), recuperarea chitanței după credential (`GET /elections/:id/board/credential/:cheie`, `recoverReceipt`), `DATABASE_PASSWORD` și `DATABASE_POOL_MAX`, votul cu 4 drumuri până la bază sub blocare în loc de 6 și înregistrarea cu blocare partajată (pe Supabase: 1,53 → 2,71 buletine/s, înregistrarea 1.123 → 416 ms; `docs/evaluare/supabase-02-dec.json`). Detalii în `GHID-COMPLET.md`, 9.25–9.28.
+
+**Ce urmează**, din planul de mai sus: etapa C (t-din-n, CSCA România, autoritatea de înregistrare, semnăturile în lot) și etapa D (teste de interfață pentru aplicația mobilă, `useAsync` comun, măsurători pe telefon).

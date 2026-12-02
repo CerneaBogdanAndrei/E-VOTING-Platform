@@ -152,19 +152,21 @@ await client.query('SELECT 1 FROM ballots WHERE election_id = $1 AND credential_
 
 **De ce fără ORM** (un ORM e o bibliotecă precum Prisma sau Drizzle care scrie SQL-ul în locul tău): ca fiecare interogare să fie vizibilă și ușor de explicat în lucrare, mai ales tranzacția de la vot și blocarea rândului (`SELECT … FOR UPDATE`).
 
-**Pool de conexiuni:** `pg.Pool({ max: 20 })` ține deschise până la 20 de conexiuni și le refolosește. Deschiderea unei conexiuni noi la fiecare cerere ar fi lentă, mai ales spre Supabase, care e pe alt continent de server.
+**Pool de conexiuni:** `pg.Pool({ max: 20 })` ține deschise până la 20 de conexiuni (`DATABASE_POOL_MAX`, 10 pe Supabase gratuit) și le refolosește. Deschiderea unei conexiuni noi la fiecare cerere ar fi lentă, mai ales spre Supabase, care e în alt centru de date (Irlanda). Bazinul ascultă erorile conexiunilor: una închisă de partea cealaltă e aruncată și înlocuită, fără să oprească serverul.
 
 ### Supabase
 
-Un serviciu online care îți dă o bază PostgreSQL găzduită, gratuit pentru proiecte mici. Datele tale stau acum acolo (`DATABASE_URL` din `.env`).
+Un serviciu online care îți dă o bază PostgreSQL găzduită, gratuit pentru proiecte mici. Baza proiectului e acolo din 2 decembrie (proiectul „E-VOTING-Platform”, eu-west-1), iar serverul o găsește prin `DATABASE_URL` și `DATABASE_PASSWORD` din `apps/backend/.env`. Tabelele se pot crea lipind `apps/backend/sql/schema.sql` în **SQL Editor**, sau le creează serverul la pornire.
 
 Particularități tratate în cod:
 
 - **SSL obligatoriu:** conexiunea spre Supabase trebuie criptată. `apps/backend/src/db/pg-options.ts` pornește SSL automat pentru orice server care nu e `localhost`.
-- **Session pooler:** Supabase dă o adresă (`…pooler.supabase.com:5432`) prin care trec conexiunile. E cea pusă în `.env`.
+- **Session pooler:** Supabase dă o adresă (`…pooler.supabase.com:5432`) prin care trec conexiunile (cea directă merge doar prin IPv6). E cea pusă în `.env`. Migrările folosesc un lock de tranzacție, care merge și prin pooler-ul în mod „transaction” (portul 6543).
 - **RLS** (Row Level Security): Supabase expune automat tabelele și printr-un API web propriu. Migrarea `002_rls.sql` activează RLS pe toate tabelele fără nicio regulă de acces, deci acel API nu vede nimic. Doar serverul tău, conectat direct cu parola, are acces.
 
 **De ce Supabase:** bază online gratuită, fără să administrezi un server. Același cod merge și pe un PostgreSQL local (în Docker), fără nicio modificare.
+
+**De ce nu Firebase:** baza principală din Firebase (Firestore) e o bază de documente, nu SQL: n-are `UNIQUE`, chei străine, blocarea unui rând sau trigger-e, iar pe ele se sprijină „un singur vot per credential”, „vot doar de la cine e înregistrat”, ordinea de pe board și board-ul append-only. PostgreSQL-ul din Firebase (SQL Connect, în Cloud SQL) e gratuit doar ca probă de 90 de zile.
 
 ## 2.6 Verificarea certificatelor de pe cip: `pkijs` și `asn1js`
 
@@ -323,7 +325,7 @@ Fișierele sunt în `.github/workflows/` și sunt scrise în **YAML** (un format
 
 | Workflow | Când rulează | Ce face |
 | --- | --- | --- |
-| `ci.yml` | La fiecare push | Pornește un PostgreSQL de test, instalează tot, rulează linterul, verificarea formatării, cele 93 de teste, build-ul și `npm audit`. Separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
+| `ci.yml` | La fiecare push | Pornește un PostgreSQL de test, instalează tot, rulează linterul, verificarea formatării, cele 146 de teste, build-ul și `npm audit`. Separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
 | `android-apk.yml` | Când se schimbă `apps/mobile` sau `packages`, sau manual | Instalează Java 17 (Android SDK există deja pe serverele GitHub), rulează `expo prebuild` și `gradlew assembleRelease`, apoi salvează APK-ul în `apk/` și îl face commit. |
 
 **De ce pe GitHub:** construirea unui APK cere Android SDK (câțiva GB). Pe serverele GitHub e gratuit și nu-ți ocupă PC-ul.

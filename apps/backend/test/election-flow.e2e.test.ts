@@ -3,7 +3,18 @@
 
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
-import { ApiError, authenticate, buildTd1, bytesToBase64, base64ToBytes, prepareBallot, submitBallot, verifyOwnBallot, type Election } from '@evoting/api'
+import {
+  ApiError,
+  authenticate,
+  buildTd1,
+  bytesToBase64,
+  base64ToBytes,
+  prepareBallot,
+  recoverReceipt,
+  submitBallot,
+  verifyOwnBallot,
+  type Election,
+} from '@evoting/api'
 import {
   ballotDigest,
   ballotSignatureMessage,
@@ -67,7 +78,7 @@ describe('backend: scrutin complet pe PostgreSQL', { skip: !available }, () => {
     await assert.rejects(s.api.submitTrusteeKey(election.id, t1.token, { ...k1.publicKey, proof: k2.publicKey.proof }), rejects(400, /Schnorr/))
     await s.api.submitTrusteeKey(election.id, t1.token, k1.publicKey)
     await assert.rejects(s.api.submitTrusteeKey(election.id, t1.token, k1.publicKey), rejects(409))
-    await assert.rejects(s.api.openElection(election.id), rejects(409, /cheile/))
+    await assert.rejects(s.api.openElection(election.id), rejects(409, /Lipse(ște cheia|sc cheile)/))
     election = await s.api.submitTrusteeKey(election.id, t2.token, k2.publicKey)
     keys.push(k1.keyPair, k2.keyPair)
     assert.ok(election.publicKey)
@@ -135,6 +146,11 @@ describe('backend: scrutin complet pe PostgreSQL', { skip: !available }, () => {
     const receipt = await submitBallot(s.api, election, voters[0], prepareBallot(election, voters[0], 1))
     assert.equal(receipt.seq, 1)
     assert.deepEqual(await verifyOwnBallot(s.api, election.id, receipt), { status: 'ok', seq: 1 })
+    // chitanța pierdută pe drum se recuperează de pe board, după credential; cine n-a votat n-are ce recupera
+    assert.equal((await s.anonymous.findBallotByCredential(election.id, voters[0].publicKey)).hash, receipt.trackingCode)
+    assert.deepEqual(await recoverReceipt(s.anonymous, election.id, voters[0].publicKey), receipt)
+    assert.equal(await recoverReceipt(s.anonymous, election.id, voters[1].publicKey), null)
+    await assert.rejects(s.anonymous.findBallotByCredential(election.id, voters[1].publicKey), rejects(404))
     await assert.rejects(submitBallot(s.api, election, voters[0], prepareBallot(election, voters[0], 2)), rejects(409, /a votat deja/))
     // după vot, credentialul nu mai poate fi înlocuit
     await assert.rejects(s.api.registerOcr(election.id, { cnp: CNPS[0], credentialPubkey: generateCredential().publicKey }), rejects(409, /a votat deja/))
@@ -184,6 +200,8 @@ describe('backend: scrutin complet pe PostgreSQL', { skip: !available }, () => {
   it('board-ul e append-only chiar și pentru cine are acces la baza de date (fără a dezactiva trigger-ul)', async () => {
     await assert.rejects(sql("UPDATE ballots SET signature = 'x' WHERE seq = 1"), /append-only/)
     await assert.rejects(sql('DELETE FROM ballots WHERE seq = 1'), /append-only/)
+    // TRUNCATE ocolește trigger-ele pe rând; are trigger-ul lui (005_append_only.sql)
+    await assert.rejects(sql('TRUNCATE ballots'), /append-only/)
   })
 
   it('board-ul se poate citi pe pagini, cele mai noi intrări primele', async () => {
@@ -222,6 +240,15 @@ describe('backend: scrutin complet pe PostgreSQL', { skip: !available }, () => {
       expected,
     )
     assert.equal(result.totalBallots, 4)
+  })
+
+  it('rezultatul și decriptările parțiale publicate nu se mai pot modifica sau șterge din baza de date', async () => {
+    await assert.rejects(sql('UPDATE results SET total_ballots = 0'), /append-only/)
+    await assert.rejects(sql('DELETE FROM results'), /append-only/)
+    await assert.rejects(sql("UPDATE partial_decryptions SET shares = '[]'"), /append-only/)
+    await assert.rejects(sql('DELETE FROM partial_decryptions'), /append-only/)
+    await assert.rejects(sql('TRUNCATE results, partial_decryptions'), /append-only/)
+    assert.equal((await s.anonymous.getResult(election.id)).totalBallots, 4)
   })
 
   it('verificatorul public trece pe datele publicate', async () => {

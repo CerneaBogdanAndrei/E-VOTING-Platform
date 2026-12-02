@@ -59,6 +59,12 @@ export class ElectionsController {
     return this.elections.findBallot(id, hash)
   }
 
+  /** Intrarea unui credential: chitanța recuperată când răspunsul la vot s-a pierdut. */
+  @Get(':id/board/credential/:pubkey')
+  findBallotByCredential(@Param('id') id: string, @Param('pubkey') pubkey: string) {
+    return this.elections.findByCredential(id, pubkey)
+  }
+
   @Get(':id/board-head')
   head(@Param('id') id: string) {
     return this.elections.head(id)
@@ -110,6 +116,14 @@ export class ElectionsController {
   @UseGuards(CommissionGuard)
   importEligible(@Param('id') id: string, @Body() body: unknown, @Admin() admin: AdminIdentity) {
     return this.commission.importEligible(id, body, admin)
+  }
+
+  /** Scoaterea unor CNP-uri din listă; tot CSV, ca la import. */
+  @Post(':id/eligible/remove')
+  @HttpCode(200)
+  @UseGuards(CommissionGuard)
+  removeEligible(@Param('id') id: string, @Body() body: unknown, @Admin() admin: AdminIdentity) {
+    return this.commission.removeEligible(id, body, admin)
   }
 
   @Post(':id/open')

@@ -1,13 +1,19 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { api, apiMode, type AdminIdentity } from '../../api'
+import { Outlet } from 'react-router'
+import { ApiError, api, apiMode, type AdminIdentity } from '../../api'
 import { AdminContext, getAdminToken, setAdminToken } from '../../api/admin'
 
 /**
  * Rutele comisiei cer un token: ADMIN_TOKEN al serverului sau token-ul unui membru.
  * Cu backend-ul simulat nu e nevoie de el. Identitatea (nume, rol) ajunge în AdminContext.
+ *
+ * Gate-ul învelește toate paginile comisiei (ruta-părinte din App), deci token-ul se verifică o dată,
+ * nu la fiecare pagină: /admin/check are limita strictă de cereri, iar navigarea prin panou nu trebuie
+ * s-o consume. Token-ul se uită doar când serverul îl respinge (401); o eroare de rețea sau „prea multe
+ * cereri” (429) nu deloghează pe nimeni: se poate încerca din nou cu același token.
  */
-export function AdminGate({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<'checking' | 'ok' | 'login'>(() => (apiMode.kind === 'mock' || getAdminToken() ? 'checking' : 'login'))
+export function AdminGate({ children }: { children?: ReactNode }) {
+  const [state, setState] = useState<'checking' | 'ok' | 'login' | 'error'>(() => (apiMode.kind === 'mock' || getAdminToken() ? 'checking' : 'login'))
   const [identity, setIdentity] = useState<AdminIdentity>()
   const [token, setToken] = useState('')
   const [error, setError] = useState<string>()
@@ -23,9 +29,11 @@ export function AdminGate({ children }: { children: ReactNode }) {
       },
       (err: unknown) => {
         if (cancelled) return
-        setAdminToken(null)
         setError(err instanceof Error ? err.message : String(err))
-        setState('login')
+        if (err instanceof ApiError && err.status === 401) {
+          setAdminToken(null)
+          setState('login')
+        } else setState('error')
       },
     )
     return () => {
@@ -40,8 +48,41 @@ export function AdminGate({ children }: { children: ReactNode }) {
     setState('checking')
   }
 
-  if (state === 'ok' && identity) return <AdminContext.Provider value={identity}>{children}</AdminContext.Provider>
+  const retry = () => {
+    setError(undefined)
+    setState('checking')
+  }
+
+  if (state === 'ok' && identity) return <AdminContext.Provider value={identity}>{children ?? <Outlet />}</AdminContext.Provider>
   if (state === 'checking') return <div className="state">Se verifică accesul…</div>
+  if (state === 'error') {
+    return (
+      <div className="login">
+        <h1>Panoul comisiei</h1>
+        <div role="alert" className="alert alert-bad">
+          Accesul nu a putut fi verificat: {error}
+        </div>
+        <div className="row gap-s mt-s">
+          <button type="button" className="btn btn-primary" onClick={retry}>
+            Încearcă din nou
+          </button>
+          {apiMode.kind === 'http' && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setAdminToken(null)
+                setError(undefined)
+                setState('login')
+              }}
+            >
+              Intră cu alt token
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="login">
       <h1>Panoul comisiei</h1>

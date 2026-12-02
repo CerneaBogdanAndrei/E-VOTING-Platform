@@ -1,6 +1,6 @@
 # @evoting/mobile
 
-Aplicația alegătorului: înregistrare cu buletinul (OCR pe MRZ sau NFC pe CEI), vot criptat pe telefon, provocarea Benaloh, verificarea votului pe board. Expo SDK 57 + React Native 0.86 + Expo Router, cu două module native Kotlin.
+Aplicația alegătorului: înregistrare cu buletinul (OCR pe MRZ sau NFC pe CEI; la scrutinele „doar NFC”, numai NFC), vot criptat pe telefon, provocarea Benaloh, verificarea votului pe board. Expo SDK 57 + React Native 0.86 + Expo Router, cu două module native Kotlin.
 
 ```bash
 cd apps/mobile && npm install          # instalare separată de restul monorepo-ului (vezi package.json)
@@ -16,7 +16,7 @@ Pe telefon, `EXPO_PUBLIC_API_URL` trebuie să fie IP-ul calculatorului din rețe
 | Folder / fișier | Ce conține |
 | --- | --- |
 | `app.json`, `metro.config.js`, `plugins/` | Configurarea Expo, Metro (urmărește și `packages/`), pluginul de împachetare Android. |
-| `src/app/` | Ecranele (Expo Router): `index.tsx` (lista scrutinelor), `scrutin/[id]/` (`index`, `inregistrare`, `ocr`, `nfc`, `vot`, `confirmare`, `verifica`), `_layout.tsx`. |
+| `src/app/` | Ecranele (Expo Router): `index.tsx` (lista scrutinelor), `scrutin/[id]/` (`index`, `inregistrare`, `ocr`, `nfc`, `vot` (cu recuperarea chitanței dacă răspunsul la vot se pierde), `confirmare`, `verifica`), `_layout.tsx`. |
 | `src/components/ui/` | O componentă per fișier: `Screen`, `Card`, `Button`, `Tag`, `Notice`, `Field`, `Typography`, `ModeBanner`, `Loading`. |
 | `src/components/election/` | `VoterSteps`, `PrimaryAction`, `CandidateList`, `ResultCard`, `IntervalNote` („votul se închide peste…”). |
 | `src/components/identity/` | `MrzSummary`, `ModeTabs`, `KeyValueRow`. |

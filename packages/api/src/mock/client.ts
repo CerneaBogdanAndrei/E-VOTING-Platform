@@ -12,6 +12,7 @@ import {
   close,
   deleteElection,
   importCsv,
+  removeCsv,
   openElection,
   register,
   submitKey,
@@ -50,6 +51,13 @@ export function createMockClient(ctx: MockContext, run: Run): ApiClient {
         const needle = normalizeTrackingCode(code)
         const entry = ctx.get(id).board.find((b) => b.hash === needle)
         if (!entry) throw new ApiError(404, 'Niciun buletin cu acest cod de urmărire')
+        return clone(entry)
+      }),
+    findBallotByCredential: (id, pubkey) =>
+      run(() => {
+        const needle = pubkey.trim().toLowerCase()
+        const entry = ctx.get(id).board.find((b) => b.credentialPubkey === needle)
+        if (!entry) throw new ApiError(404, 'Acest credential nu a votat la acest scrutin')
         return clone(entry)
       }),
     getBoardHead: (id) => run(() => head(id)),
@@ -98,6 +106,7 @@ export function createMockClient(ctx: MockContext, run: Run): ApiClient {
       }),
     deleteElection: (id) => run(() => deleteElection(ctx, ctx.get(id))),
     importEligible: (id, csv) => run(() => importCsv(ctx, ctx.get(id), csv)),
+    removeEligible: (id, csv) => run(() => removeCsv(ctx, ctx.get(id), csv)),
     openElection: (id) =>
       run(() => {
         const s = ctx.get(id)

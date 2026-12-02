@@ -31,6 +31,10 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgres://evoting:${POSTGRES_PASSWORD:-evoting}@db:5432/evoting}
       # baza locală din container nu are SSL; pentru Supabase pune DATABASE_SSL=on în .env
       DATABASE_SSL: ${DATABASE_SSL:-off}
+      # Supabase: parola separat de adresă (fără codificare în URL), conexiunile limitate, CA-ul pentru verificarea certificatului
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-}
+      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-}
+      DATABASE_CA: ${DATABASE_CA:-}
       CNP_HMAC_KEY: ${CNP_HMAC_KEY:?setează CNP_HMAC_KEY în .env (openssl rand -hex 32)}
       ADMIN_TOKEN: ${ADMIN_TOKEN:?setează ADMIN_TOKEN în .env}
       SESSION_SECRET: ${SESSION_SECRET:-}

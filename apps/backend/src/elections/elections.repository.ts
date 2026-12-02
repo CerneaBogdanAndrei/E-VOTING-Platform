@@ -31,6 +31,7 @@ export interface LockedElection {
   opens_at: Date
   closes_at: Date
   public_key: string | null
+  require_nfc: boolean
   aggregate: TallyInfo['aggregate']
 }
 
@@ -73,6 +74,7 @@ export class ElectionsRepository {
       opensAt: r.opens_at.toISOString(),
       closesAt: r.closes_at.toISOString(),
       publicKey: r.public_key,
+      requireNfc: r.require_nfc,
       candidates: candidates.rows.filter((c) => c.election_id === r.id).map(toCandidate),
       trustees: trustees.rows
         .filter((t) => t.election_id === r.id)
@@ -103,11 +105,17 @@ export class ElectionsRepository {
     if (!rowCount) throw new NotFoundException('Scrutinul nu există')
   }
 
-  /** Blochează rândul scrutinului până la finalul tranzacției (serializează schimbările de stare și adăugările pe board). */
-  async lock(client: Queryable, id: string): Promise<LockedElection> {
-    const { rows } = await client.query<LockedElection>('SELECT status, opens_at, closes_at, public_key, aggregate FROM elections WHERE id = $1 FOR UPDATE', [
-      id,
-    ])
+  /**
+   * Blochează rândul scrutinului până la finalul tranzacției. `update` (implicit) e exclusiv: serializează
+   * schimbările de stare și adăugările pe board. `share` lasă mai multe tranzacții `share` să ruleze deodată
+   * (înregistrările unor persoane diferite), dar tot le serializează față de oricine ține `update`
+   * (închiderea, scoaterea din listă, un vot), deci starea citită rămâne valabilă până la COMMIT.
+   */
+  async lock(client: Queryable, id: string, mode: 'update' | 'share' = 'update'): Promise<LockedElection> {
+    const { rows } = await client.query<LockedElection>(
+      `SELECT status, opens_at, closes_at, public_key, require_nfc, aggregate FROM elections WHERE id = $1 FOR ${mode === 'share' ? 'SHARE' : 'UPDATE'}`,
+      [id],
+    )
     if (!rows[0]) throw new NotFoundException('Scrutinul nu există')
     return rows[0]
   }
@@ -155,10 +163,37 @@ export class ElectionsRepository {
     return toEntry(rows[0])
   }
 
-  /** Ultima intrare de pe board, folosită la legarea intrării următoare. */
-  async lastEntry(client: Queryable, id: string): Promise<BoardEntry | undefined> {
-    const { rows } = await client.query<BallotRow>('SELECT * FROM ballots WHERE election_id = $1 ORDER BY seq DESC LIMIT 1', [id])
-    return rows[0] ? toEntry(rows[0]) : undefined
+  /**
+   * Intrarea votată de un credential (fiecare credential votează cel mult o dată). Board-ul e public cu tot
+   * cu credentialele, deci căutarea nu dezvăluie nimic nou; aplicația își recuperează așa chitanța când
+   * răspunsul la vot s-a pierdut pe drum, deși votul a ajuns pe board.
+   */
+  async findByCredential(id: string, credentialPubkey: string): Promise<BoardEntry> {
+    const { rows } = await this.db.query<BallotRow>('SELECT * FROM ballots WHERE election_id = $1 AND credential_pubkey = $2', [
+      id,
+      credentialPubkey.trim().toLowerCase(),
+    ])
+    if (!rows[0]) throw new NotFoundException('Acest credential nu a votat la acest scrutin')
+    return toEntry(rows[0])
+  }
+
+  /**
+   * Ce trebuie știut la primirea unui vot, citit după blocarea scrutinului: credentialul e înregistrat,
+   * a votat deja, și ultima intrare de pe board (de care se leagă cea nouă). O singură interogare, nu trei:
+   * cu o bază la distanță (Supabase), fiecare drum durează zeci de ms, iar cât timp scrutinul e blocat,
+   * celelalte voturi așteaptă. Citirea se face într-o interogare separată de blocare, ca să vadă votul
+   * pe care l-a adăugat tranzacția de dinainte (o interogare nouă vede tot ce s-a confirmat până la ea).
+   */
+  async castState(client: Queryable, id: string, credentialPubkey: string): Promise<{ registered: boolean; voted: boolean; last: BoardEntry | undefined }> {
+    const { rows } = await client.query<{ registered: boolean; voted: boolean; last: BallotRow | null }>(
+      `SELECT
+         EXISTS (SELECT 1 FROM registrations WHERE election_id = $1 AND credential_pubkey = $2) AS registered,
+         EXISTS (SELECT 1 FROM ballots WHERE election_id = $1 AND credential_pubkey = $2) AS voted,
+         (SELECT row_to_json(b) FROM (SELECT * FROM ballots WHERE election_id = $1 ORDER BY seq DESC LIMIT 1) b) AS last`,
+      [id, credentialPubkey],
+    )
+    const r = rows[0]
+    return { registered: r.registered, voted: r.voted, last: r.last ? toEntry(r.last) : undefined }
   }
 
   async head(id: string, client: Queryable = this.db): Promise<BoardHead> {

@@ -73,26 +73,39 @@ export class RegistrationService {
     const hmac = cnpHmac(this.config.cnpHmacKey, cnp)
     const trustLevel: TrustLevel = method === 'nfc' ? 'criptografic' : 'optic'
     return this.db.transaction(async (client) => {
-      const e = await this.elections.lock(client, electionId)
+      // Blocare partajată: înregistrările unor persoane diferite merg în paralel (cu o bază la distanță,
+      // una după alta ar dura câte câteva sute de ms fiecare), dar nu se suprapun cu închiderea votului,
+      // cu scoaterea din listă sau cu un vot, care blochează exclusiv. Aceeași persoană de pe două telefoane
+      // deodată e oprită de constrângerile UNIQUE de mai jos.
+      const e = await this.elections.lock(client, electionId, 'share')
       if (e.status !== 'draft' && e.status !== 'open') throw new ConflictException('Înregistrarea s-a închis pentru acest scrutin')
-      const eligible = await client.query('SELECT 1 FROM eligible_voters WHERE election_id = $1 AND cnp_hmac = $2', [electionId, hmac])
-      if (!eligible.rowCount) throw new ForbiddenException('CNP-ul nu figurează în lista alegătorilor eligibili')
-
-      // persoana e deja înregistrată: re-înregistrare doar dacă n-a votat și nu coboară nivelul de încredere
-      const existing = await client.query<{ credential_pubkey: string; trust_level: TrustLevel }>(
-        'SELECT credential_pubkey, trust_level FROM registrations WHERE election_id = $1 AND cnp_hmac = $2',
+      // scrutin „doar NFC”: un MRZ citit optic (care poate fi și printat) nu ajunge
+      if (e.require_nfc && method !== 'nfc') throw new ForbiddenException('Acest scrutin acceptă doar înregistrarea cu cartea electronică (NFC)')
+      // eligibil? deja înregistrat (și cu ce credential)? a votat cu el? într-un singur drum până la bază
+      const { rows: state } = await client.query<{ eligible: boolean; credential_pubkey: string | null; trust_level: TrustLevel | null; voted: boolean }>(
+        `SELECT
+           EXISTS (SELECT 1 FROM eligible_voters WHERE election_id = $1 AND cnp_hmac = $2) AS eligible,
+           r.credential_pubkey, r.trust_level,
+           EXISTS (SELECT 1 FROM ballots b WHERE b.election_id = $1 AND b.credential_pubkey = r.credential_pubkey) AS voted
+         FROM (SELECT 1) AS one LEFT JOIN registrations r ON r.election_id = $1 AND r.cnp_hmac = $2`,
         [electionId, hmac],
       )
+      const s = state[0]
+      if (!s.eligible) throw new ForbiddenException('CNP-ul nu figurează în lista alegătorilor eligibili')
+
+      // persoana e deja înregistrată: re-înregistrare doar dacă n-a votat și nu coboară nivelul de încredere
       let replacedPrevious = false
-      if (existing.rows[0]) {
-        const old = existing.rows[0]
-        const voted = await client.query('SELECT 1 FROM ballots WHERE election_id = $1 AND credential_pubkey = $2', [electionId, old.credential_pubkey])
-        if (voted.rowCount) throw new ConflictException('Persoana a votat deja; credentialul nu mai poate fi înlocuit')
-        if (TRUST_RANK[trustLevel] < TRUST_RANK[old.trust_level]) {
+      if (s.credential_pubkey && s.trust_level) {
+        if (s.voted) throw new ConflictException('Persoana a votat deja; credentialul nu mai poate fi înlocuit')
+        if (TRUST_RANK[trustLevel] < TRUST_RANK[s.trust_level]) {
           throw new ConflictException('Înregistrarea existentă are un nivel de încredere mai mare (NFC); reînregistrează-te tot prin NFC')
         }
-        await client.query('DELETE FROM registrations WHERE election_id = $1 AND cnp_hmac = $2', [electionId, hmac])
-        await client.query('DELETE FROM auth_challenges WHERE election_id = $1 AND credential_pubkey = $2', [electionId, old.credential_pubkey])
+        // înregistrarea veche și provocările ei de autentificare dispar împreună
+        await client.query(
+          `WITH gone AS (DELETE FROM registrations WHERE election_id = $1 AND cnp_hmac = $2 RETURNING credential_pubkey)
+           DELETE FROM auth_challenges WHERE election_id = $1 AND credential_pubkey IN (SELECT credential_pubkey FROM gone)`,
+          [electionId, hmac],
+        )
         replacedPrevious = true
       }
 

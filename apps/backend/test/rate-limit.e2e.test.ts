@@ -35,9 +35,12 @@ describe('backend: limitarea de rată', { skip: !available }, () => {
     assert.equal(res.status, 200)
   })
 
-  it('/health răspunde fără token', async () => {
+  it('/health răspunde fără token și verifică și baza de date', async () => {
     const res = await fetch(`${s.url}/health`)
     assert.equal(res.status, 200)
-    assert.deepEqual(await res.json(), { ok: true })
+    const body = (await res.json()) as { ok: boolean; database: boolean; latencyMs: number }
+    assert.equal(body.ok, true)
+    assert.equal(body.database, true)
+    assert.equal(typeof body.latencyMs, 'number')
   })
 })
