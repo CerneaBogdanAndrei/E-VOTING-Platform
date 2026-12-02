@@ -7,6 +7,7 @@ export {
   formatDate,
   formatDateTime,
   formatDuration,
+  formatFullDateTime,
   formatInterval,
   groupHash,
   intervalPhase,

@@ -117,6 +117,30 @@ describe('verificatorul public', () => {
     assert.equal(report.steps.find((s) => s.id === 'decryption')!.status, 'fail')
   })
 
+  it('un rezultat cu o opțiune în plus sau dublată e detectat', async () => {
+    const extra = clone(sim.bundle)
+    extra.result!.counts.push({ candidateId: 'c-inventat', votes: 50 })
+    const r1 = await verifyElection(extra)
+    const dec1 = r1.steps.find((s) => s.id === 'decryption')!
+    assert.equal(dec1.status, 'fail')
+    assert.match(dec1.failures[0].message, /c-inventat/)
+
+    const doubled = clone(sim.bundle)
+    doubled.result!.counts.push({ ...doubled.result!.counts[0] })
+    const r2 = await verifyElection(doubled)
+    assert.match(r2.steps.find((s) => s.id === 'decryption')!.failures[0].message, /de mai multe ori/)
+  })
+
+  it('un scrutin publicat fără trustees e raportat ca pas picat, nu ca excepție', async () => {
+    const bundle = clone(sim.bundle)
+    bundle.election.trustees = []
+    const report = await verifyElection(bundle)
+    assert.equal(report.ok, false)
+    const keys = report.steps.find((s) => s.id === 'keys')!
+    assert.equal(keys.status, 'fail')
+    assert.match(keys.failures[0].message, /niciun trustee/)
+  })
+
   it('un agregat publicat greșit e detectat', async () => {
     const bundle = clone(sim.bundle)
     bundle.tally!.aggregate![0] = bundle.board[0].ciphertexts[0]

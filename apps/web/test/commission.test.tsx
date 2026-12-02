@@ -2,7 +2,7 @@
 // token-urile trustees care nu se pierd, scoaterea din lista de eligibili și scrutinul „doar NFC”.
 
 import { cleanup, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { generateCredential } from '@evoting/crypto'
 import { ApiError, api, mockTools, prepareBallot, submitBallot, type Election } from '../src/api'
 import { renderAt } from './render'
@@ -96,6 +96,35 @@ describe('panoul comisiei', () => {
     expect((await api.getElection(e.id)).stats).toEqual({ eligible: 2, registered: 1, ballots: 1 })
   })
 
+  it('„Modifică scrutinul” salvează și bifa „doar NFC” (înainte se pierdea la salvare)', async () => {
+    const { election } = await api.createElection({
+      title: 'NFC schimbat la modificare',
+      opensAt: new Date(Date.now() + HOUR).toISOString(),
+      closesAt: new Date(Date.now() + 24 * HOUR).toISOString(),
+      candidates: [
+        { name: 'Ana', description: '' },
+        { name: 'Bogdan', description: '' },
+      ],
+      trustees: [{ name: 'T1' }],
+    })
+    expect(election.requireNfc).toBe(false)
+    const { user } = renderAt(`/comisie/${election.id}/editare`)
+    const box = await screen.findByLabelText(/Doar cu cartea electronică/)
+    expect((box as HTMLInputElement).checked).toBe(false)
+    await user.click(box)
+    await user.click(screen.getByRole('button', { name: 'Salvează modificările' }))
+    expect(await screen.findByText(/doar cu cartea electronică \(NFC\), scanarea optică e refuzată/)).toBeTruthy()
+    expect((await api.getElection(election.id)).requireNfc).toBe(true)
+
+    // și înapoi: debifată, setarea se oprește
+    cleanup()
+    const again = renderAt(`/comisie/${election.id}/editare`)
+    await again.user.click(await screen.findByLabelText(/Doar cu cartea electronică/))
+    await again.user.click(screen.getByRole('button', { name: 'Salvează modificările' }))
+    expect(await screen.findByText(/prin scanarea buletinului \(OCR\) sau prin NFC/)).toBeTruthy()
+    expect((await api.getElection(election.id)).requireNfc).toBe(false)
+  })
+
   it('scrutin „doar NFC”: bifa din formular ajunge la scrutin, OCR-ul e refuzat, setarea e publică', async () => {
     const { user } = renderAt('/comisie/nou')
     await fillNewElection(user, 'Doar NFC')
@@ -115,5 +144,41 @@ describe('panoul comisiei', () => {
     const pub = renderAt(`/scrutin/${e.id}`)
     await pub.user.click(await screen.findByRole('tab', { name: 'Parametri publici' }))
     expect(screen.getByText(/Doar cu cartea electronică \(NFC\)/)).toBeTruthy()
+  })
+})
+
+describe('accesul la panoul comisiei', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('token-ul se verifică o singură dată, nu la fiecare pagină a panoului (/admin/check are limită strictă)', async () => {
+    const check = vi.spyOn(api, 'checkAdmin')
+    const { user } = renderAt('/comisie')
+    await user.click(await screen.findByRole('link', { name: 'Membri' }))
+    expect(await screen.findByRole('heading', { name: 'Membrii comisiei' })).toBeTruthy()
+    await user.click(screen.getByRole('link', { name: '← Panoul comisiei' }))
+    await user.click(await screen.findByRole('link', { name: 'Scrutin nou' }))
+    expect(await screen.findByRole('heading', { name: 'Scrutin nou' })).toBeTruthy()
+    expect(check).toHaveBeenCalledTimes(1)
+  })
+
+  it('o eroare de rețea nu deloghează: token-ul rămâne și „Încearcă din nou” intră; doar 401 cere alt token', async () => {
+    sessionStorage.setItem('evoting.adminToken', 'token-de-test')
+    const check = vi.spyOn(api, 'checkAdmin').mockRejectedValueOnce(new ApiError(0, 'Backend-ul nu răspunde'))
+    const { user } = renderAt('/comisie')
+    expect(await screen.findByText(/Accesul nu a putut fi verificat: Backend-ul nu răspunde/)).toBeTruthy()
+    expect(sessionStorage.getItem('evoting.adminToken')).toBe('token-de-test')
+    await user.click(screen.getByRole('button', { name: 'Încearcă din nou' }))
+    // lista scrutinelor (cu butonul „Scrutin nou”) apare doar după ce accesul a fost confirmat
+    expect(await screen.findByRole('link', { name: 'Scrutin nou' })).toBeTruthy()
+    expect(check).toHaveBeenCalledTimes(2)
+
+    cleanup()
+    check.mockRejectedValueOnce(new ApiError(401, 'Token de comisie lipsă sau greșit'))
+    renderAt('/comisie')
+    expect(await screen.findByText('Token de comisie lipsă sau greșit')).toBeTruthy()
+    expect(screen.getByLabelText('Token')).toBeTruthy()
+    expect(sessionStorage.getItem('evoting.adminToken')).toBeNull()
   })
 })

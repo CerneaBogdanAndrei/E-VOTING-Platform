@@ -7,7 +7,7 @@ import { Link, useParams } from 'react-router'
 import { verifyElection, type VerificationReport } from '@evoting/crypto'
 import { api, type BoardHead, type ElectionResult, type PublicRegistration } from '../../api'
 import { ErrorBox, Loading } from '../../components/ui'
-import { candidateLabel, decimal, formatDateTime, percent, plural, statusLabel } from '../../lib/format'
+import { candidateLabel, decimal, formatFullDateTime, percent, plural, statusLabel } from '../../lib/format'
 import { useAsync } from '../../lib/useAsync'
 import { browserThreads, createBrowserWork, workersAvailable } from '../../lib/verify-workers'
 
@@ -63,6 +63,8 @@ export function ProcesVerbal() {
   if (extra.error) return <ErrorBox error={extra.error} onRetry={extra.reload} />
   const e = election.data!
   const { registrations, head, result } = extra.data!
+  // înregistrații și împărțirea lor pe metode vin din aceeași listă, deci se adună mereu corect
+  const registered = registrations.length
   const nfc = registrations.filter((r) => r.method === 'nfc').length
   const quorum = quorumFor(e.stats.eligible)
   const rows = result ? e.candidates.map((c) => ({ c, votes: result.counts.find((x) => x.candidateId === c.id)?.votes ?? 0 })) : []
@@ -100,7 +102,7 @@ export function ProcesVerbal() {
             <tr>
               <th>Intervalul de vot</th>
               <td>
-                {formatDateTime(e.opensAt)} – {formatDateTime(e.closesAt)}
+                {formatFullDateTime(e.opensAt)} – {formatFullDateTime(e.closesAt)}
               </td>
             </tr>
             <tr>
@@ -136,7 +138,7 @@ export function ProcesVerbal() {
             <tr>
               <th>Alegători înregistrați</th>
               <td className="num">
-                {e.stats.registered} ({nfc} prin NFC, {e.stats.registered - nfc} prin scanare optică)
+                {registered} ({nfc} prin NFC, {registered - nfc} prin scanare optică)
               </td>
             </tr>
             <tr>
@@ -185,7 +187,8 @@ export function ProcesVerbal() {
               </tbody>
             </table>
             <p className="hint">
-              Publicat la {formatDateTime(result.publishedAt)}, din decriptarea agregatului homomorf de către toți trustees, fiecare cu dovezi Chaum-Pedersen.
+              Publicat la {formatFullDateTime(result.publishedAt)}, din decriptarea agregatului homomorf de către toți trustees, fiecare cu dovezi
+              Chaum-Pedersen.
             </p>
           </>
         ) : (
@@ -207,7 +210,7 @@ export function ProcesVerbal() {
               <th>Verificarea publică</th>
               <td>
                 {verification
-                  ? `${verification.report.ok ? 'Toate verificările trec' : 'VERIFICAREA A PICAT'} (${verification.report.steps.filter((s) => s.status === 'ok').length} pași trecuți din ${verification.report.steps.length}, ${verification.report.ballots} buletine), rulată în browser la ${formatDateTime(verification.at)}, în ${decimal(verification.seconds)} s, ${verification.threads === 1 ? 'pe un fir' : `pe ${verification.threads} fire`}.`
+                  ? `${verification.report.ok ? 'Toate verificările trec' : 'VERIFICAREA A PICAT'} (${verification.report.steps.filter((s) => s.status === 'ok').length} pași trecuți din ${verification.report.steps.length}, ${verification.report.ballots} buletine), rulată în browser la ${formatFullDateTime(verification.at)}, în ${decimal(verification.seconds)} s, ${verification.threads === 1 ? 'pe un fir' : `pe ${verification.threads} fire`}.`
                   : 'Nerulată în acest document. Oricine o poate rula: butonul de mai sus, tab-ul „Verificare publică” sau `npx evoting-verify`.'}
               </td>
             </tr>
@@ -240,7 +243,7 @@ export function ProcesVerbal() {
         </div>
       </section>
 
-      <p className="muted small">Document generat la {formatDateTime(generatedAt)}, din datele publice ale scrutinului.</p>
+      <p className="muted small">Document generat la {formatFullDateTime(generatedAt)}, din datele publice ale scrutinului.</p>
     </article>
   )
 }

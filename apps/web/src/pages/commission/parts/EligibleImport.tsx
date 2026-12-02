@@ -28,8 +28,14 @@ export function EligibleImport({ election, onImported }: { election: Election; o
   const [error, setError] = useState<string>()
 
   const readFile = async (ev: ChangeEvent<HTMLInputElement>) => {
-    const file = ev.target.files?.[0]
-    if (file) setCsv(await file.text())
+    const input = ev.target
+    const file = input.files?.[0]
+    if (!file) return
+    setCsv(await file.text())
+    // alt conținut: confirmarea dată pentru lista de dinainte nu mai e valabilă
+    setConfirmRemove(false)
+    // același fișier, ales din nou (după o corectură pe disc), trebuie să declanșeze din nou citirea
+    input.value = ''
   }
 
   const switchMode = (next: Mode) => {

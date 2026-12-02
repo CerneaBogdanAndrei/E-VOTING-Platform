@@ -31,9 +31,13 @@ export const candidateLabel = (c: Pick<Candidate, 'name' | 'kind'>) => (c.kind =
 
 const dateTime = new Intl.DateTimeFormat('ro-RO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const dateOnly = new Intl.DateTimeFormat('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' })
+const fullDateTime = new Intl.DateTimeFormat('ro-RO', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
+/** „2 dec., 20:15”: scurt, pentru ecrane (anul se subînțelege). */
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso))
 export const formatDate = (iso: string) => dateOnly.format(new Date(iso))
+/** „2 decembrie 2026, 20:15”: cu anul, pentru documente care rămân (procesul-verbal). */
+export const formatFullDateTime = (iso: string) => fullDateTime.format(new Date(iso))
 export const formatInterval = (from: string, to: string) => `${formatDateTime(from)} – ${formatDateTime(to)}`
 
 export const shortHash = (hex: string, head = 8, tail = 6) => (hex.length <= head + tail + 1 ? hex : `${hex.slice(0, head)}…${hex.slice(-tail)}`)

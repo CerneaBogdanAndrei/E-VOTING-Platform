@@ -66,9 +66,18 @@ export default function VerifyScreen() {
       />
       <Button title="Caută pe board" onPress={search} loading={busy} disabled={!code.trim()} />
 
+      {found && integrity && !integrity.ok && (
+        <Notice tone="bad" text="Intrarea găsită NU corespunde codului sau buletinului trimis de pe acest telefon. Raportează comisiei electorale." />
+      )}
       {found && (
-        <Card style={{ borderColor: colors.okLine, backgroundColor: colors.okSoft }}>
-          <H2>Buletinul e pe board</H2>
+        <Card
+          style={
+            integrity?.ok === false
+              ? { borderColor: colors.badLine, backgroundColor: colors.badSoft }
+              : { borderColor: colors.okLine, backgroundColor: colors.okSoft }
+          }
+        >
+          <H2>{integrity?.ok === false ? 'Buletin găsit, dar modificat' : 'Buletinul e pe board'}</H2>
           <KeyValueRow label="Poziție" value={`#${found.seq}`} />
           <KeyValueRow label="Primit" value={formatDateTime(found.receivedAt)} />
           <KeyValueRow label="Hash anterior" value={shortHash(found.prevHash)} mono />

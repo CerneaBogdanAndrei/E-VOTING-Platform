@@ -18,46 +18,14 @@ export default function App() {
         <Route index element={<Home />} />
         <Route path="scrutin/:id" element={<ElectionPublic />} />
         <Route path="scrutin/:id/proces-verbal" element={<ProcesVerbal />} />
-        <Route
-          path="comisie"
-          element={
-            <AdminGate>
-              <CommissionList />
-            </AdminGate>
-          }
-        />
-        <Route
-          path="comisie/nou"
-          element={
-            <AdminGate>
-              <CommissionNew />
-            </AdminGate>
-          }
-        />
-        <Route
-          path="comisie/membri"
-          element={
-            <AdminGate>
-              <CommissionMembers />
-            </AdminGate>
-          }
-        />
-        <Route
-          path="comisie/:id"
-          element={
-            <AdminGate>
-              <CommissionElection />
-            </AdminGate>
-          }
-        />
-        <Route
-          path="comisie/:id/editare"
-          element={
-            <AdminGate>
-              <CommissionEdit />
-            </AdminGate>
-          }
-        />
+        {/* un singur AdminGate pentru tot panoul: token-ul se verifică o dată, nu la fiecare pagină */}
+        <Route path="comisie" element={<AdminGate />}>
+          <Route index element={<CommissionList />} />
+          <Route path="nou" element={<CommissionNew />} />
+          <Route path="membri" element={<CommissionMembers />} />
+          <Route path=":id" element={<CommissionElection />} />
+          <Route path=":id/editare" element={<CommissionEdit />} />
+        </Route>
         <Route path="despre" element={<About />} />
         <Route
           path="*"

@@ -108,6 +108,8 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
 
   // 0. Cheile
   const keys = begin(step('keys'), election.trustees.length)
+  // fără trustees nu există nicio cheie de verificat (și Y = ΣYᵢ n-ar avea termeni): pas picat, nu excepție
+  if (election.trustees.length === 0) fail(keys, 'trustees', 'Scrutinul publicat nu are niciun trustee, deci cheia lui nu poate fi verificată')
   for (const t of election.trustees) {
     if (!t.publicKeyShare || !t.keyProof) {
       fail(keys, `trustee-ul ${t.name ?? t.id}`, 'Lipsește cheia publică sau dovada Schnorr')
@@ -255,6 +257,16 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
     if (partials.length !== election.trustees.length) fail(dec, 'decriptări parțiale', 'Numărul decriptărilor nu corespunde numărului de trustees')
     if (dec.status === 'ok') {
       try {
+        // rezultatul publicat are exact opțiunile de pe buletin, fiecare o dată: o opțiune în plus
+        // (cu voturi inventate) sau dublată ar trece altfel neobservată, pentru că mai jos se caută doar cele cunoscute
+        const known = new Set(candidates.map((c) => c.id))
+        const listed = new Set<string>()
+        for (const x of result.counts) {
+          const id = String(x?.candidateId)
+          if (!known.has(id)) fail(dec, 'rezultatul publicat', `Conține opțiunea „${id}”, care nu e pe buletin`)
+          else if (listed.has(id)) fail(dec, 'rezultatul publicat', `Opțiunea „${id}” apare de mai multe ori`)
+          listed.add(id)
+        }
         const ordered = election.trustees.map((t) => partials.find((x) => x.trusteeId === t.id)!)
         const counts = combinePartialDecryptions(published, ordered, board.length)
         counts.forEach((votes, j) => {
