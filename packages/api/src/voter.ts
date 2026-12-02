@@ -1,7 +1,17 @@
 // Pașii alegătorului din aplicație, comuni pentru mobil, simulator și teste:
 // autentificare cu credentialul, criptarea buletinului, trimiterea și verificarea.
 
-import { authMessage, checkOwnEntry, encryptBallot, signMessage, type ElectionParams, type EncryptedBallot } from '@evoting/crypto'
+import {
+  authMessage,
+  checkOwnEntry,
+  encryptBallot,
+  entryToBallot,
+  signMessage,
+  verifyBallotSignature,
+  type BoardEntry,
+  type ElectionParams,
+  type EncryptedBallot,
+} from '@evoting/crypto'
 import type { ApiClient, BallotReceipt, Election } from './contract/index.js'
 
 export interface VoterCredential {
@@ -30,6 +40,27 @@ export function prepareBallot(election: Election, credential: VoterCredential, p
 export async function submitBallot(api: ApiClient, election: Election, credential: VoterCredential, prepared: EncryptedBallot): Promise<BallotReceipt> {
   const token = await authenticate(api, election.id, credential)
   return api.castBallot(election.id, prepared.ballot, token)
+}
+
+/**
+ * Chitanța unui vot care e deja pe board, deși telefonul n-a primit răspunsul (rețeaua a căzut după ce
+ * serverul a primit buletinul, iar o nouă încercare primește „a votat deja”). Intrarea se caută după
+ * credential, apoi telefonul verifică local lanțul ei și semnătura: doar el are cheia secretă a
+ * credentialului, deci buletinul semnat e al lui. null dacă acest credential n-a votat.
+ */
+export async function recoverReceipt(api: ApiClient, electionId: string, credentialPubkey: string): Promise<BallotReceipt | null> {
+  let entry: BoardEntry
+  try {
+    entry = await api.findBallotByCredential(electionId, credentialPubkey)
+  } catch (err) {
+    if ((err as { status?: number }).status === 404) return null
+    throw err
+  }
+  if (entry.credentialPubkey !== credentialPubkey.toLowerCase()) throw new Error('Serverul a întors buletinul altui credential')
+  const check = checkOwnEntry(electionId, entry, { trackingCode: entry.hash })
+  if (!check.ok) throw new Error(check.reason)
+  if (!verifyBallotSignature(entryToBallot(electionId, entry))) throw new Error('Buletinul găsit nu e semnat cu cheia acestui telefon')
+  return { seq: entry.seq, trackingCode: entry.hash, ballotHash: entry.ballotHash, receivedAt: entry.receivedAt }
 }
 
 export type OwnBallotCheck = { status: 'ok'; seq: number } | { status: 'missing' } | { status: 'modified'; reason: string }

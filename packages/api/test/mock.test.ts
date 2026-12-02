@@ -10,6 +10,7 @@ import {
   createMockBackend,
   dg1FromMrz,
   prepareBallot,
+  recoverReceipt,
   submitBallot,
   verifyOwnBallot,
   type CreateElectionInput,
@@ -83,6 +84,29 @@ describe('backend-ul simulat, cu criptografie reală', () => {
       result: bundle.result,
     })
     assert.equal(report.ok, true, JSON.stringify(report.steps, null, 2))
+  })
+
+  it('chitanța pierdută (răspunsul la vot n-a ajuns) se recuperează de pe board, după credential', { timeout: 60_000 }, async () => {
+    const { client: api, tools } = createMockBackend({ latency: false, seedVoters: { open: 1, tallied: 1 } })
+    const { election } = await api.createElection(input())
+    await tools.simulateTrusteeKeys(election.id)
+    await api.importEligible(election.id, '5040312170018\n6050101400015')
+    const opened = await api.openElection(election.id)
+    const voter = generateCredential()
+    const waiting = generateCredential()
+    await api.registerOcr(election.id, { cnp: '5040312170018', credentialPubkey: voter.publicKey })
+    await api.registerOcr(election.id, { cnp: '6050101400015', credentialPubkey: waiting.publicKey })
+
+    // cine n-a votat nu are ce recupera
+    assert.equal(await recoverReceipt(api, election.id, waiting.publicKey), null)
+    await assert.rejects(api.findBallotByCredential(election.id, waiting.publicKey), status(404))
+
+    // votul ajunge pe board, dar „telefonul” nu păstrează chitanța; a doua încercare primește 409
+    const original = await submitBallot(api, opened, voter, prepareBallot(opened, voter, 1))
+    await assert.rejects(submitBallot(api, opened, voter, prepareBallot(opened, voter, 1)), status(409))
+    const recovered = await recoverReceipt(api, election.id, voter.publicKey.toUpperCase())
+    assert.deepEqual(recovered, original)
+    assert.deepEqual(await verifyOwnBallot(api, election.id, recovered!), { status: 'ok', seq: 1 })
   })
 
   it('scrutinele de demonstrație trec verificatorul public', { timeout: 120_000 }, async () => {

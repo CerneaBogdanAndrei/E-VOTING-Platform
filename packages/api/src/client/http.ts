@@ -52,6 +52,7 @@ export function createHttpClient(baseUrl: string, options: HttpClientOptions = {
     getBoard: (id) => request('GET', `${e(id)}/board`),
     getBoardPage: (id, page, size) => request('GET', `${e(id)}/board/page?page=${page}&size=${size}`),
     findBallot: (id, code) => request('GET', `${e(id)}/board/${encodeURIComponent(code.trim().toLowerCase())}`),
+    findBallotByCredential: (id, pubkey) => request('GET', `${e(id)}/board/credential/${encodeURIComponent(pubkey.trim().toLowerCase())}`),
     getBoardHead: (id) => request('GET', `${e(id)}/board-head`),
     getRegistrations: (id) => request('GET', `${e(id)}/registrations`),
     getTally: (id) => request('GET', `${e(id)}/tally`),

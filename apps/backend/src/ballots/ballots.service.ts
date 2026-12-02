@@ -60,11 +60,10 @@ export class BallotsService {
       const entry = await this.db.transaction(async (client) => {
         const e = await this.elections.lock(client, electionId)
         if (e.status !== 'open') throw new ConflictException('Scrutinul nu este deschis')
-        const reg = await client.query('SELECT 1 FROM registrations WHERE election_id = $1 AND credential_pubkey = $2', [electionId, ballot.credentialPubkey])
-        if (!reg.rowCount) throw new ForbiddenException('Credential neînregistrat la acest scrutin')
-        const voted = await client.query('SELECT 1 FROM ballots WHERE election_id = $1 AND credential_pubkey = $2', [electionId, ballot.credentialPubkey])
-        if (voted.rowCount) throw new ConflictException('Acest credential a votat deja')
-        const previous = await this.elections.lastEntry(client, electionId)
+        // înregistrat? a votat? ultima intrare? într-un singur drum până la bază (scrutinul e blocat între timp)
+        const { registered, voted, last: previous } = await this.elections.castState(client, electionId, ballot.credentialPubkey)
+        if (!registered) throw new ForbiddenException('Credential neînregistrat la acest scrutin')
+        if (voted) throw new ConflictException('Acest credential a votat deja')
         // Ora se ia abia acum, cu rândul scrutinului blocat: intrările primesc ore în ordinea lor
         // de pe board, cum cere verificatorul. Luată înainte de blocare, două voturi simultane
         // ar putea intra în ordine inversă orelor lor.

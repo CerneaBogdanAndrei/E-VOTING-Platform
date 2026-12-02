@@ -15,5 +15,14 @@ export { checkCnp, isValidCnp, generateCnp, parseCnpList, type CnpCheck } from '
 export { parseMrz, normalizeMrzLines, mrzCheckDigit, type MrzData, type MrzCheck, type MrzFormat } from './identity/mrz.js'
 export { buildTd1, buildTd2, type MrzInput } from './identity/mrz-build.js'
 export { mrzFromDg1, dg1FromMrz, base64ToBytes, bytesToBase64 } from './identity/dg1.js'
-export { authenticate, electionParams, prepareBallot, submitBallot, verifyOwnBallot, type VoterCredential, type OwnBallotCheck } from './voter.js'
+export {
+  authenticate,
+  electionParams,
+  prepareBallot,
+  submitBallot,
+  recoverReceipt,
+  verifyOwnBallot,
+  type VoterCredential,
+  type OwnBallotCheck,
+} from './voter.js'
 export * from './format.js'

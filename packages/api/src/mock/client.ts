@@ -53,6 +53,13 @@ export function createMockClient(ctx: MockContext, run: Run): ApiClient {
         if (!entry) throw new ApiError(404, 'Niciun buletin cu acest cod de urmărire')
         return clone(entry)
       }),
+    findBallotByCredential: (id, pubkey) =>
+      run(() => {
+        const needle = pubkey.trim().toLowerCase()
+        const entry = ctx.get(id).board.find((b) => b.credentialPubkey === needle)
+        if (!entry) throw new ApiError(404, 'Acest credential nu a votat la acest scrutin')
+        return clone(entry)
+      }),
     getBoardHead: (id) => run(() => head(id)),
     getRegistrations: (id) => run(() => clone(publicRegistrations(id))),
     getTally: (id) =>

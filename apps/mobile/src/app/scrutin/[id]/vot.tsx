@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
 import type { EncryptedBallot } from '@evoting/crypto'
-import { api, prepareBallot, submitBallot } from '../../../api'
+import { api, prepareBallot, recoverReceipt, submitBallot, type BallotReceipt } from '../../../api'
 import { Button, H1, Loading, Notice, P, Screen } from '../../../components/ui'
 import { BallotReview } from '../../../components/vote/BallotReview'
 import { BenalohAudit } from '../../../components/vote/BenalohAudit'
@@ -78,11 +78,18 @@ export default function VoteScreen() {
     if (!prepared) return
     setBusy(true)
     setError(undefined)
-    try {
-      const receipt = await submitBallot(api, e, credential, prepared.ballot)
+    const done = (receipt: BallotReceipt) => {
       update({ receipt })
       router.replace({ pathname: '/scrutin/[id]/confirmare', params: { id } })
+    }
+    try {
+      done(await submitBallot(api, e, credential, prepared.ballot))
     } catch (err) {
+      // Răspunsul s-a pierdut după ce serverul a primit votul (rețeaua a căzut pe drum), iar o nouă
+      // încercare primește „a votat deja”: votul e pe board, deci chitanța se ia de acolo, după credential.
+      // Telefonul verifică local lanțul și semnătura intrării găsite înainte s-o păstreze.
+      const recovered = await recoverReceipt(api, e.id, credential.publicKey).catch(() => null)
+      if (recovered) return done(recovered)
       setError(errorMessage(err))
       setBusy(false)
     }

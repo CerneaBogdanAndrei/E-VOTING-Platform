@@ -59,6 +59,12 @@ export class ElectionsController {
     return this.elections.findBallot(id, hash)
   }
 
+  /** Intrarea unui credential: chitanța recuperată când răspunsul la vot s-a pierdut. */
+  @Get(':id/board/credential/:pubkey')
+  findBallotByCredential(@Param('id') id: string, @Param('pubkey') pubkey: string) {
+    return this.elections.findByCredential(id, pubkey)
+  }
+
   @Get(':id/board-head')
   head(@Param('id') id: string) {
     return this.elections.head(id)

@@ -17,6 +17,8 @@ export interface ApiClient {
   getBoardPage(id: string, page: number, size: number): Promise<BoardPage>
   /** 404 dacă nu există niciun buletin cu acest cod. */
   findBallot(id: string, trackingCode: string): Promise<BoardEntry>
+  /** Intrarea votată de un credential (chitanța pierdută se recuperează așa); 404 dacă n-a votat. */
+  findBallotByCredential(id: string, credentialPubkey: string): Promise<BoardEntry>
   getBoardHead(id: string): Promise<BoardHead>
   getRegistrations(id: string): Promise<PublicRegistration[]>
   getTally(id: string): Promise<TallyInfo>
