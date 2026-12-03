@@ -128,7 +128,7 @@ sequenceDiagram
     Tj->>S: confirmare
   else partea de la i e greșită
     Tj->>S: contestație: cheia comună xⱼYᵢ + dovadă Chaum-Pedersen
-    S->>S: verifică public; partea lui i se anulează,<br/>i retrimite, toți confirmă din nou
+    S->>S: verifică public, partea lui i se anulează,<br/>i retrimite, toți confirmă din nou
   end
   S->>S: după toate confirmările, Y′ⱼ = Σᵢ Σₖ Cᵢₖ jᵏ (public)
 ```
