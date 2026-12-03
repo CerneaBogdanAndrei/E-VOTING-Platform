@@ -50,6 +50,8 @@ services:
       TRUST_PROXY: '1'
       # urna: tot în afară de înregistrare; are doar cheia publică a autorității
       EVOTING_ROLE: ballot-box
+      # semnătura și dovezile fiecărui vot se verifică pe toate nucleele, nu doar pe firul principal
+      BALLOT_WORKERS: ${BALLOT_WORKERS:-auto}
       REGISTRAR_PUBLIC_KEY: ${REGISTRAR_PUBLIC_KEY:?setează REGISTRAR_PUBLIC_KEY în .env (npm run registrar-key -w @evoting/backend)}
     volumes:
       - pki:/pki

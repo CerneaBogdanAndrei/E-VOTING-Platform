@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { availableParallelism } from 'node:os'
 import { credentialPublicKey, isCredentialPubkey } from '@evoting/crypto'
 
 /**
@@ -32,6 +33,20 @@ export interface AppConfig {
   registrarSecretKey: string | null
   /** Cheia ei publică, pusă pe fiecare scrutin nou; null = scrutinele noi nu au autoritate de înregistrare. */
   registrarPublicKey: string | null
+  /**
+   * Pe câte fire (worker_threads) se validează buletinele primite: semnătura și dovezile ZK, zeci de ms
+   * fiecare. 0 = în firul principal (implicit); cu mai multe nuclee, voturile simultane nu mai stau la coadă.
+   */
+  ballotWorkers: number
+}
+
+/** BALLOT_WORKERS: un număr de fire, „auto” (toate nucleele, mai puțin unul) sau 0. */
+export function parseBallotWorkers(value: string | undefined): number {
+  if (!value || value === '0') return 0
+  if (value === 'auto') return Math.max(1, availableParallelism() - 1)
+  const n = Number(value)
+  if (!Number.isInteger(n) || n < 0 || n > 64) throw new Error('BALLOT_WORKERS e un număr de fire între 0 și 64, sau „auto”')
+  return n
 }
 
 /**
@@ -89,5 +104,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     production,
     role,
     ...registrar,
+    ballotWorkers: parseBallotWorkers(env.BALLOT_WORKERS),
   }
 }

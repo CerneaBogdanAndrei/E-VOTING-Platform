@@ -1,9 +1,19 @@
 // Primirea buletinului: sesiunea alegătorului, intervalul scrutinului, verificarea semnăturii
 // și a dovezilor, apoi adăugarea pe bulletin board, serializată prin blocarea rândului scrutinului.
 
-import { ConflictException, ForbiddenException, Inject, Injectable, UnauthorizedException } from '@nestjs/common'
+import { ConflictException, ForbiddenException, Inject, Injectable, UnauthorizedException, type OnModuleDestroy } from '@nestjs/common'
 import type { BallotReceipt } from '@evoting/api'
-import { appendEntry, verifyBallot, verifyRegistration, type Ballot, type BoardEntry } from '@evoting/crypto'
+import {
+  appendEntry,
+  verifyBallot,
+  verifyRegistration,
+  type Ballot,
+  type BallotCheck,
+  type BoardEntry,
+  type ElectionParams,
+  type ParallelWork,
+} from '@evoting/crypto'
+import { createNodeWork } from '@evoting/crypto/node'
 import { verifySession } from '../common/security.js'
 import { bad, obj } from '../common/validate.js'
 import { CONFIG, type AppConfig } from '../config.js'
@@ -30,12 +40,27 @@ export function boardTime(now: Date, previous: Pick<BoardEntry, 'receivedAt'> | 
 }
 
 @Injectable()
-export class BallotsService {
+export class BallotsService implements OnModuleDestroy {
+  /** Firele de validare (BALLOT_WORKERS > 0), pornite la primul vot. */
+  private work: ParallelWork | null = null
+
   constructor(
     private readonly db: Database,
     private readonly elections: ElectionsRepository,
     @Inject(CONFIG) private readonly config: AppConfig,
   ) {}
+
+  /** Semnătura și dovezile: pe un fir liber din bazin, sau în firul principal (BALLOT_WORKERS=0). */
+  private check(params: ElectionParams, ballot: Ballot): Promise<BallotCheck> | BallotCheck {
+    if (this.config.ballotWorkers <= 0) return verifyBallot(params, ballot)
+    this.work ??= createNodeWork(this.config.ballotWorkers)
+    return this.work.checkBallot(params, ballot)
+  }
+
+  async onModuleDestroy() {
+    await this.work?.close()
+    this.work = null
+  }
 
   async cast(electionId: string, sessionToken: string | null, body: unknown): Promise<BallotReceipt> {
     const session = sessionToken ? verifySession(this.config.sessionSecret, sessionToken) : null
@@ -56,7 +81,7 @@ export class BallotsService {
     const params = await this.elections.params(electionId)
     if (params.status !== 'open') throw new ConflictException('Scrutinul nu este deschis')
     checkInterval(new Date(), params.opensAt, params.closesAt)
-    const check = verifyBallot(params, ballot)
+    const check = await this.check(params, ballot)
     if (!check.ok) throw bad(`Buletin respins: ${check.reason}`)
 
     try {

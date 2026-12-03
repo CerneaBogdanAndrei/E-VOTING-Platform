@@ -83,6 +83,7 @@ export async function startServer(overrides: Partial<AppConfig> = {}): Promise<T
     role: 'all',
     registrarSecretKey: REGISTRAR_SECRET,
     registrarPublicKey: REGISTRAR_PUBLIC,
+    ballotWorkers: 0,
     ...overrides,
   }
   const app = await createApp(config, { logger: false })

@@ -10,6 +10,7 @@
 
 export * from './contract/index.js'
 export { createHttpClient, type HttpClientOptions } from './client/http.js'
+export { fetchAuditBundleStream } from './client/stream.js'
 export { createMockBackend, type MockTools, type MockOptions } from './mock/index.js'
 export { checkCnp, isValidCnp, generateCnp, parseCnpList, type CnpCheck } from './identity/cnp.js'
 export { parseMrz, normalizeMrzLines, mrzCheckDigit, type MrzData, type MrzCheck, type MrzFormat } from './identity/mrz.js'

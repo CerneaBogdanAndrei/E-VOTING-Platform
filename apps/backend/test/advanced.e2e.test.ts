@@ -4,7 +4,16 @@
 
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
-import { contestGroups, prepareBallot, recoverReceipt, submitBallot, verifyOwnBallot, type Election, type TrusteeToken } from '@evoting/api'
+import {
+  contestGroups,
+  fetchAuditBundleStream,
+  prepareBallot,
+  recoverReceipt,
+  submitBallot,
+  verifyOwnBallot,
+  type Election,
+  type TrusteeToken,
+} from '@evoting/api'
 import {
   dealShares,
   encryptBallot,
@@ -300,5 +309,38 @@ describe('backend: scrutine pe același buletin, revot, t-din-n, autoritatea de 
       registrarSecretKey: REGISTRAR_SECRET,
       registrarPublicKey: REGISTRAR_PUBLIC,
     })
+  })
+
+  it('scalare: voturile simultane se validează pe fire (BALLOT_WORKERS), iar pachetul de audit în flux e identic', { timeout: 120_000 }, async () => {
+    const pooled = await startServer({ ballotWorkers: 2 })
+    try {
+      const { election, trusteeTokens } = await pooled.api.createElection(electionInput({ title: 'Pe fire' }))
+      for (const t of trusteeTokens) await pooled.api.submitTrusteeKey(election.id, t.token, generateTrusteeKey(election.id, t.trusteeId).publicKey)
+      await pooled.api.importEligible(election.id, CNPS.join('\n'))
+      const opened = await pooled.api.openElection(election.id)
+      const voters = await Promise.all(
+        CNPS.map(async (cnp) => {
+          const v = generateCredential()
+          await pooled.api.registerOcr(election.id, { cnp, credentialPubkey: v.publicKey })
+          return v
+        }),
+      )
+      // patru voturi deodată, plus unul cu dovezi stricate: respins la fel ca în firul principal
+      const receipts = await Promise.all(voters.map((v, k) => submitBallot(pooled.api, opened, v, prepareBallot(opened, v, k % 3))))
+      assert.deepEqual(receipts.map((r) => r.seq).sort(), [1, 2, 3, 4])
+      const forged = prepareBallot(opened, voters[0], 1)
+      forged.ballot.proofs.sum = forged.ballot.proofs.choices[0] as never
+      await assert.rejects(submitBallot(pooled.api, opened, voters[0], forged), rejects(400, /Buletin respins/))
+
+      const plain = await pooled.api.getAuditBundle(election.id)
+      let seen = 0
+      const streamed = await fetchAuditBundleStream(pooled.url, election.id, (n) => (seen = n))
+      assert.equal(seen, 4)
+      assert.deepEqual(streamed, plain)
+      await assert.rejects(fetchAuditBundleStream(pooled.url, 'nu-exista'), rejects(404))
+      assert.equal((await verifyElection(streamed)).ok, true)
+    } finally {
+      await pooled.close()
+    }
   })
 })

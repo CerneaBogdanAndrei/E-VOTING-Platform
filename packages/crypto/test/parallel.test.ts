@@ -63,6 +63,27 @@ describe('verificarea în paralel', () => {
     }
   })
 
+  it('checkBallot: buletine primite simultan se validează pe fire diferite, cu același verdict ca verifyBallot', { timeout: 60_000 }, async () => {
+    const work = createNodeWork(2)
+    try {
+      const good = Array.from({ length: 6 }, (_, k) => {
+        const cred = generateCredential()
+        return encryptBallot(sim.params, k % 3, cred.secretKey, cred.publicKey).ballot
+      })
+      const forged = forgeBallot(sim.params, [1, 1, 0])
+      const stolen = { ...good[0], signature: good[1].signature }
+      const checks = await Promise.all([...good, forged, stolen].map((b) => work.checkBallot(sim.params, b)))
+      assert.deepEqual(
+        checks.slice(0, 6).map((c) => c.ok),
+        [true, true, true, true, true, true],
+      )
+      assert.match((checks[6] as { reason: string }).reason, /suma/)
+      assert.match((checks[7] as { reason: string }).reason, /Semnătura/)
+    } finally {
+      await work.close()
+    }
+  })
+
   it('cu un buletin trișat și o semnătură furată, eșecurile sunt aceleași, în aceeași ordine', { timeout: 60_000 }, async () => {
     const bundle = tamperedBundle()
     const sequential = await verifyElection(bundle)

@@ -261,6 +261,34 @@ export class ElectionsRepository {
     return toResult(id, rows[0])
   }
 
+  /**
+   * Pachetul de audit în flux (NDJSON), pentru board-uri mari: o linie `{"header": …}` cu scrutinul,
+   * înregistrările, numărarea, rezultatul și ultimul hash, apoi câte o linie `{"entry": …}` per buletin,
+   * citite din bază în bucăți de câte `batch`. Totul dintr-un singur instantaneu (REPEATABLE READ), iar
+   * serverul nu ține niciodată tot board-ul în memorie: `write` așteaptă până se golește conexiunea.
+   */
+  async streamAuditBundle(id: string, write: (line: string) => Promise<void>, batch = 1000): Promise<void> {
+    await this.db.transaction(async (client) => {
+      await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
+      const election = await this.get(id, client)
+      const regs = await client.query<RegistrationRow>(REGISTRATIONS_SQL, [id])
+      const tally = await this.tally(id, client)
+      const res = await client.query<ResultRow>(RESULT_SQL, [id])
+      const head = await this.head(id, client)
+      await write(
+        JSON.stringify({
+          header: { election, registrations: regs.rows.map(toRegistration), tally, result: res.rows[0] ? toResult(id, res.rows[0]) : null, head },
+        }),
+      )
+      for (let after = 0; ;) {
+        const { rows } = await client.query<BallotRow>('SELECT * FROM ballots WHERE election_id = $1 AND seq > $2 ORDER BY seq LIMIT $3', [id, after, batch])
+        for (const row of rows) await write(JSON.stringify({ entry: toEntry(row) }))
+        if (rows.length < batch) break
+        after = rows[rows.length - 1].seq
+      }
+    })
+  }
+
   /** Tot ce are nevoie verificatorul, dintr-un singur instantaneu consistent al bazei. */
   async auditBundle(id: string): Promise<AuditBundleResponse> {
     return this.db.transaction(async (client) => {

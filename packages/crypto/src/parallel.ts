@@ -8,10 +8,10 @@
 // Web Workers în browser (apps/web/src/lib/verify-workers.ts). Fără lucrători (de exemplu
 // în React Native), `sequentialWork` face totul în firul curent, ca înainte.
 
-import { verifyBallotProofs, verifyBallotSignature, type BallotCheck } from './ballot.js'
+import { verifyBallot, verifyBallotProofs, verifyBallotSignature, type BallotCheck } from './ballot.js'
 import { entryToBallot } from './board.js'
 import { computeAggregate, sumAggregates } from './tally.js'
-import type { BoardEntry, Ciphertext, ElectionParams } from './types.js'
+import type { Ballot, BoardEntry, Ciphertext, ElectionParams } from './types.js'
 
 /** Progresul unei etape: câte intrări s-au terminat până acum. */
 export type WorkProgress = (done: number) => void | Promise<void>
@@ -86,6 +86,11 @@ export type WorkRequest =
   | { id: number; kind: 'proofs'; params: ElectionParams; entries: BoardEntry[] }
   /** `offset`: poziția pe board a primei intrări din bucată, pentru mesajele de eroare. */
   | { id: number; kind: 'aggregate'; candidateCount: number; offset: number; entries: BoardEntry[] }
+  /** Un buletin primit de server: forma, semnătura și dovezile, dintr-o dată (validarea votului pe mai multe nuclee). */
+  | { id: number; kind: 'ballot'; params: ElectionParams; ballot: Ballot }
+
+/** O cerere fără `id` (îl pune bazinul), pentru fiecare fel de cerere în parte. */
+type WorkPayload = WorkRequest extends infer R ? (R extends WorkRequest ? Omit<R, 'id'> : never) : never
 
 /** Răspunsul lucrătorului: rezultatele bucății (sau agregatul ei parțial), ori eroarea. */
 export type WorkResponse = { id: number; result: boolean[] | BallotCheck[] | Ciphertext[] } | { id: number; error: string }
@@ -98,7 +103,9 @@ export function handleWorkRequest(request: WorkRequest): WorkResponse {
         ? checkSignatures(request.electionId, request.entries)
         : request.kind === 'proofs'
           ? checkProofs(request.params, request.entries)
-          : computeAggregate(request.candidateCount, request.entries, request.offset)
+          : request.kind === 'ballot'
+            ? [verifyBallot(request.params, request.ballot)]
+            : computeAggregate(request.candidateCount, request.entries, request.offset)
     return { id: request.id, result }
   } catch (err) {
     return { id: request.id, error: err instanceof Error ? err.message : String(err) }
@@ -114,6 +121,11 @@ export interface WorkerPort {
 }
 
 export interface ParallelWork extends BallotWork {
+  /**
+   * Validarea completă a unui buletin primit (ca verifyBallot), pe primul fir liber. Serverul o folosește
+   * ca voturile sosite deodată să se valideze pe nuclee diferite, nu unul după altul în firul principal.
+   */
+  checkBallot(params: ElectionParams, ballot: Ballot): Promise<BallotCheck>
   /** Oprește lucrătorii. După close, o nouă cerere pornește alții. */
   close(): Promise<void>
 }
@@ -123,7 +135,7 @@ export interface ParallelOptions {
   chunkSize?: number
 }
 
-type Task = { request: Omit<WorkRequest, 'id'>; resolve: (result: unknown[]) => void; reject: (error: Error) => void }
+type Task = { request: WorkPayload; resolve: (result: unknown[]) => void; reject: (error: Error) => void }
 
 /**
  * Bazinul de lucrători: pornește `threads` lucrători la prima cerere, împarte intrările în
@@ -178,7 +190,7 @@ export function createParallelWork(spawn: () => WorkerPort, threads: number, opt
     }
   }
 
-  const run = (request: Omit<WorkRequest, 'id'>) =>
+  const run = (request: WorkPayload) =>
     new Promise<unknown[]>((resolve, reject) => {
       queue.push({ request, resolve, reject })
       start()
@@ -199,7 +211,7 @@ export function createParallelWork(spawn: () => WorkerPort, threads: number, opt
    */
   async function runParts<T>(
     parts: { offset: number; entries: BoardEntry[] }[],
-    request: (part: { offset: number; entries: BoardEntry[] }) => Omit<WorkRequest, 'id'>,
+    request: (part: { offset: number; entries: BoardEntry[] }) => WorkPayload,
     progress?: WorkProgress,
   ): Promise<T[][]> {
     let done = 0
@@ -217,7 +229,7 @@ export function createParallelWork(spawn: () => WorkerPort, threads: number, opt
   }
 
   /** Un rezultat per intrare (semnături, dovezi), lipite la loc în ordinea board-ului. */
-  async function perEntry<T>(entries: readonly BoardEntry[], request: (part: BoardEntry[]) => Omit<WorkRequest, 'id'>, progress?: WorkProgress): Promise<T[]> {
+  async function perEntry<T>(entries: readonly BoardEntry[], request: (part: BoardEntry[]) => WorkPayload, progress?: WorkProgress): Promise<T[]> {
     if (entries.length === 0) return []
     const parts = split(entries)
     const results = await runParts<T>(parts, (part) => request(part.entries), progress)
@@ -231,6 +243,7 @@ export function createParallelWork(spawn: () => WorkerPort, threads: number, opt
     threads: size,
     signatures: (electionId, entries, progress) => perEntry<boolean>(entries, (part) => ({ kind: 'signatures', electionId, entries: part }), progress),
     proofs: (params, entries, progress) => perEntry<BallotCheck>(entries, (part) => ({ kind: 'proofs', params, entries: part }), progress),
+    checkBallot: async (params, ballot) => ((await run({ kind: 'ballot', params, ballot })) as BallotCheck[])[0],
     // fiecare fir adună bucata lui; sumele parțiale se adună aici (adunarea punctelor e asociativă, deci rezultatul e același)
     async aggregate(candidateCount, entries, progress) {
       if (entries.length === 0) return computeAggregate(candidateCount, [])
