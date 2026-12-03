@@ -2,8 +2,10 @@
 // credentiale înregistrate, board-ul, agregatul, decriptările parțiale și
 // rezultatul) și reface fiecare pas. Orice pas picat spune exact unde.
 
-import { ballotHash } from './ballot.js'
-import { computeEntryHash, entryToBallot, genesisHash } from './board.js'
+import { ballotHash, contestRanges } from './ballot.js'
+import { computeEntryHash, countedEntries, entryToBallot, genesisHash } from './board.js'
+import { verifyRegistration } from './credential.js'
+import { checkDealing, lagrangeCoefficients, verificationKey, type DkgDealing, type DkgParticipant } from './dkg.js'
 import { sequentialWork, type BallotWork } from './parallel.js'
 import { combinePublicKeys, verifyPartialDecryption, verifyTrusteeKey } from './trustee.js'
 import { combinePartialDecryptions } from './tally.js'
@@ -13,16 +15,34 @@ export interface AuditBundle {
   election: {
     id: string
     publicKey: string | null
-    candidates: { id: string; position: number; name?: string }[]
-    trustees: { id: string; name?: string; publicKeyShare: string | null; keyProof?: ChaumPedersenProof | null }[]
+    /** `contest`: scrutinul de pe buletin căruia îi aparține opțiunea (0 dacă e unul singur). */
+    candidates: { id: string; position: number; name?: string; contest?: number }[]
+    /** Titlurile scrutinelor de pe buletin, pentru mesaje. */
+    contests?: { position: number; title: string }[]
+    /** Ordinea trustees e cea a indicilor 1…n din protocolul t-din-n. */
+    trustees: {
+      id: string
+      name?: string
+      publicKeyShare: string | null
+      keyProof?: ChaumPedersenProof | null
+      /** Doar la t-din-n: împărțirea publicată în runda a doua și confirmarea din a treia. */
+      dkg?: { commitments: string[]; shares: { to: string; value: string }[] } | null
+      dkgConfirmed?: boolean
+    }[]
+    /** t: câți trustees ajung la decriptare; lipsă sau null = toți (n-din-n). */
+    threshold?: number | null
+    /** „Ultimul vot contează”: un credential poate vota din nou, iar la numărare intră doar ultimul lui buletin. */
+    allowRevote?: boolean
+    /** Cheia publică a autorității de înregistrare; dacă există, fiecare înregistrare trebuie semnată cu ea. */
+    registrarPublicKey?: string | null
     /** Dacă sunt date, fiecare buletin trebuie primit în acest interval. */
     opensAt?: string
     closesAt?: string
     /** `cancelled`: scrutin anulat, fără rezultat (agregatul și decriptarea apar ca sărite, cu motivul). */
     status?: string
   }
-  /** Credentialele înregistrate (doar cheile publice, fără nicio legătură cu identitatea). */
-  registrations: { credentialPubkey: string }[]
+  /** Credentialele înregistrate (doar cheile publice, fără nicio legătură cu identitatea), cu semnătura autorității. */
+  registrations: { credentialPubkey: string; registrarSignature?: string | null }[]
   board: BoardEntry[]
   tally?: { aggregate: Ciphertext[] | null; partials: PartialDecryption[] } | null
   result?: { counts: { candidateId: string; votes: number }[]; totalBallots: number } | null
@@ -107,6 +127,20 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
 
   const candidates = [...election.candidates].sort((a, b) => a.position - b.position)
   const n = candidates.length
+  const optionName = (j: number) => candidates[j]?.name ?? `poziția ${j + 1}`
+  // scrutinele de pe buletin: opțiunile fiecăruia stau una după alta, în ordinea scrutinelor
+  let layoutError: string | null = null
+  const sizes: number[] = []
+  candidates.forEach((c, j) => {
+    const k = c.contest ?? 0
+    if (k === sizes.length - 1) sizes[k]++
+    else if (k === sizes.length) sizes.push(1)
+    else layoutError = `Opțiunea ${optionName(j)} nu e lângă celelalte opțiuni ale scrutinului ei de pe buletin`
+  })
+  const contestTitle = (k: number) => election.contests?.find((c) => c.position === k)?.title ?? `scrutinul ${k + 1}`
+  const ranges: [number, number][] = layoutError || n === 0 ? [[0, n]] : contestRanges({ candidateCount: n, contests: sizes })
+  const threshold = election.threshold ?? null
+  const trusteeName = (t: { id: string; name?: string }) => `trustee-ul ${t.name ?? t.id}`
 
   // 0. Cheile
   const keys = begin(step('keys'), election.trustees.length)
@@ -124,7 +158,35 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
     if (expected !== election.publicKey) fail(keys, 'cheia scrutinului', 'Y publicat ≠ Y₁ + … + Yₙ')
     else keys.details.push(`${election.trustees.length} chei Yᵢ cu dovezi valide; Y = ΣYᵢ`)
   }
-  const params: ElectionParams | null = election.publicKey ? { electionId: election.id, publicKey: election.publicKey, candidateCount: n } : null
+  // t-din-n: împărțirile (angajamente Feldman, Cᵢ₀ = Yᵢ, câte o parte pentru fiecare), confirmările și cheile Y'ⱼ
+  const participants: DkgParticipant[] = election.trustees.map((t, k) => ({ trusteeId: t.id, index: k + 1, publicKeyShare: t.publicKeyShare ?? '' }))
+  const verificationKeys = new Map<string, string>()
+  if (threshold !== null && keys.status === 'ok') {
+    const total = election.trustees.length
+    if (!Number.isInteger(threshold) || threshold < 1 || threshold > total) fail(keys, 'pragul', `Pragul ${threshold} nu e între 1 și ${total}`)
+    else {
+      const dealings: DkgDealing[] = []
+      for (const [k, t] of election.trustees.entries()) {
+        if (!t.dkg) {
+          fail(keys, trusteeName(t), 'Lipsește împărțirea cheii (runda a doua a generării distribuite)')
+          continue
+        }
+        const problem = checkDealing({ trusteeId: t.id, ...t.dkg }, threshold, participants[k], participants)
+        if (problem) fail(keys, trusteeName(t), problem)
+        else dealings.push({ trusteeId: t.id, ...t.dkg })
+        if (!t.dkgConfirmed) fail(keys, trusteeName(t), 'Nu a confirmat părțile primite (runda a treia)')
+      }
+      if (keys.status === 'ok') {
+        participants.forEach((p) => verificationKeys.set(p.trusteeId, verificationKey(dealings, p.index)))
+        keys.details.push(
+          `Prag ${threshold} din ${total}: angajamente Feldman valide, toți trustees au confirmat părțile; cheile de verificare Y'ⱼ calculate public`,
+        )
+      }
+    }
+  }
+  const params: ElectionParams | null = election.publicKey
+    ? { electionId: election.id, publicKey: election.publicKey, candidateCount: n, ...(ranges.length > 1 ? { contests: sizes } : {}) }
+    : null
 
   // 1. Lanțul (și timpii: ordonați, în intervalul scrutinului)
   const chain = begin(step('chain'), board.length)
@@ -177,7 +239,18 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
   const creds = begin(step('credentials'), board.length)
   const registered = new Set(bundle.registrations.map((r) => r.credentialPubkey))
   if (registered.size !== bundle.registrations.length) fail(creds, 'lista de înregistrări', 'Același credential apare de mai multe ori')
+  // autoritatea de înregistrare: fiecare credential înregistrat poartă semnătura ei
+  const registrar = election.registrarPublicKey ?? null
+  if (registrar) {
+    for (const r of bundle.registrations) {
+      if (!verifyRegistration(registrar, election.id, r.credentialPubkey, r.registrarSignature)) {
+        fail(creds, `înregistrarea ${String(r.credentialPubkey).slice(0, 12)}…`, 'Lipsește semnătura autorității de înregistrare sau nu e validă')
+      }
+    }
+  }
+  const revote = election.allowRevote === true
   const seen = new Map<string, number>()
+  let replaced = 0
   const signatures = await work.signatures(election.id, board, (done) => progress('credentials', done, board.length))
   for (let k = 0; k < board.length; k++) {
     const e = board[k]
@@ -185,18 +258,26 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
     const credential = e?.credentialPubkey
     if (!registered.has(credential)) fail(creds, where, 'Credentialul nu figurează în lista publică de înregistrări')
     const first = seen.get(credential)
-    if (first !== undefined) fail(creds, where, `Credentialul a mai votat la buletinul #${first}`)
+    if (first !== undefined && !revote) fail(creds, where, `Credentialul a mai votat la buletinul #${first}`)
+    else if (first !== undefined) replaced++
     else seen.set(credential, e?.seq ?? k + 1)
     if (!signatures[k]) fail(creds, where, 'Semnătura credentialului nu e validă')
   }
   if (creds.status === 'ok') {
-    creds.details.push(`${board.length} semnături valide, fiecare credential votează o singură dată`)
-    creds.details.push(`${bundle.registrations.length} credentiale înregistrate, ${board.length} au votat`)
+    creds.details.push(
+      revote
+        ? `${board.length} semnături valide; revotul e permis: ${replaced === 0 ? 'nimeni nu a votat din nou' : `${replaced} buletine înlocuite de un vot ulterior al aceluiași credential`}, se numără ultimul`
+        : `${board.length} semnături valide, fiecare credential votează o singură dată`,
+    )
+    creds.details.push(`${bundle.registrations.length} credentiale înregistrate, ${seen.size} au votat`)
+    if (registrar) creds.details.push(`Toate cele ${bundle.registrations.length} înregistrări sunt semnate de autoritatea de înregistrare`)
   }
 
   // 3. Dovezile ZK
   const proofs = begin(step('proofs'), board.length)
-  if (!params) {
+  if (layoutError) {
+    fail(proofs, 'opțiunile de pe buletin', layoutError)
+  } else if (!params) {
     proofs.status = 'skipped'
     proofs.details.push('Cheia scrutinului lipsește')
   } else {
@@ -204,17 +285,24 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
     checks.forEach((check, k) => {
       if (check.ok) return
       const where = `buletinul #${board[k]?.seq ?? k + 1}`
-      fail(proofs, `${where}${check.candidate !== undefined ? `, ${candidates[check.candidate]?.name ?? `poziția ${check.candidate + 1}`}` : ''}`, check.reason)
+      fail(proofs, `${where}${check.candidate !== undefined ? `, ${optionName(check.candidate)}` : ''}`, check.reason)
     })
-    if (proofs.status === 'ok') proofs.details.push(`${board.length} buletine × ${n} dovezi 0/1 + dovada sumei: toate valide`)
+    if (proofs.status === 'ok') {
+      proofs.details.push(
+        ranges.length > 1
+          ? `${board.length} buletine × ${n} dovezi 0/1 + câte o dovadă a sumei în fiecare din cele ${ranges.length} scrutine de pe buletin: toate valide`
+          : `${board.length} buletine × ${n} dovezi 0/1 + dovada sumei: toate valide`,
+      )
+    }
   }
 
-  // 4. Agregatul
-  const aggregateStep = begin(step('aggregate'), board.length)
+  // 4. Agregatul (cu revotul, doar din ultimul buletin al fiecărui credential)
+  const counted = countedEntries(board, revote)
+  const aggregateStep = begin(step('aggregate'), counted.length)
   const published = bundle.tally?.aggregate ?? null
   let recomputed: Ciphertext[] | null = null
   try {
-    recomputed = await work.aggregate(n, board, (done) => progress('aggregate', done, board.length))
+    recomputed = await work.aggregate(n, counted, (done) => progress('aggregate', done, counted.length))
   } catch (err) {
     fail(aggregateStep, 'board', err instanceof Error ? err.message : String(err))
   }
@@ -229,10 +317,16 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
     else
       recomputed.forEach((ct, j) => {
         if (ct.a !== published[j].a || ct.b !== published[j].b) {
-          fail(aggregateStep, `candidatul ${candidates[j]?.name ?? j + 1}`, 'Agregatul publicat nu e suma criptotextelor de pe board')
+          fail(aggregateStep, `candidatul ${optionName(j)}`, 'Agregatul publicat nu e suma criptotextelor de pe board')
         }
       })
-    if (aggregateStep.status === 'ok') aggregateStep.details.push(`Suma celor ${board.length} buletine coincide cu agregatul publicat`)
+    if (aggregateStep.status === 'ok') {
+      aggregateStep.details.push(
+        counted.length === board.length
+          ? `Suma celor ${board.length} buletine coincide cu agregatul publicat`
+          : `Suma celor ${counted.length} buletine numărate (ultimul al fiecărui credential, din ${board.length} pe board) coincide cu agregatul publicat`,
+      )
+    }
   }
 
   // 5. Decriptarea și rezultatul
@@ -243,23 +337,32 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
     dec.details.push(cancelled ? 'Scrutinul a fost anulat: nu se decriptează și nu se publică rezultat' : 'Rezultatul nu a fost publicat încă')
   } else if (aggregateStep.status === 'fail') {
     fail(dec, 'agregat', 'Rezultatul nu poate fi verificat pe un agregat greșit')
+  } else if (threshold !== null && verificationKeys.size === 0) {
+    fail(dec, 'trustees', 'Cheile de verificare t-din-n nu pot fi calculate (vezi primul pas)')
   } else {
     const partials = bundle.tally.partials
-    for (const t of election.trustees) {
-      const p = partials.find((x) => x.trusteeId === t.id)
+    // n-din-n: decriptează toți, fiecare cu xᵢ (verificat față de Yᵢ); t-din-n: cel puțin t, cu x'ⱼ (față de Y'ⱼ)
+    const contributors = election.trustees
+      .map((t, k) => ({ t, index: k + 1, p: partials.find((x) => x.trusteeId === t.id) }))
+      .filter((x) => threshold === null || x.p)
+    for (const { t, p } of contributors) {
       if (!p) {
-        fail(dec, `trustee-ul ${t.name ?? t.id}`, 'Lipsește decriptarea parțială')
+        fail(dec, trusteeName(t), 'Lipsește decriptarea parțială')
         continue
       }
-      const check = verifyPartialDecryption(election.id, t.publicKeyShare ?? '', published, p)
-      if (!check.ok)
-        fail(
-          dec,
-          `trustee-ul ${t.name ?? t.id}${check.candidate !== undefined ? `, ${candidates[check.candidate]?.name ?? check.candidate + 1}` : ''}`,
-          check.reason,
-        )
+      const key = threshold === null ? (t.publicKeyShare ?? '') : verificationKeys.get(t.id)!
+      const check = verifyPartialDecryption(election.id, key, published, p)
+      if (!check.ok) fail(dec, `${trusteeName(t)}${check.candidate !== undefined ? `, ${optionName(check.candidate)}` : ''}`, check.reason)
     }
-    if (partials.length !== election.trustees.length) fail(dec, 'decriptări parțiale', 'Numărul decriptărilor nu corespunde numărului de trustees')
+    const knownTrustees = new Set(election.trustees.map((t) => t.id))
+    if (partials.some((p) => !knownTrustees.has(p.trusteeId)) || new Set(partials.map((p) => p.trusteeId)).size !== partials.length) {
+      fail(dec, 'decriptări parțiale', 'Decriptări de la trustees necunoscuți sau dublate')
+    }
+    if (threshold === null && partials.length !== election.trustees.length)
+      fail(dec, 'decriptări parțiale', 'Numărul decriptărilor nu corespunde numărului de trustees')
+    if (threshold !== null && contributors.length < threshold) {
+      fail(dec, 'decriptări parțiale', `Sunt ${contributors.length} decriptări, pragul cere ${threshold}`)
+    }
     if (dec.status === 'ok') {
       try {
         // rezultatul publicat are exact opțiunile de pe buletin, fiecare o dată: o opțiune în plus
@@ -272,17 +375,31 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
           else if (listed.has(id)) fail(dec, 'rezultatul publicat', `Opțiunea „${id}” apare de mai multe ori`)
           listed.add(id)
         }
-        const ordered = election.trustees.map((t) => partials.find((x) => x.trusteeId === t.id)!)
-        const counts = combinePartialDecryptions(published, ordered, board.length)
+        const ordered = contributors.map((x) => x.p!)
+        const coefficients = threshold === null ? undefined : lagrangeCoefficients(contributors.map((x) => x.index))
+        const counts = combinePartialDecryptions(published, ordered, counted.length, coefficients)
         counts.forEach((votes, j) => {
           const c = candidates[j]
           const claimed = result.counts.find((x) => x.candidateId === c.id)?.votes
           if (claimed !== votes) fail(dec, `candidatul ${c.name ?? c.id}`, `Rezultatul publicat spune ${claimed ?? '—'}, decriptarea dă ${votes}`)
         })
-        if (result.totalBallots !== board.length) fail(dec, 'total buletine', `Publicat ${result.totalBallots}, pe board ${board.length}`)
-        const sum = counts.reduce((a, b) => a + b, 0)
-        if (sum !== board.length) fail(dec, 'totaluri', `Suma voturilor (${sum}) ≠ numărul de buletine (${board.length})`)
-        if (dec.status === 'ok') dec.details.push(`${partials.length} decriptări cu dovezi valide; totaluri: ${counts.join(', ')}`)
+        if (result.totalBallots !== counted.length) {
+          fail(dec, 'total buletine', `Publicat ${result.totalBallots}, numărate pe board ${counted.length}`)
+        }
+        // fiecare buletin numărat are exact un vot în fiecare scrutin de pe el
+        ranges.forEach(([from, to], k) => {
+          const sum = counts.slice(from, to).reduce((a, b) => a + b, 0)
+          if (sum !== counted.length) {
+            fail(dec, ranges.length > 1 ? contestTitle(k) : 'totaluri', `Suma voturilor (${sum}) ≠ numărul de buletine numărate (${counted.length})`)
+          }
+        })
+        if (dec.status === 'ok') {
+          dec.details.push(
+            threshold === null
+              ? `${partials.length} decriptări cu dovezi valide; totaluri: ${counts.join(', ')}`
+              : `${contributors.length} decriptări (pragul: ${threshold} din ${election.trustees.length}) cu dovezi față de Y'ⱼ, combinate prin interpolare Lagrange; totaluri: ${counts.join(', ')}`,
+          )
+        }
       } catch (err) {
         fail(dec, 'combinare', err instanceof Error ? err.message : String(err))
       }

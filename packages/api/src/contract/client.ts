@@ -1,7 +1,7 @@
 // Interfața comună a clientului API. Clientul HTTP și backend-ul simulat o
 // implementează identic, deci ecranele nu știu cu care vorbesc.
 
-import type { Ballot, BoardEntry, PartialDecryption, TrusteePublicKey } from '@evoting/crypto'
+import type { Ballot, BoardEntry, DkgComplaint, DkgDealing, PartialDecryption, TrusteePublicKey } from '@evoting/crypto'
 import type { AdminIdentity, CommissionMember, CreateMemberInput, CreatedMember } from './admin.js'
 import type { AuditBundleResponse, AuditLogEntry, BoardHead, BoardPage, ElectionResult, TallyInfo } from './board.js'
 import type { CreateElectionInput, CreatedElection, Election, EligibleImportResult, EligibleRemoveResult, UpdateElectionInput } from './election.js'
@@ -49,6 +49,10 @@ export interface ApiClient {
 
   // trustees (cer token-ul trustee-ului)
   submitTrusteeKey(id: string, token: string, key: TrusteePublicKey): Promise<Election>
+  /** t-din-n, runda a doua: angajamentele și părțile criptate, după ce toți și-au trimis cheia. */
+  submitTrusteeDealing(id: string, token: string, dealing: DkgDealing): Promise<Election>
+  /** t-din-n, runda a treia: părțile primite sunt corecte, sau o contestație verificabilă împotriva unui trustee. */
+  confirmTrusteeShares(id: string, token: string, input: { ok: true } | { complaint: DkgComplaint }): Promise<Election>
   submitPartialDecryption(id: string, token: string, partial: PartialDecryption): Promise<Election>
 
   // alegătorul

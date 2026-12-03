@@ -47,5 +47,18 @@ export function verifySignature(publicKeyHex: string, message: string, signature
   }
 }
 
+/**
+ * Autoritatea de înregistrare (separată de urna de vot) semnează fiecare credential înregistrat. Urna
+ * acceptă doar credentiale semnate, iar verificatorul public le verifică pe toate: cine controlează urna
+ * (sau baza ei de date) nu poate adăuga alegători inventați fără cheia autorității.
+ */
+export const registrationMessage = (electionId: string, credentialPubkey: string) => `evoting/v1/registration|${electionId}|${credentialPubkey}`
+
+export const signRegistration = (registrarSecretKey: string, electionId: string, credentialPubkey: string) =>
+  signMessage(registrarSecretKey, registrationMessage(electionId, credentialPubkey))
+
+export const verifyRegistration = (registrarPublicKey: string, electionId: string, credentialPubkey: string, signature: unknown) =>
+  verifySignature(registrarPublicKey, registrationMessage(electionId, credentialPubkey), signature)
+
 /** Mesajul semnat la autentificare: leagă nonce-ul serverului de scrutin și de credential. */
 export const authMessage = (electionId: string, credentialPubkey: string, nonce: string) => `evoting/v1/auth|${electionId}|${credentialPubkey}|${nonce}`

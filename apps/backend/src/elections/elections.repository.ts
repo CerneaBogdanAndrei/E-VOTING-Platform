@@ -2,7 +2,7 @@
 // unui scrutin în tranzacții. Scrierile sunt în serviciile fiecărui modul.
 
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
-import type { AuditBundleResponse, BoardEntry, BoardHead, BoardPage, Election, ElectionResult, PublicRegistration, TallyInfo } from '@evoting/api'
+import type { AuditBundleResponse, BoardEntry, BoardHead, BoardPage, Contest, Election, ElectionResult, PublicRegistration, TallyInfo } from '@evoting/api'
 import { genesisHash, normalizeTrackingCode, type ElectionParams } from '@evoting/crypto'
 import { Database, type Queryable } from '../db/database.service.js'
 import {
@@ -20,7 +20,8 @@ import {
   type ResultRow,
 } from './election.rows.js'
 
-const REGISTRATIONS_SQL = 'SELECT credential_pubkey, method, trust_level, registered_at FROM registrations WHERE election_id = $1 ORDER BY id'
+const REGISTRATIONS_SQL =
+  'SELECT credential_pubkey, method, trust_level, registered_at, registrar_signature FROM registrations WHERE election_id = $1 ORDER BY id'
 const PARTIALS_SQL =
   'SELECT p.trustee_id, p.shares, p.proofs FROM partial_decryptions p JOIN trustees t ON t.id = p.trustee_id WHERE p.election_id = $1 ORDER BY t.position'
 const RESULT_SQL = 'SELECT counts, total_ballots, published_at FROM results WHERE election_id = $1'
@@ -32,6 +33,9 @@ export interface LockedElection {
   closes_at: Date
   public_key: string | null
   require_nfc: boolean
+  allow_revote: boolean
+  threshold: number | null
+  registrar_pubkey: string | null
   aggregate: TallyInfo['aggregate']
 }
 
@@ -42,6 +46,21 @@ export interface ElectionParamsWithState extends ElectionParams {
   closesAt: Date
 }
 
+/** Ce trebuie știut despre un credential la primirea votului lui. */
+export interface CastState {
+  registered: boolean
+  /** Semnătura autorității de înregistrare (null la scrutinele fără autoritate). */
+  registrarSignature: string | null
+  /** Câte voturi a trimis deja (mai mult de unul doar cu revotul permis). */
+  votes: number
+  last: BoardEntry | undefined
+}
+
+const TRUSTEES_SQL = `SELECT t.id, t.election_id, t.name, t.public_key_share, t.key_proof, t.dkg_commitments, t.dkg_shares,
+    t.dkg_confirmed_at IS NOT NULL AS dkg_confirmed, t.verification_key,
+    EXISTS (SELECT 1 FROM partial_decryptions p WHERE p.trustee_id = t.id) AS submitted
+  FROM trustees t WHERE t.election_id = ANY($1) ORDER BY t.position`
+
 @Injectable()
 export class ElectionsRepository {
   constructor(private readonly db: Database) {}
@@ -51,7 +70,11 @@ export class ElectionsRepository {
     if (rows.length === 0) return []
     const ids = rows.map((r) => r.id)
     const candidates = await client.query<CandidateRow>(
-      'SELECT id, election_id, name, description, position, kind FROM candidates WHERE election_id = ANY($1) ORDER BY position',
+      'SELECT id, election_id, name, description, position, kind, contest FROM candidates WHERE election_id = ANY($1) ORDER BY position',
+      [ids],
+    )
+    const contests = await client.query<Contest & { election_id: string }>(
+      'SELECT id, election_id, title, position FROM contests WHERE election_id = ANY($1) ORDER BY position',
       [ids],
     )
     const trustees = await client.query<{
@@ -60,13 +83,12 @@ export class ElectionsRepository {
       name: string
       public_key_share: string | null
       key_proof: Election['trustees'][number]['keyProof']
+      dkg_commitments: string[] | null
+      dkg_shares: { to: string; value: string }[] | null
+      dkg_confirmed: boolean
+      verification_key: string | null
       submitted: boolean
-    }>(
-      `SELECT t.id, t.election_id, t.name, t.public_key_share, t.key_proof,
-         EXISTS (SELECT 1 FROM partial_decryptions p WHERE p.trustee_id = t.id) AS submitted
-       FROM trustees t WHERE t.election_id = ANY($1) ORDER BY t.position`,
-      [ids],
-    )
+    }>(TRUSTEES_SQL, [ids])
     return rows.map((r) => ({
       id: r.id,
       title: r.title,
@@ -77,6 +99,10 @@ export class ElectionsRepository {
       requireNfc: r.require_nfc,
       quorum: { numerator: r.quorum_numerator, denominator: r.quorum_denominator },
       cancellation: r.cancelled_at && r.cancel_reason ? { at: r.cancelled_at.toISOString(), reason: r.cancel_reason } : null,
+      allowRevote: r.allow_revote,
+      threshold: r.threshold,
+      registrarPublicKey: r.registrar_pubkey,
+      contests: contests.rows.filter((c) => c.election_id === r.id).map(({ id, title, position }) => ({ id, title, position })),
       candidates: candidates.rows.filter((c) => c.election_id === r.id).map(toCandidate),
       trustees: trustees.rows
         .filter((t) => t.election_id === r.id)
@@ -86,6 +112,9 @@ export class ElectionsRepository {
           publicKeyShare: t.public_key_share,
           keyProof: t.key_proof,
           partialDecryptionSubmitted: t.submitted,
+          dkg: t.dkg_commitments && t.dkg_shares ? { commitments: t.dkg_commitments, shares: t.dkg_shares } : null,
+          dkgConfirmed: t.dkg_confirmed,
+          verificationKey: t.verification_key,
         })),
       stats: { eligible: Number(r.eligible), registered: Number(r.registered), ballots: Number(r.ballots), voters: Number(r.voters) },
     }))
@@ -115,7 +144,8 @@ export class ElectionsRepository {
    */
   async lock(client: Queryable, id: string, mode: 'update' | 'share' = 'update'): Promise<LockedElection> {
     const { rows } = await client.query<LockedElection>(
-      `SELECT status, opens_at, closes_at, public_key, require_nfc, aggregate FROM elections WHERE id = $1 FOR ${mode === 'share' ? 'SHARE' : 'UPDATE'}`,
+      `SELECT status, opens_at, closes_at, public_key, require_nfc, allow_revote, threshold, registrar_pubkey, aggregate
+       FROM elections WHERE id = $1 FOR ${mode === 'share' ? 'SHARE' : 'UPDATE'}`,
       [id],
     )
     if (!rows[0]) throw new NotFoundException('Scrutinul nu există')
@@ -123,16 +153,20 @@ export class ElectionsRepository {
   }
 
   async params(id: string): Promise<ElectionParamsWithState> {
-    const { rows } = await this.db.query<{ status: Election['status']; opens_at: Date; closes_at: Date; public_key: string | null; n: string }>(
-      'SELECT status, opens_at, closes_at, public_key, (SELECT count(*) FROM candidates c WHERE c.election_id = e.id) AS n FROM elections e WHERE id = $1',
+    const { rows } = await this.db.query<{ status: Election['status']; opens_at: Date; closes_at: Date; public_key: string | null; sizes: number[] }>(
+      `SELECT status, opens_at, closes_at, public_key,
+         ARRAY(SELECT count(*)::int FROM candidates c WHERE c.election_id = e.id GROUP BY c.contest ORDER BY c.contest) AS sizes
+       FROM elections e WHERE id = $1`,
       [id],
     )
     if (!rows[0]) throw new NotFoundException('Scrutinul nu există')
     if (!rows[0].public_key) throw new ConflictException('Cheia scrutinului nu e încă publicată')
+    const sizes = rows[0].sizes
     return {
       electionId: id,
       publicKey: rows[0].public_key,
-      candidateCount: Number(rows[0].n),
+      candidateCount: sizes.reduce((a, b) => a + b, 0),
+      ...(sizes.length > 1 ? { contests: sizes } : {}),
       status: rows[0].status,
       opensAt: rows[0].opens_at,
       closesAt: rows[0].closes_at,
@@ -166,12 +200,12 @@ export class ElectionsRepository {
   }
 
   /**
-   * Intrarea votată de un credential (fiecare credential votează cel mult o dată). Board-ul e public cu tot
-   * cu credentialele, deci căutarea nu dezvăluie nimic nou; aplicația își recuperează așa chitanța când
-   * răspunsul la vot s-a pierdut pe drum, deși votul a ajuns pe board.
+   * Ultima intrare votată de un credential (fără revot, singura). Board-ul e public cu tot cu credentialele,
+   * deci căutarea nu dezvăluie nimic nou; aplicația își recuperează așa chitanța când răspunsul la vot s-a
+   * pierdut pe drum, deși votul a ajuns pe board.
    */
   async findByCredential(id: string, credentialPubkey: string): Promise<BoardEntry> {
-    const { rows } = await this.db.query<BallotRow>('SELECT * FROM ballots WHERE election_id = $1 AND credential_pubkey = $2', [
+    const { rows } = await this.db.query<BallotRow>('SELECT * FROM ballots WHERE election_id = $1 AND credential_pubkey = $2 ORDER BY seq DESC LIMIT 1', [
       id,
       credentialPubkey.trim().toLowerCase(),
     ])
@@ -186,16 +220,17 @@ export class ElectionsRepository {
    * celelalte voturi așteaptă. Citirea se face într-o interogare separată de blocare, ca să vadă votul
    * pe care l-a adăugat tranzacția de dinainte (o interogare nouă vede tot ce s-a confirmat până la ea).
    */
-  async castState(client: Queryable, id: string, credentialPubkey: string): Promise<{ registered: boolean; voted: boolean; last: BoardEntry | undefined }> {
-    const { rows } = await client.query<{ registered: boolean; voted: boolean; last: BallotRow | null }>(
+  async castState(client: Queryable, id: string, credentialPubkey: string): Promise<CastState> {
+    const { rows } = await client.query<{ registered: boolean; registrar_signature: string | null; votes: number; last: BallotRow | null }>(
       `SELECT
-         EXISTS (SELECT 1 FROM registrations WHERE election_id = $1 AND credential_pubkey = $2) AS registered,
-         EXISTS (SELECT 1 FROM ballots WHERE election_id = $1 AND credential_pubkey = $2) AS voted,
-         (SELECT row_to_json(b) FROM (SELECT * FROM ballots WHERE election_id = $1 ORDER BY seq DESC LIMIT 1) b) AS last`,
+         r.credential_pubkey IS NOT NULL AS registered, r.registrar_signature,
+         (SELECT count(*)::int FROM ballots WHERE election_id = $1 AND credential_pubkey = $2) AS votes,
+         (SELECT row_to_json(b) FROM (SELECT * FROM ballots WHERE election_id = $1 ORDER BY seq DESC LIMIT 1) b) AS last
+       FROM (SELECT 1) AS one LEFT JOIN registrations r ON r.election_id = $1 AND r.credential_pubkey = $2`,
       [id, credentialPubkey],
     )
     const r = rows[0]
-    return { registered: r.registered, voted: r.voted, last: r.last ? toEntry(r.last) : undefined }
+    return { registered: r.registered, registrarSignature: r.registrar_signature, votes: r.votes, last: r.last ? toEntry(r.last) : undefined }
   }
 
   async head(id: string, client: Queryable = this.db): Promise<BoardHead> {

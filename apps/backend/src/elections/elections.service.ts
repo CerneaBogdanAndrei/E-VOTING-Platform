@@ -4,10 +4,14 @@
 import { ConflictException, Inject, Injectable, Logger } from '@nestjs/common'
 import {
   ApiError,
+  buildBallot,
+  contestsInput,
   DEFAULT_QUORUM,
   parseCnpList,
   parseQuorum,
+  parseThreshold,
   plural,
+  type CandidateInput,
   type Quorum,
   type AdminIdentity,
   type BoardEntry,
@@ -25,13 +29,13 @@ import { randomToken, sha256 } from '../common/security.js'
 import { arr, bad, isoDate, obj, str } from '../common/validate.js'
 import { CONFIG, type AppConfig } from '../config.js'
 import { Database, type Queryable } from '../db/database.service.js'
-import { candidateRows, slug } from './election.rows.js'
+import { slug } from './election.rows.js'
 import { ElectionsRepository } from './elections.repository.js'
 
 const IMPORT_CHUNK = 1000
 const MAX_INVALID_REPORTED = 1000
 
-function parseCandidates(value: unknown) {
+function parseCandidates(value: unknown): CandidateInput[] {
   const candidates = arr(value, 'Candidații', { max: 50 }).map((c, i) => {
     const o = obj(c, `Candidatul ${i + 1}`)
     return {
@@ -41,6 +45,23 @@ function parseCandidates(value: unknown) {
   })
   if (candidates.length < 2) throw bad('Sunt necesari cel puțin doi candidați')
   return candidates
+}
+
+/** Erorile de validare din @evoting/api (ApiError 400) devin erorile 400 ale serverului. */
+function validated<T>(fn: () => T, fallback: string): T {
+  try {
+    return fn()
+  } catch (err) {
+    throw bad(err instanceof ApiError ? err.message : fallback)
+  }
+}
+
+/** Scrutinele de pe buletin cerute de comisie (`contests`), sau unul singur (`candidates`), cu candidații validați. */
+function parseContests(input: Partial<CreateElectionInput>, title: string) {
+  return validated(() => contestsInput(input as CreateElectionInput, title), 'Scrutine invalide').map((c) => ({
+    title: c.title,
+    candidates: parseCandidates(c.candidates),
+  }))
 }
 
 /** Cvorumul primit de la comisie, cu eroarea 400 a serverului. */
@@ -70,23 +91,27 @@ export class ElectionsService {
     const opensAt = isoDate(input.opensAt, 'Deschiderea')
     const closesAt = isoDate(input.closesAt, 'Închiderea')
     if (closesAt <= opensAt) throw bad('Închiderea trebuie să fie după deschidere')
-    const candidates = parseCandidates(input.candidates)
+    const contests = parseContests(input, title)
     const trustees = arr(input.trustees, 'Trustees', { max: 10 }).map((t, i) => ({
       name: str(obj(t, `Trustee ${i + 1}`).name, `Numele trustee-ului ${i + 1}`, { max: 120 }),
     }))
     if (trustees.length < 1) throw bad('Este necesar cel puțin un trustee')
     const allowBlank = input.allowBlank === true
     const requireNfc = input.requireNfc === true
+    const allowRevote = input.allowRevote === true
     const quorum = input.quorum === undefined ? DEFAULT_QUORUM : quorumOf(input.quorum)
+    const threshold = validated(() => parseThreshold(input.threshold, trustees.length), 'Prag invalid')
 
     const id = `${slug(title)}-${randomToken(3)}`
+    const ballot = validated(() => buildBallot(id, contests, allowBlank), 'Candidați invalizi')
     const tokens = trustees.map((t, i) => ({ trusteeId: `${id}-t${i + 1}`, name: t.name, token: randomToken() }))
     await this.db.transaction(async (client) => {
       await client.query(
-        'INSERT INTO elections (id, title, opens_at, closes_at, require_nfc, quorum_numerator, quorum_denominator) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-        [id, title, opensAt, closesAt, requireNfc, quorum.numerator, quorum.denominator],
+        `INSERT INTO elections (id, title, opens_at, closes_at, require_nfc, quorum_numerator, quorum_denominator, allow_revote, threshold, registrar_pubkey)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [id, title, opensAt, closesAt, requireNfc, quorum.numerator, quorum.denominator, allowRevote, threshold, this.config.registrarPublicKey],
       )
-      await this.insertCandidates(client, id, candidates, allowBlank)
+      await this.insertBallot(client, id, ballot)
       for (const [i, t] of tokens.entries()) {
         // doar hash-ul token-ului intră în bază
         await client.query('INSERT INTO trustees (id, election_id, name, position, token_hash) VALUES ($1, $2, $3, $4, $5)', [
@@ -101,27 +126,43 @@ export class ElectionsService {
         adminActor(by),
         'election.create',
         id,
-        { title, candidates: candidates.length, allowBlank, requireNfc, quorum, trustees: trustees.length },
+        {
+          title,
+          contests: contests.map((c) => c.title),
+          candidates: ballot.candidates.length,
+          allowBlank,
+          requireNfc,
+          quorum,
+          allowRevote,
+          threshold,
+          trustees: trustees.length,
+          registrarPublicKey: this.config.registrarPublicKey,
+        },
         client,
       )
     })
     return { election: await this.elections.get(id), trusteeTokens: tokens }
   }
 
-  private async insertCandidates(client: Queryable, id: string, candidates: { name: string; description: string }[], allowBlank: boolean) {
-    for (const c of candidateRows(id, candidates, allowBlank)) {
-      await client.query('INSERT INTO candidates (id, election_id, name, description, position, kind) VALUES ($1, $2, $3, $4, $5, $6)', [
+  /** Scrutinele de pe buletin, apoi opțiunile lor (cheia străină cere scrutinul înaintea candidaților). */
+  private async insertBallot(client: Queryable, id: string, ballot: ReturnType<typeof buildBallot>) {
+    for (const c of ballot.contests) {
+      await client.query('INSERT INTO contests (id, election_id, title, position) VALUES ($1, $2, $3, $4)', [c.id, id, c.title, c.position])
+    }
+    for (const c of ballot.candidates) {
+      await client.query('INSERT INTO candidates (id, election_id, name, description, position, kind, contest) VALUES ($1, $2, $3, $4, $5, $6, $7)', [
         c.id,
         id,
         c.name,
         c.description,
         c.position,
         c.kind,
+        c.contest,
       ])
     }
   }
 
-  /** Doar în `draft`: titlul, intervalul, candidații, votul alb, „doar NFC” și cvorumul. Trustees rămân (au token-uri emise). */
+  /** Doar în `draft`: titlul, intervalul, scrutinele și candidații, votul alb, „doar NFC”, cvorumul și revotul. Trustees rămân (au token-uri emise). */
   async update(id: string, body: unknown, by: AdminIdentity): Promise<Election> {
     const input = obj(body, 'scrutin') as UpdateElectionInput
     await this.db.transaction(async (client) => {
@@ -133,20 +174,35 @@ export class ElectionsService {
       if (closesAt <= opensAt) throw bad('Închiderea trebuie să fie după deschidere')
       const requireNfc = input.requireNfc === undefined ? null : input.requireNfc === true
       const quorum = input.quorum === undefined ? null : quorumOf(input.quorum)
+      const allowRevote = input.allowRevote === undefined ? null : input.allowRevote === true
       await client.query(
         `UPDATE elections SET title = COALESCE($2, title), opens_at = $3, closes_at = $4, require_nfc = COALESCE($5, require_nfc),
-           quorum_numerator = COALESCE($6, quorum_numerator), quorum_denominator = COALESCE($7, quorum_denominator) WHERE id = $1`,
-        [id, title ?? null, opensAt, closesAt, requireNfc, quorum?.numerator ?? null, quorum?.denominator ?? null],
+           quorum_numerator = COALESCE($6, quorum_numerator), quorum_denominator = COALESCE($7, quorum_denominator),
+           allow_revote = COALESCE($8, allow_revote) WHERE id = $1`,
+        [id, title ?? null, opensAt, closesAt, requireNfc, quorum?.numerator ?? null, quorum?.denominator ?? null, allowRevote],
       )
-      if (input.candidates !== undefined || input.allowBlank !== undefined) {
-        const current = await client.query<{ name: string; description: string; kind: string }>(
-          'SELECT name, description, kind FROM candidates WHERE election_id = $1 ORDER BY position',
+      const finalTitle = title ?? (await client.query<{ title: string }>('SELECT title FROM elections WHERE id = $1', [id])).rows[0].title
+      if (input.candidates !== undefined || input.contests !== undefined || input.allowBlank !== undefined) {
+        const current = await client.query<{ name: string; description: string; kind: string; contest: number; title: string }>(
+          `SELECT c.name, c.description, c.kind, c.contest, s.title FROM candidates c
+           JOIN contests s ON s.election_id = c.election_id AND s.position = c.contest WHERE c.election_id = $1 ORDER BY c.position`,
           [id],
         )
-        const candidates = input.candidates === undefined ? current.rows.filter((c) => c.kind === 'candidate') : parseCandidates(input.candidates)
+        // scrutinele de acum, dacă cererea schimbă doar votul alb
+        const existing: { title: string; candidates: CandidateInput[] }[] = []
+        for (const c of current.rows) {
+          existing[c.contest] ??= { title: c.title, candidates: [] }
+          if (c.kind === 'candidate') existing[c.contest].candidates.push({ name: c.name, description: c.description })
+        }
+        const contests = input.candidates !== undefined || input.contests !== undefined ? parseContests(input, finalTitle) : existing
         const allowBlank = input.allowBlank === undefined ? current.rows.some((c) => c.kind === 'blank') : input.allowBlank === true
+        const ballot = validated(() => buildBallot(id, contests, allowBlank), 'Candidați invalizi')
         await client.query('DELETE FROM candidates WHERE election_id = $1', [id])
-        await this.insertCandidates(client, id, candidates, allowBlank)
+        await client.query('DELETE FROM contests WHERE election_id = $1', [id])
+        await this.insertBallot(client, id, ballot)
+      } else if (title !== undefined) {
+        // scrutinul unic de pe buletin poartă titlul scrutinului
+        await client.query('UPDATE contests SET title = $2 WHERE election_id = $1 AND (SELECT count(*) FROM contests WHERE election_id = $1) = 1', [id, title])
       }
       await this.audit.log(adminActor(by), 'election.update', id, { fields: Object.keys(input) }, client)
     })
@@ -159,7 +215,7 @@ export class ElectionsService {
       const e = await this.elections.lock(client, id)
       if (e.status !== 'draft') throw new ConflictException('Se pot șterge doar scrutinele în configurare')
       const { rows } = await client.query<{ title: string }>('SELECT title FROM elections WHERE id = $1', [id])
-      for (const table of ['registrations', 'eligible_voters', 'trustees', 'candidates', 'auth_challenges']) {
+      for (const table of ['registrations', 'eligible_voters', 'trustees', 'candidates', 'contests', 'auth_challenges']) {
         await client.query(`DELETE FROM ${table} WHERE election_id = $1`, [id])
       }
       await client.query('UPDATE audit_log SET election_id = NULL WHERE election_id = $1', [id])
@@ -257,6 +313,12 @@ export class ElectionsService {
       const missing = await client.query('SELECT 1 FROM trustees WHERE election_id = $1 AND public_key_share IS NULL', [id])
       const n = missing.rowCount ?? 0
       if (n) throw new ConflictException(n === 1 ? 'Lipsește cheia unui trustee' : `Lipsesc cheile de la ${plural(n, 'trustee', 'trustees')}`)
+      if (e.threshold !== null) {
+        // t-din-n: toate împărțirile trimise și confirmate (rundele 2 și 3 ale generării distribuite)
+        const pending = await client.query('SELECT 1 FROM trustees WHERE election_id = $1 AND (dkg_commitments IS NULL OR dkg_confirmed_at IS NULL)', [id])
+        const p = pending.rowCount ?? 0
+        if (p) throw new ConflictException(`Generarea distribuită a cheii nu e gata: ${plural(p, 'trustee', 'trustees')} n-au trimis sau confirmat părțile`)
+      }
       const eligible = await client.query('SELECT 1 FROM eligible_voters WHERE election_id = $1 LIMIT 1', [id])
       if (!eligible.rowCount) throw new ConflictException('Lista alegătorilor eligibili este goală')
       if (e.closes_at.getTime() <= Date.now()) throw new ConflictException('Data închiderii a trecut deja; modifică intervalul scrutinului')
@@ -272,13 +334,18 @@ export class ElectionsService {
       const e = await this.elections.lock(client, id)
       if (e.status !== 'open') throw new ConflictException('Scrutinul nu este deschis')
       const n = Number((await client.query<{ n: string }>('SELECT count(*) AS n FROM candidates WHERE election_id = $1', [id])).rows[0].n)
-      const ballots = await client.query<{ ciphertexts: BoardEntry['ciphertexts'] }>('SELECT ciphertexts FROM ballots WHERE election_id = $1 ORDER BY seq', [
-        id,
-      ])
+      // cu revotul, doar ultimul buletin al fiecărui credential; altfel toate (fiecare credential are unul)
+      const ballots = await client.query<{ ciphertexts: BoardEntry['ciphertexts'] }>(
+        e.allow_revote
+          ? `SELECT ciphertexts FROM (SELECT DISTINCT ON (credential_pubkey) ciphertexts, seq FROM ballots WHERE election_id = $1
+               ORDER BY credential_pubkey, seq DESC) last ORDER BY seq`
+          : 'SELECT ciphertexts FROM ballots WHERE election_id = $1 ORDER BY seq',
+        [id],
+      )
       const aggregate = computeAggregate(n, ballots.rows)
       await client.query("UPDATE elections SET status = 'closed', aggregate = $2 WHERE id = $1", [id, JSON.stringify(aggregate)])
       const head = await this.elections.head(id, client)
-      await this.audit.log(actor, 'election.close', id, { ballots: ballots.rowCount, head: head.seq ? head : null, ...extra }, client)
+      await this.audit.log(actor, 'election.close', id, { ballots: head.seq, counted: ballots.rowCount, head: head.seq ? head : null, ...extra }, client)
     })
     return this.elections.get(id)
   }

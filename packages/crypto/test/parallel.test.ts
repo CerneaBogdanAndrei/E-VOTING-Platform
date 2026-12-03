@@ -148,7 +148,7 @@ describe('auditul Benaloh: date incomplete ≠ aplicație necinstită', () => {
   const { ballot, secrets } = encryptBallot(sim.params, 2, cred.secretKey, cred.publicKey)
 
   it('datele corecte trec, iar o opțiune declarată greșit pică fără „malformed”', () => {
-    assert.deepEqual(auditBallot(sim.params, ballot.ciphertexts, secrets), { ok: true, choice: 2 })
+    assert.deepEqual(auditBallot(sim.params, ballot.ciphertexts, secrets), { ok: true, choice: 2, choices: [2] })
     const wrong = auditBallot(sim.params, ballot.ciphertexts, { ...secrets, choice: 0 })
     assert.equal(wrong.ok, false)
     assert.equal(!wrong.ok && wrong.malformed, undefined)

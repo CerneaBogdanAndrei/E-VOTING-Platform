@@ -12,6 +12,7 @@ import {
   type ElectionParams,
   type EncryptedBallot,
 } from '@evoting/crypto'
+import { contestSizes } from './contests.js'
 import type { ApiClient, BallotReceipt, Election } from './contract/index.js'
 
 export interface VoterCredential {
@@ -21,7 +22,13 @@ export interface VoterCredential {
 
 export function electionParams(election: Election): ElectionParams {
   if (!election.publicKey) throw new Error('Cheia scrutinului nu e încă publicată')
-  return { electionId: election.id, publicKey: election.publicKey, candidateCount: election.candidates.length }
+  const sizes = contestSizes(election)
+  return {
+    electionId: election.id,
+    publicKey: election.publicKey,
+    candidateCount: election.candidates.length,
+    ...(sizes.length > 1 ? { contests: sizes } : {}),
+  }
 }
 
 /** Pasul 1 al votului: serverul trimite un nonce, aplicația îl semnează cu cheia de credential. */
@@ -32,8 +39,11 @@ export async function authenticate(api: ApiClient, electionId: string, credentia
   return session.token
 }
 
-/** Criptează opțiunea (poziția candidatului) și generează dovezile și semnătura. */
-export function prepareBallot(election: Election, credential: VoterCredential, position: number): EncryptedBallot {
+/**
+ * Criptează opțiunea (poziția candidatului pe buletin) și generează dovezile și semnătura. Cu mai multe
+ * scrutine pe buletin, câte o poziție pentru fiecare, în ordinea scrutinelor.
+ */
+export function prepareBallot(election: Election, credential: VoterCredential, position: number | readonly number[]): EncryptedBallot {
   return encryptBallot(electionParams(election), position, credential.secretKey, credential.publicKey)
 }
 
@@ -63,9 +73,10 @@ export async function recoverReceipt(api: ApiClient, electionId: string, credent
   return { seq: entry.seq, trackingCode: entry.hash, ballotHash: entry.ballotHash, receivedAt: entry.receivedAt }
 }
 
-export type OwnBallotCheck = { status: 'ok'; seq: number } | { status: 'missing' } | { status: 'modified'; reason: string }
+/** `supersededBy`: la revot, poziția votului ulterior al aceluiași credential, care îl înlocuiește pe acesta la numărare. */
+export type OwnBallotCheck = { status: 'ok'; seq: number; supersededBy?: number } | { status: 'missing' } | { status: 'modified'; reason: string }
 
-/** Caută buletinul pe board după cod și verifică local că e exact cel trimis. */
+/** Caută buletinul pe board după cod și verifică local că e exact cel trimis (și dacă a fost înlocuit de un vot ulterior). */
 export async function verifyOwnBallot(
   api: ApiClient,
   electionId: string,
@@ -79,5 +90,8 @@ export async function verifyOwnBallot(
     throw err
   }
   const check = checkOwnEntry(electionId, entry, receipt)
-  return check.ok ? { status: 'ok', seq: entry.seq } : { status: 'modified', reason: check.reason }
+  if (!check.ok) return { status: 'modified', reason: check.reason }
+  // ultimul vot al credentialului; diferă doar dacă scrutinul permite revotul și s-a votat din nou
+  const latest = await api.findBallotByCredential(electionId, entry.credentialPubkey).catch(() => entry)
+  return latest.seq > entry.seq ? { status: 'ok', seq: entry.seq, supersededBy: latest.seq } : { status: 'ok', seq: entry.seq }
 }

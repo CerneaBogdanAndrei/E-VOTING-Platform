@@ -276,4 +276,95 @@ CREATE TRIGGER elections_final_status
 
 INSERT INTO schema_migrations (name) VALUES ('006_quorum_cancel.sql');
 
+-- ───────────── 007_contests.sql ─────────────
+
+-- Mai multe scrutine pe același buletin (de exemplu Consiliul Facultății și Senatul), cu o singură
+-- înregistrare și un singur vot. Opțiunile fiecărui scrutin stau una după alta pe buletin, scrutin
+-- după scrutin; un scrutin obișnuit are aici un singur rând, cu titlul lui.
+CREATE TABLE contests (
+  id           text PRIMARY KEY,
+  election_id  text NOT NULL REFERENCES elections (id),
+  title        text NOT NULL,
+  position     integer NOT NULL CHECK (position >= 0),
+  UNIQUE (election_id, position)
+);
+ALTER TABLE contests ENABLE ROW LEVEL SECURITY;
+
+-- scrutinele existente: câte un singur scrutin pe buletin
+INSERT INTO contests (id, election_id, title, position) SELECT id || '-s1', id, title, 0 FROM elections;
+
+ALTER TABLE candidates
+  ADD COLUMN contest integer NOT NULL DEFAULT 0,
+  ADD CONSTRAINT candidates_contest FOREIGN KEY (election_id, contest) REFERENCES contests (election_id, position);
+
+INSERT INTO schema_migrations (name) VALUES ('007_contests.sql');
+
+-- ───────────── 008_revote.sql ─────────────
+
+-- „Ultimul vot contează” (ca în Estonia), ca setare a scrutinului: cine a fost forțat să voteze
+-- poate vota din nou mai târziu, iar la numărare intră doar ultimul buletin al fiecărui credential.
+-- Toate buletinele rămân pe board (append-only); verificatorul public numără la fel.
+ALTER TABLE elections
+  ADD COLUMN allow_revote boolean NOT NULL DEFAULT false;
+
+-- Al câtelea vot al credentialului e fiecare buletin. Unicitatea trece de la (scrutin, credential)
+-- la (scrutin, credential, rundă): fără revot, trigger-ul de mai jos lasă doar runda 1.
+ALTER TABLE ballots
+  ADD COLUMN round integer NOT NULL DEFAULT 1 CHECK (round >= 1);
+ALTER TABLE ballots DROP CONSTRAINT ballots_election_id_credential_pubkey_key;
+ALTER TABLE ballots ADD CONSTRAINT ballots_credential_round UNIQUE (election_id, credential_pubkey, round);
+
+CREATE FUNCTION ballots_round_check() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = ''
+AS $$
+BEGIN
+  IF NEW.round > 1 AND NOT (SELECT e.allow_revote FROM public.elections e WHERE e.id = NEW.election_id) THEN
+    RAISE EXCEPTION 'scrutinul % nu permite revotul: un credential votează o singură dată', NEW.election_id;
+  END IF;
+  IF NEW.round <> 1 + (SELECT count(*) FROM public.ballots b WHERE b.election_id = NEW.election_id AND b.credential_pubkey = NEW.credential_pubkey) THEN
+    RAISE EXCEPTION 'runda % nu urmează ultimului vot al credentialului', NEW.round;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER ballots_round_check
+  BEFORE INSERT ON ballots
+  FOR EACH ROW EXECUTE FUNCTION ballots_round_check();
+
+INSERT INTO schema_migrations (name) VALUES ('008_revote.sql');
+
+-- ───────────── 009_threshold.sql ─────────────
+
+-- Trustees t-din-n: oricare t din cei n pot decripta rezultatul (NULL = toți, protocolul n-din-n de până acum).
+-- Cheia se generează distribuit (Pedersen, cu angajamente Feldman): după cheile Yᵢ, fiecare trustee publică
+-- angajamentele polinomului lui și câte o parte criptată pentru fiecare trustee, apoi fiecare confirmă că
+-- părțile primite corespund angajamentelor. Totul e public; nicio parte nu apare în clar.
+ALTER TABLE elections
+  ADD COLUMN threshold integer CHECK (threshold >= 1);
+
+ALTER TABLE trustees
+  ADD COLUMN dkg_commitments jsonb,
+  ADD COLUMN dkg_shares jsonb,
+  ADD COLUMN dkg_confirmed_at timestamptz,
+  -- Y'ⱼ = x'ⱼG, calculată public din angajamente; cu ea se verifică decriptarea parțială a trustee-ului
+  ADD COLUMN verification_key text;
+
+INSERT INTO schema_migrations (name) VALUES ('009_threshold.sql');
+
+-- ───────────── 010_registrar.sql ─────────────
+
+-- Autoritatea de înregistrare, separată de urna de vot (ca în Belenios): semnează cu cheia ei fiecare
+-- credential înregistrat, iar urna și verificatorul public acceptă doar credentiale semnate. Cine controlează
+-- urna sau baza ei de date nu poate adăuga alegători inventați fără cheia autorității.
+-- Scrutinele create înainte de această migrare nu au cheie (NULL): verificatorul spune că nu există autoritate.
+ALTER TABLE elections
+  ADD COLUMN registrar_pubkey text;
+
+ALTER TABLE registrations
+  ADD COLUMN registrar_signature text;
+
+INSERT INTO schema_migrations (name) VALUES ('010_registrar.sql');
+
 COMMIT;

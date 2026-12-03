@@ -3,21 +3,35 @@
 
 import {
   appendEntry,
+  checkComplaint,
+  checkDealing,
   combinePartialDecryptions,
   combinePublicKeys,
   computeAggregate,
+  countedEntries,
+  dealShares,
   generateCredential,
   generateTrusteeKey,
   isCredentialPubkey,
+  lagrangeCoefficients,
+  makeComplaint,
+  openShare,
   partialDecrypt,
+  signRegistration,
+  thresholdKey,
+  verificationKey,
   verifyBallot,
   verifyPartialDecryption,
   verifyTrusteeKey,
   type Ballot,
+  type DkgComplaint,
+  type DkgDealing,
+  type DkgParticipant,
   type PartialDecryption,
 } from '@evoting/crypto'
 import {
   ApiError,
+  type Election,
   type EligibleImportResult,
   type EligibleRemoveResult,
   type Registration,
@@ -26,13 +40,35 @@ import {
   type UpdateElectionInput,
 } from '../contract/index.js'
 import { plural } from '../format.js'
+import { buildBallot, contestGroups, contestsInput } from '../contests.js'
 import { parseQuorum } from '../quorum.js'
 import { isValidCnp, parseCnpList } from '../identity/cnp.js'
 import { electionParams, prepareBallot } from '../voter.js'
 import { pickWeighted } from './random.js'
-import { buildCandidates, type ElectionState, type MockContext } from './state.js'
+import { contestInputs, type ElectionState, type MockContext } from './state.js'
 
 const TRUST_RANK: Record<TrustLevel, number> = { optic: 1, criptografic: 2 }
+
+/** Cu revotul permis, câte voturi poate trimite un credential (ca pe serverul real). */
+export const MAX_VOTES_PER_CREDENTIAL = 10
+
+/**
+ * O alegere la întâmplare pentru alegătorii simulați: o poziție (un scrutin) sau câte una în fiecare scrutin
+ * de pe buletin. `weights` (doar la un scrutin) favorizează unele opțiuni.
+ */
+export function randomChoice(rand: () => number, election: Pick<Election, 'contests' | 'candidates'>, weights?: number[]): number | number[] {
+  const groups = contestGroups(election)
+  if (groups.length === 1) return pickWeighted(rand, weights ?? election.candidates.map(() => 1))
+  return groups.map(
+    (g) =>
+      g.candidates[
+        pickWeighted(
+          rand,
+          g.candidates.map(() => 1),
+        )
+      ].position,
+  )
+}
 
 // ───────────── scrutinul (comisia) ─────────────
 
@@ -48,17 +84,20 @@ export function updateElection(ctx: MockContext, s: ElectionState, input: Update
   const opensAt = input.opensAt ?? s.data.opensAt
   const closesAt = input.closesAt ?? s.data.closesAt
   validateInterval(opensAt, closesAt)
-  if (input.candidates || input.allowBlank !== undefined) {
-    const candidates = input.candidates ?? s.data.candidates.filter((c) => c.kind === 'candidate').map((c) => ({ name: c.name, description: c.description }))
-    if (candidates.length < 2) throw new ApiError(400, 'Sunt necesari cel puțin doi candidați')
+  if (input.candidates || input.contests || input.allowBlank !== undefined) {
+    const contests = input.candidates || input.contests ? contestsInput(input, title) : contestInputs(s.data)
     const allowBlank = input.allowBlank ?? s.data.candidates.some((c) => c.kind === 'blank')
-    s.data.candidates = buildCandidates(s.data.id, candidates, allowBlank)
+    Object.assign(s.data, buildBallot(s.data.id, contests, allowBlank))
+  } else if (s.data.contests.length === 1) {
+    // scrutinul unic de pe buletin poartă titlul scrutinului
+    s.data.contests[0].title = title
   }
   s.data.title = title
   s.data.opensAt = opensAt
   s.data.closesAt = closesAt
   if (input.requireNfc !== undefined) s.data.requireNfc = input.requireNfc === true
   if (input.quorum !== undefined) s.data.quorum = parseQuorum(input.quorum)
+  if (input.allowRevote !== undefined) s.data.allowRevote = input.allowRevote === true
   ctx.log(s, 'comisie', 'election.update', { title, candidates: s.data.candidates.length, requireNfc: s.data.requireNfc })
 }
 
@@ -71,6 +110,11 @@ export function openElection(ctx: MockContext, s: ElectionState, now = Date.now(
   if (s.data.status !== 'draft') throw new ApiError(409, 'Scrutinul nu este în configurare')
   const missing = s.data.trustees.filter((t) => !t.publicKeyShare).length
   if (missing > 0) throw new ApiError(409, missing === 1 ? 'Lipsește cheia unui trustee' : `Lipsesc cheile de la ${plural(missing, 'trustee', 'trustees')}`)
+  if (s.data.threshold !== null) {
+    const pending = s.data.trustees.filter((t) => !t.dkg || !t.dkgConfirmed).length
+    if (pending > 0)
+      throw new ApiError(409, `Generarea distribuită a cheii nu e gata: ${plural(pending, 'trustee', 'trustees')} n-au trimis sau confirmat părțile`)
+  }
   if (s.eligible.size === 0) throw new ApiError(409, 'Lista alegătorilor eligibili este goală')
   if (new Date(s.data.closesAt).getTime() <= now) throw new ApiError(409, 'Data închiderii a trecut deja; modifică intervalul scrutinului')
   s.data.status = 'open'
@@ -116,13 +160,89 @@ export function submitKey(ctx: MockContext, s: ElectionState, trusteeId: string,
   ctx.log(s, `trustee:${trusteeId}`, 'trustee.key', { publicKeyShare })
 }
 
-/** Trustees fără cheie își generează xᵢ aici, în locul CLI-ului; cheia secretă rămâne în simulator. */
+/** Trustees în ordinea indicilor 1…n, cu Yᵢ, așa cum îi vede protocolul t-din-n. */
+export const dkgParticipants = (s: ElectionState): DkgParticipant[] =>
+  s.data.trustees.map((t, k) => ({ trusteeId: t.id, index: k + 1, publicKeyShare: t.publicKeyShare ?? '' }))
+
+const dealingOf = (t: ElectionState['data']['trustees'][number]): DkgDealing => ({ trusteeId: t.id, ...t.dkg! })
+
+/** t-din-n, runda a doua: după toate cheile, fiecare trustee publică angajamentele și părțile criptate. */
+export function submitDealing(ctx: MockContext, s: ElectionState, trusteeId: string, dealing: DkgDealing) {
+  if (s.data.status !== 'draft') throw new ApiError(409, 'Părțile cheii se trimit doar în configurare')
+  if (s.data.threshold === null) throw new ApiError(409, 'Scrutinul nu are prag t-din-n: decriptarea îi cere pe toți trustees')
+  if (s.data.trustees.some((t) => !t.publicKeyShare)) throw new ApiError(409, 'Părțile se trimit după ce toți trustees și-au trimis cheia')
+  const index = s.data.trustees.findIndex((x) => x.id === trusteeId)
+  const t = s.data.trustees[index]
+  if (t.dkg) throw new ApiError(409, 'Trustee-ul și-a trimis deja părțile')
+  const participants = dkgParticipants(s)
+  const problem = checkDealing({ ...dealing, trusteeId }, s.data.threshold, participants[index], participants)
+  if (problem) throw new ApiError(400, `Părți respinse: ${problem}`)
+  t.dkg = { commitments: dealing.commitments, shares: dealing.shares }
+  ctx.log(s, `trustee:${trusteeId}`, 'trustee.dealing')
+}
+
+/** t-din-n, runda a treia: confirmarea părților primite sau o contestație verificabilă. */
+export function confirmShares(ctx: MockContext, s: ElectionState, trusteeId: string, input: { ok?: boolean; complaint?: DkgComplaint }) {
+  if (s.data.status !== 'draft') throw new ApiError(409, 'Părțile se confirmă doar în configurare')
+  if (s.data.threshold === null) throw new ApiError(409, 'Scrutinul nu are prag t-din-n')
+  if (s.data.trustees.some((t) => !t.dkg)) throw new ApiError(409, 'Confirmarea vine după ce toți trustees și-au trimis părțile')
+  const participants = dkgParticipants(s)
+  const me = participants.find((p) => p.trusteeId === trusteeId)!
+  if (input.complaint) {
+    const accused = s.data.trustees.find((x) => x.id === input.complaint!.against)
+    if (!accused) throw new ApiError(400, 'Contestația privește un trustee necunoscut')
+    const verdict = checkComplaint(
+      s.data.id,
+      me,
+      participants.find((p) => p.trusteeId === accused.id)!,
+      dealingOf(accused),
+      input.complaint,
+    )
+    if (!verdict.justified) throw new ApiError(400, `Contestație respinsă: ${verdict.reason}`)
+    // partea greșită se anulează: trustee-ul acuzat retrimite, iar toți confirmă din nou
+    accused.dkg = null
+    for (const x of s.data.trustees) {
+      x.dkgConfirmed = false
+      x.verificationKey = null
+    }
+    ctx.log(s, `trustee:${trusteeId}`, 'trustee.complaint', { against: accused.id, reason: verdict.reason })
+    return
+  }
+  if (input.ok !== true) throw new ApiError(400, 'Se așteaptă { ok: true } sau { complaint }')
+  s.data.trustees.find((x) => x.id === trusteeId)!.dkgConfirmed = true
+  ctx.log(s, `trustee:${trusteeId}`, 'trustee.confirm')
+  if (s.data.trustees.every((x) => x.dkgConfirmed)) {
+    const dealings = s.data.trustees.map(dealingOf)
+    participants.forEach((p, k) => (s.data.trustees[k].verificationKey = verificationKey(dealings, p.index)))
+    ctx.log(s, 'server', 'election.dkg_complete', { threshold: s.data.threshold })
+  }
+}
+
+/**
+ * Trustees fără cheie își generează xᵢ aici, în locul CLI-ului; cheia secretă rămâne în simulator. La t-din-n,
+ * fac și rundele 2 și 3 (părțile și confirmarea), cât timp au cheile în simulator.
+ */
 export function simulateKeys(ctx: MockContext, s: ElectionState) {
   for (const t of s.data.trustees) {
     if (t.publicKeyShare) continue
     const { keyPair, publicKey } = generateTrusteeKey(s.data.id, t.id)
     s.trusteeSecrets.set(t.id, keyPair)
     submitKey(ctx, s, t.id, publicKey.publicKeyShare, publicKey.proof)
+  }
+  if (s.data.threshold === null || s.data.trustees.some((t) => !t.publicKeyShare)) return
+  const participants = dkgParticipants(s)
+  for (const t of s.data.trustees) {
+    const key = s.trusteeSecrets.get(t.id)
+    if (!t.dkg && key) submitDealing(ctx, s, t.id, dealShares(s.data.id, key, s.data.threshold, participants))
+  }
+  if (s.data.trustees.some((t) => !t.dkg)) return
+  for (const [k, t] of s.data.trustees.entries()) {
+    // după o contestație întemeiată, partea greșită e anulată: confirmările așteaptă retrimiterea ei
+    if (s.data.trustees.some((d) => !d.dkg)) return
+    const key = s.trusteeSecrets.get(t.id)
+    if (t.dkgConfirmed || !key) continue
+    const bad = s.data.trustees.find((d, i) => !openShare(s.data.id, key, participants[k], participants[i], dealingOf(d)).ok)
+    confirmShares(ctx, s, t.id, bad ? { complaint: makeComplaint(s.data.id, key, participants[s.data.trustees.indexOf(bad)]) } : { ok: true })
   }
 }
 
@@ -216,7 +336,9 @@ export function register(ctx: MockContext, s: ElectionState, cnp: string, creden
   }
   const registration: Registration = { electionId: s.data.id, credentialPubkey, method, trustLevel, registeredAt: new Date().toISOString() }
   s.registeredHmacs.set(h, credentialPubkey)
-  s.registrations.set(credentialPubkey, registration)
+  // autoritatea de înregistrare semnează credentialul (pe serverul real, cu REGISTRAR_SECRET_KEY)
+  const registrarSignature = s.data.registrarPublicKey ? signRegistration(ctx.registrar.secretKey, s.data.id, credentialPubkey) : null
+  s.registrations.set(credentialPubkey, { ...registration, registrarSignature })
   ctx.log(s, 'alegător', replacedPrevious ? 'voter.reregister' : 'voter.register', { credentialPubkey, method })
   return replacedPrevious ? { ...registration, replacedPrevious } : registration
 }
@@ -232,7 +354,9 @@ export function cast(ctx: MockContext, s: ElectionState, ballot: Ballot, receive
   if (t < new Date(s.data.opensAt).getTime()) throw new ApiError(409, 'Votul nu a început încă')
   if (t > new Date(s.data.closesAt).getTime()) throw new ApiError(409, 'Votul s-a încheiat')
   if (!s.registrations.has(ballot.credentialPubkey)) throw new ApiError(403, 'Credential neînregistrat la acest scrutin')
-  if (s.board.some((e) => e.credentialPubkey === ballot.credentialPubkey)) throw new ApiError(409, 'Acest credential a votat deja')
+  const previous = s.board.filter((e) => e.credentialPubkey === ballot.credentialPubkey).length
+  if (previous > 0 && !s.data.allowRevote) throw new ApiError(409, 'Acest credential a votat deja')
+  if (previous >= MAX_VOTES_PER_CREDENTIAL) throw new ApiError(409, `Un credential poate vota de cel mult ${MAX_VOTES_PER_CREDENTIAL} ori`)
   if (verify) {
     const check = verifyBallot(electionParams(ctx.snapshot(s)), ballot)
     if (!check.ok) throw new ApiError(400, `Buletin respins: ${check.reason}`)
@@ -251,7 +375,7 @@ export function voteRandomly(ctx: MockContext, s: ElectionState, count: number, 
     if (s.registeredHmacs.has(ctx.hmac(cnp))) continue
     const cred = generateCredential()
     register(ctx, s, cnp, cred.publicKey, s.data.requireNfc || ctx.rand() < 0.35 ? 'nfc' : 'ocr')
-    const { ballot } = prepareBallot(election, cred, pickWeighted(ctx.rand, weights))
+    const { ballot } = prepareBallot(election, cred, randomChoice(ctx.rand, election, weights))
     const at = start ? new Date(start.getTime() + (spanMs * (done + 1)) / (count + 1)).toISOString() : undefined
     cast(ctx, s, ballot, at, verify)
     done++
@@ -261,27 +385,35 @@ export function voteRandomly(ctx: MockContext, s: ElectionState, count: number, 
 
 // ───────────── numărarea ─────────────
 
+/** Buletinele numărate: toate, sau (cu revotul) ultimul al fiecărui credential. */
+export const counted = (s: ElectionState) => countedEntries(s.board, s.data.allowRevote)
+
 export function close(s: ElectionState) {
   s.data.status = 'closed'
-  s.aggregate = computeAggregate(s.data.candidates.length, s.board)
+  s.aggregate = computeAggregate(s.data.candidates.length, counted(s))
 }
 
 export function submitPartial(ctx: MockContext, s: ElectionState, trusteeId: string, partial: PartialDecryption) {
   if (s.data.status !== 'closed' || !s.aggregate) throw new ApiError(409, 'Decriptarea se face după închiderea votului')
   const t = s.data.trustees.find((x) => x.id === trusteeId)!
   if (t.partialDecryptionSubmitted) throw new ApiError(409, 'Decriptarea parțială a fost deja trimisă')
-  const check = verifyPartialDecryption(s.data.id, t.publicKeyShare!, s.aggregate, { ...partial, trusteeId })
+  // t-din-n: partea x'ⱼ se verifică față de Y'ⱼ; n-din-n: xᵢ față de Yᵢ
+  const key = s.data.threshold === null ? t.publicKeyShare! : t.verificationKey!
+  const check = verifyPartialDecryption(s.data.id, key, s.aggregate, { ...partial, trusteeId })
   if (!check.ok) throw new ApiError(400, `Decriptare respinsă: ${check.reason}`)
   s.partials.set(trusteeId, { ...partial, trusteeId })
   t.partialDecryptionSubmitted = true
   ctx.log(s, `trustee:${trusteeId}`, 'tally.partial')
-  if (s.data.trustees.every((x) => x.partialDecryptionSubmitted)) {
-    const ordered = s.data.trustees.map((x) => s.partials.get(x.id)!)
-    const counts = combinePartialDecryptions(s.aggregate, ordered, s.board.length)
+  const submitted = s.data.trustees.map((x, k) => ({ x, index: k + 1 })).filter(({ x }) => x.partialDecryptionSubmitted)
+  if (submitted.length === (s.data.threshold ?? s.data.trustees.length)) {
+    const ordered = submitted.map(({ x }) => s.partials.get(x.id)!)
+    const total = counted(s).length
+    const coefficients = s.data.threshold === null ? undefined : lagrangeCoefficients(submitted.map(({ index }) => index))
+    const counts = combinePartialDecryptions(s.aggregate, ordered, total, coefficients)
     s.result = {
       electionId: s.data.id,
       counts: s.data.candidates.map((c) => ({ candidateId: c.id, votes: counts[c.position] })),
-      totalBallots: s.board.length,
+      totalBallots: total,
       publishedAt: new Date().toISOString(),
     }
     s.data.status = 'tallied'
@@ -289,12 +421,23 @@ export function submitPartial(ctx: MockContext, s: ElectionState, trusteeId: str
   }
 }
 
-/** Trustees cu cheia în simulator trimit decriptările parțiale, în locul CLI-ului. */
+/**
+ * Trustees cu cheia în simulator trimit decriptările parțiale, în locul CLI-ului. La t-din-n ajung primii t
+ * (ceilalți „lipsesc”, ca să se vadă că rezultatul iese și fără ei), fiecare cu partea x'ⱼ.
+ */
 export function simulateTallyNow(ctx: MockContext, s: ElectionState) {
+  const participants = dkgParticipants(s)
+  const dealings = s.data.threshold === null ? [] : s.data.trustees.map(dealingOf)
   for (const t of s.data.trustees) {
+    if (s.data.status !== 'closed') break
     if (t.partialDecryptionSubmitted) continue
     const key = s.trusteeSecrets.get(t.id)
-    if (!key) throw new ApiError(409, `Cheia secretă a lui ${t.name} nu e în simulator (a fost generată cu CLI-ul)`)
-    submitPartial(ctx, s, t.id, partialDecrypt(key, s.aggregate!))
+    if (!key) {
+      if (s.data.threshold !== null) continue
+      throw new ApiError(409, `Cheia secretă a lui ${t.name} nu e în simulator (a fost generată cu CLI-ul)`)
+    }
+    const share = s.data.threshold === null ? key : { ...key, ...thresholdKey(s.data.id, key, participants, dealings), publicKeyShare: t.verificationKey! }
+    submitPartial(ctx, s, t.id, partialDecrypt(share, s.aggregate!))
   }
+  if (s.data.status === 'closed') throw new ApiError(409, 'Prea puține chei secrete în simulator pentru pragul de decriptare')
 }

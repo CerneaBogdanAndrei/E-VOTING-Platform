@@ -111,7 +111,7 @@ describe('buletinul și dovezile zero-knowledge', () => {
   it('provocarea Benaloh confirmă opțiunea și prinde o aplicație care criptează altceva', () => {
     const cred = generateCredential()
     const { ballot, secrets } = encryptBallot(params, 1, cred.secretKey, cred.publicKey)
-    assert.deepEqual(auditBallot(params, ballot.ciphertexts, secrets), { ok: true, choice: 1 })
+    assert.deepEqual(auditBallot(params, ballot.ciphertexts, secrets), { ok: true, choice: 1, choices: [1] })
     // aplicația pretinde că a criptat candidatul 0, dar a criptat 1
     assert.equal(auditBallot(params, ballot.ciphertexts, { ...secrets, choice: 0 }).ok, false)
   })

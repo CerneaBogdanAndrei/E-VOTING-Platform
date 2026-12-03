@@ -26,4 +26,6 @@ export {
   type OwnBallotCheck,
 } from './voter.js'
 export * from './format.js'
+export { buildBallot, contestGroups, contestSizes, contestsInput, MAX_CONTESTS, type ContestGroup } from './contests.js'
+export { parseThreshold, thresholdLabel } from './threshold.js'
 export { DEFAULT_QUORUM, QUORUM_PRESETS, parseQuorum, quorumLabel, quorumRequired, quorumState, sameQuorum } from './quorum.js'

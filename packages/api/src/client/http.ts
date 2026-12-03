@@ -74,6 +74,8 @@ export function createHttpClient(baseUrl: string, options: HttpClientOptions = {
     revokeMember: (id) => request('DELETE', `/admin/members/${encodeURIComponent(id)}`, { token: admin() }),
 
     submitTrusteeKey: (id, token, key) => request('POST', `${e(id)}/trustees`, { body: key, token }),
+    submitTrusteeDealing: (id, token, dealing) => request('POST', `${e(id)}/trustees/dealing`, { body: dealing, token }),
+    confirmTrusteeShares: (id, token, input) => request('POST', `${e(id)}/trustees/confirm`, { body: input, token }),
     submitPartialDecryption: (id, token, partial) => request('POST', `${e(id)}/tally/partial`, { body: partial, token }),
 
     registerOcr: (id, input) => request('POST', `${e(id)}/register/ocr`, { body: input }),

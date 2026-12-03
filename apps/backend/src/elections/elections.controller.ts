@@ -163,6 +163,22 @@ export class ElectionsController {
     return this.trustees.submitKey(id, bearer(auth), body)
   }
 
+  /** t-din-n, runda a doua: angajamentele și părțile criptate. */
+  @Post(':id/trustees/dealing')
+  @HttpCode(200)
+  @Throttle(SENSITIVE)
+  submitTrusteeDealing(@Param('id') id: string, @Headers('authorization') auth: string | undefined, @Body() body: unknown) {
+    return this.trustees.submitDealing(id, bearer(auth), body)
+  }
+
+  /** t-din-n, runda a treia: { ok: true } sau { complaint }. */
+  @Post(':id/trustees/confirm')
+  @HttpCode(200)
+  @Throttle(SENSITIVE)
+  confirmTrusteeShares(@Param('id') id: string, @Headers('authorization') auth: string | undefined, @Body() body: unknown) {
+    return this.trustees.confirmShares(id, bearer(auth), body)
+  }
+
   @Post(':id/tally/partial')
   @HttpCode(200)
   @Throttle(SENSITIVE)

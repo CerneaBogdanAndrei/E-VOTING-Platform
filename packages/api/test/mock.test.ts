@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { describe, it } from 'node:test'
-import { generateCredential, verifyElection } from '@evoting/crypto'
+import { dealShares, generateCredential, generateTrusteeKey, verifyElection, verifyRegistration } from '@evoting/crypto'
 import {
   ApiError,
   authenticate,
   buildTd1,
   bytesToBase64,
+  contestGroups,
   createMockBackend,
   dg1FromMrz,
   prepareBallot,
@@ -313,5 +314,175 @@ describe('backend-ul simulat, cu criptografie reală', () => {
     assert.equal((await api.listMembers()).length, 1)
     await api.revokeMember(member.id)
     assert.ok((await api.listMembers())[0].revokedAt)
+  })
+})
+
+describe('backend-ul simulat: runda 5 (scrutine pe același buletin, revot, t-din-n, autoritatea de înregistrare)', () => {
+  const CNPS = '5040312170018\n6050101400015\n1960101400011\n6040312170011'
+
+  it('două scrutine pe buletin: câte o alegere în fiecare, rezultat pe scrutine, verificatorul trece', { timeout: 120_000 }, async () => {
+    const { client: api, tools } = createMockBackend({ latency: false, seedVoters: { open: 1, tallied: 1 } })
+    await assert.rejects(
+      api.createElection(
+        input({
+          contests: [
+            {
+              title: 'Consiliu',
+              candidates: [
+                { name: 'A', description: '' },
+                { name: 'B', description: '' },
+              ],
+            },
+          ],
+        }),
+      ),
+      status(400),
+    )
+    const { election } = await api.createElection(
+      input({
+        candidates: undefined,
+        allowBlank: true,
+        contests: [
+          {
+            title: 'Consiliul Facultății',
+            candidates: [
+              { name: 'A', description: '' },
+              { name: 'B', description: '' },
+            ],
+          },
+          {
+            title: 'Senatul',
+            candidates: [
+              { name: 'C', description: '' },
+              { name: 'D', description: '' },
+              { name: 'E', description: '' },
+            ],
+          },
+        ],
+      }),
+    )
+    assert.deepEqual(
+      election.contests.map((c) => c.title),
+      ['Consiliul Facultății', 'Senatul'],
+    )
+    assert.deepEqual(
+      contestGroups(election).map((g) => g.candidates.map((c) => c.name)),
+      [
+        ['A', 'B', 'Vot alb'],
+        ['C', 'D', 'E', 'Vot alb'],
+      ],
+    )
+    await tools.simulateTrusteeKeys(election.id)
+    await api.importEligible(election.id, CNPS)
+    const opened = await api.openElection(election.id)
+    const v = generateCredential()
+    await api.registerOcr(election.id, { cnp: '5040312170018', credentialPubkey: v.publicKey })
+    assert.throws(() => prepareBallot(opened, v, 1), /câte o opțiune/)
+    await submitBallot(api, opened, v, prepareBallot(opened, v, [1, 4]))
+    assert.equal(await tools.simulateVoters(election.id, 2), 2)
+    await api.closeElection(election.id)
+    await tools.simulateTally(election.id)
+    const result = await api.getResult(election.id)
+    const sum = (k: number) => contestGroups(opened)[k].candidates.reduce((a, c) => a + result.counts.find((x) => x.candidateId === c.id)!.votes, 0)
+    assert.deepEqual([sum(0), sum(1), result.totalBallots], [3, 3, 3])
+    const b = await api.getAuditBundle(election.id)
+    const report = await verifyElection(b)
+    assert.equal(report.ok, true, JSON.stringify(report.steps.filter((x) => x.status !== 'ok')))
+  })
+
+  it('revotul: doar cu setarea; se numără ultimul vot, iar chitanța veche arată că a fost înlocuită', { timeout: 120_000 }, async () => {
+    const { client: api, tools } = createMockBackend({ latency: false, seedVoters: { open: 1, tallied: 1 } })
+    const { election } = await api.createElection(input({ allowRevote: true }))
+    assert.equal(election.allowRevote, true)
+    await tools.simulateTrusteeKeys(election.id)
+    await api.importEligible(election.id, CNPS)
+    const opened = await api.openElection(election.id)
+    const v = generateCredential()
+    await api.registerOcr(election.id, { cnp: '5040312170018', credentialPubkey: v.publicKey })
+    const first = await submitBallot(api, opened, v, prepareBallot(opened, v, 0))
+    const second = await submitBallot(api, opened, v, prepareBallot(opened, v, 1))
+    assert.deepEqual(await verifyOwnBallot(api, election.id, first), { status: 'ok', seq: 1, supersededBy: 2 })
+    assert.deepEqual(await verifyOwnBallot(api, election.id, second), { status: 'ok', seq: 2 })
+    assert.equal((await recoverReceipt(api, election.id, v.publicKey))?.seq, 2)
+    assert.deepEqual([(await api.getElection(election.id)).stats.ballots, (await api.getElection(election.id)).stats.voters], [2, 1])
+    await api.closeElection(election.id)
+    await tools.simulateTally(election.id)
+    const result = await api.getResult(election.id)
+    assert.deepEqual([result.counts.map((c) => c.votes), result.totalBallots], [[0, 1], 1])
+    const b = await api.getAuditBundle(election.id)
+    assert.equal((await verifyElection(b)).ok, true)
+
+    // fără setare, al doilea vot e refuzat
+    const { election: once } = await api.createElection(input())
+    await tools.simulateTrusteeKeys(once.id)
+    await api.importEligible(once.id, CNPS)
+    const o = await api.openElection(once.id)
+    const w = generateCredential()
+    await api.registerOcr(once.id, { cnp: '6050101400015', credentialPubkey: w.publicKey })
+    await submitBallot(api, o, w, prepareBallot(o, w, 0))
+    await assert.rejects(submitBallot(api, o, w, prepareBallot(o, w, 1)), /a votat deja/)
+  })
+
+  it('t-din-n: cheia se generează distribuit, rezultatul iese cu doar t trustees, verificatorul trece', { timeout: 120_000 }, async () => {
+    const { client: api, tools } = createMockBackend({ latency: false, seedVoters: { open: 1, tallied: 1 } })
+    // cu doi trustees, pragul 2 înseamnă „toți” (n-din-n), iar 1 nu e permis
+    assert.equal((await api.createElection(input({ threshold: 2 }))).election.threshold, null)
+    await assert.rejects(api.createElection(input({ threshold: 1 })), /cel puțin trei trustees/)
+    await assert.rejects(api.createElection(input({ trustees: [{ name: 'A' }, { name: 'B' }, { name: 'C' }], threshold: 1 })), status(400))
+    const { election, trusteeTokens } = await api.createElection(input({ trustees: [{ name: 'A' }, { name: 'B' }, { name: 'C' }], threshold: 2 }))
+    assert.equal(election.threshold, 2)
+    // trustee-ul 1 cu „CLI-ul” (cheia la el), ceilalți în simulator
+    const k1 = generateTrusteeKey(election.id, trusteeTokens[0].trusteeId)
+    await api.submitTrusteeKey(election.id, trusteeTokens[0].token, k1.publicKey)
+    await assert.rejects(
+      api.submitTrusteeDealing(election.id, trusteeTokens[0].token, { trusteeId: k1.keyPair.trusteeId, commitments: [], shares: [] }),
+      /după ce toți/,
+    )
+    let e = await tools.simulateTrusteeKeys(election.id)
+    const participants = e.trustees.map((t, k) => ({ trusteeId: t.id, index: k + 1, publicKeyShare: t.publicKeyShare! }))
+    // o parte stricată pentru trustee-ul 2: contestația lui o anulează, apoi trustee-ul 1 retrimite corect
+    const bad = dealShares(election.id, k1.keyPair, 2, participants)
+    bad.shares[1].value = bad.shares[2].value
+    await api.submitTrusteeDealing(election.id, trusteeTokens[0].token, bad)
+    await assert.rejects(api.openElection(election.id), /distribuită/)
+    e = await tools.simulateTrusteeKeys(election.id)
+    assert.equal(e.trustees[0].dkg, null, 'partea greșită a fost anulată după contestație')
+    assert.ok((await api.getAuditLog(election.id)).some((x) => x.action === 'trustee.complaint'))
+    await api.submitTrusteeDealing(election.id, trusteeTokens[0].token, dealShares(election.id, k1.keyPair, 2, participants))
+    e = await tools.simulateTrusteeKeys(election.id)
+    await api.confirmTrusteeShares(election.id, trusteeTokens[0].token, { ok: true })
+    e = await api.getElection(election.id)
+    assert.ok(e.trustees.every((t) => t.dkgConfirmed && t.verificationKey))
+    await api.importEligible(election.id, CNPS)
+    await api.openElection(election.id)
+    assert.equal(await tools.simulateVoters(election.id, 3), 3)
+    await api.closeElection(election.id)
+    // trustee-ul 1 nu decriptează: ajung ceilalți doi
+    const tallied = await tools.simulateTally(election.id)
+    assert.equal(tallied.status, 'tallied')
+    assert.deepEqual(
+      tallied.trustees.map((t) => t.partialDecryptionSubmitted),
+      [false, true, true],
+    )
+    const b = await api.getAuditBundle(election.id)
+    const report = await verifyElection(b)
+    assert.equal(report.ok, true, JSON.stringify(report.steps.filter((x) => x.status !== 'ok')))
+    assert.match(report.steps.find((x) => x.id === 'decryption')!.details.join(' '), /pragul: 2 din 3/)
+  })
+
+  it('autoritatea de înregistrare semnează fiecare credential, iar verificatorul o cere', { timeout: 60_000 }, async () => {
+    const { client: api, tools } = createMockBackend({ latency: false, seedVoters: { open: 1, tallied: 1 } })
+    const { election } = await api.createElection(input())
+    assert.ok(election.registrarPublicKey)
+    await tools.simulateTrusteeKeys(election.id)
+    await api.importEligible(election.id, CNPS)
+    await api.openElection(election.id)
+    await tools.simulateVoters(election.id, 2)
+    const regs = await api.getRegistrations(election.id)
+    assert.ok(regs.every((r) => verifyRegistration(election.registrarPublicKey!, election.id, r.credentialPubkey, r.registrarSignature)))
+    const b = await api.getAuditBundle(election.id)
+    assert.equal((await verifyElection(b)).ok, true)
+    b.registrations[0].registrarSignature = null
+    assert.equal((await verifyElection(b)).steps.find((s) => s.id === 'credentials')!.status, 'fail')
   })
 })

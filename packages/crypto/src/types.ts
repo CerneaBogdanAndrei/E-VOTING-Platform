@@ -26,8 +26,10 @@ export interface ZeroOneProof {
 export interface BallotProofs {
   /** Câte o dovadă 0/1 per candidat, în ordinea pozițiilor. */
   choices: ZeroOneProof[]
-  /** Suma voturilor este exact 1. */
-  sum: ChaumPedersenProof
+  /** Un singur scrutin pe buletin: suma voturilor este exact 1. */
+  sum?: ChaumPedersenProof
+  /** Mai multe scrutine pe același buletin: pentru fiecare, suma voturilor lui este exact 1 (și `sum` lipsește). */
+  sums?: ChaumPedersenProof[]
 }
 
 /** Buletinul semnat, așa cum îl trimite aplicația. */
@@ -46,6 +48,11 @@ export interface ElectionParams {
   electionId: string
   publicKey: Hex
   candidateCount: number
+  /**
+   * Mai multe scrutine pe același buletin (de exemplu Consiliu și Senat): câte opțiuni are fiecare, în ordinea
+   * pozițiilor (suma lor e `candidateCount`). Lipsă sau un singur element: un singur scrutin, ca până acum.
+   */
+  contests?: number[]
 }
 
 export interface TrusteePublicKey {

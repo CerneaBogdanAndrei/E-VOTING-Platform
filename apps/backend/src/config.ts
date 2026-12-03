@@ -1,4 +1,12 @@
 import { randomBytes } from 'node:crypto'
+import { credentialPublicKey, isCredentialPubkey } from '@evoting/crypto'
+
+/**
+ * Ce rulează procesul: `all` (implicit, totul într-un singur server), `registrar` (doar autoritatea de
+ * înregistrare: rutele de înregistrare, cu cheia ei secretă) sau `ballot-box` (urna: tot în afară de
+ * înregistrare, fără cheia secretă a autorității). Cu Docker Compose rulează separat, în containere diferite.
+ */
+export type ServerRole = 'all' | 'registrar' | 'ballot-box'
 
 export interface AppConfig {
   databaseUrl: string
@@ -19,6 +27,30 @@ export interface AppConfig {
   /** Numărul de proxy-uri de încredere din față (Caddy, nginx), ca adresa IP reală să fie cea din X-Forwarded-For. */
   trustProxy: number
   production: boolean
+  role: ServerRole
+  /** Cheia secretă Ed25519 a autorității de înregistrare (hex); doar în rolurile `all` și `registrar`. */
+  registrarSecretKey: string | null
+  /** Cheia ei publică, pusă pe fiecare scrutin nou; null = scrutinele noi nu au autoritate de înregistrare. */
+  registrarPublicKey: string | null
+}
+
+/**
+ * Cheile autorității de înregistrare din mediu. REGISTRAR_SECRET_KEY (32 de octeți hex, `openssl rand -hex 32`)
+ * dă și cheia publică; urna (`ballot-box`) primește doar REGISTRAR_PUBLIC_KEY.
+ */
+export function registrarKeys(env: NodeJS.ProcessEnv, role: ServerRole): { registrarSecretKey: string | null; registrarPublicKey: string | null } {
+  const secret = env.REGISTRAR_SECRET_KEY?.trim().toLowerCase() || null
+  const published = env.REGISTRAR_PUBLIC_KEY?.trim().toLowerCase() || null
+  if (secret && !/^[0-9a-f]{64}$/.test(secret)) throw new Error('REGISTRAR_SECRET_KEY trebuie să aibă exact 32 de octeți, în hex (openssl rand -hex 32)')
+  if (published && !isCredentialPubkey(published)) throw new Error('REGISTRAR_PUBLIC_KEY nu e o cheie publică Ed25519 validă (64 de caractere hex)')
+  if (role === 'ballot-box' && secret)
+    throw new Error('Urna (EVOTING_ROLE=ballot-box) nu trebuie să aibă REGISTRAR_SECRET_KEY: cheia stă doar la autoritatea de înregistrare')
+  if (role === 'registrar' && !secret) throw new Error('Autoritatea de înregistrare (EVOTING_ROLE=registrar) are nevoie de REGISTRAR_SECRET_KEY')
+  if (role === 'ballot-box' && !published)
+    throw new Error('Urna (EVOTING_ROLE=ballot-box) are nevoie de REGISTRAR_PUBLIC_KEY, cheia publică a autorității de înregistrare')
+  const derived = secret ? credentialPublicKey(secret) : null
+  if (derived && published && derived !== published) throw new Error('REGISTRAR_PUBLIC_KEY nu corespunde lui REGISTRAR_SECRET_KEY')
+  return { registrarSecretKey: secret, registrarPublicKey: derived ?? published }
 }
 
 export const CONFIG = Symbol('CONFIG')
@@ -30,6 +62,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (!/^[0-9a-f]{64,}$/.test(cnpHmacKey)) throw new Error('CNP_HMAC_KEY trebuie să aibă cel puțin 32 de octeți, în hex (openssl rand -hex 32)')
   if (env.ADMIN_TOKEN!.length < 16) throw new Error('ADMIN_TOKEN trebuie să aibă cel puțin 16 caractere')
   const production = env.NODE_ENV === 'production'
+  const role = (env.EVOTING_ROLE || 'all') as ServerRole
+  if (!['all', 'registrar', 'ballot-box'].includes(role)) throw new Error('EVOTING_ROLE e „all”, „registrar” sau „ballot-box”')
+  const registrar = registrarKeys(env, role)
+  if (production && !registrar.registrarPublicKey) {
+    console.warn('REGISTRAR_SECRET_KEY lipsește: scrutinele noi nu au autoritate de înregistrare, deci nimic nu oprește serverul să adauge credentiale')
+  }
   if (production && !env.SESSION_SECRET) {
     console.warn('SESSION_SECRET lipsește: sesiunile alegătorilor nu supraviețuiesc unei reporniri și nu merg cu mai multe instanțe')
   }
@@ -43,8 +81,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     corsOrigins: env.CORS_ORIGINS ? env.CORS_ORIGINS.split(',').map((s) => s.trim()) : true,
     rateLimit: env.RATE_LIMIT !== 'off',
     sensitiveLimit: Number(env.SENSITIVE_RATE_LIMIT || 30),
-    autoCloseIntervalMs: env.AUTO_CLOSE_INTERVAL_MS === undefined ? 60_000 : Number(env.AUTO_CLOSE_INTERVAL_MS),
+    // închiderea automată e treaba urnei, nu a autorității de înregistrare
+    autoCloseIntervalMs: role === 'registrar' ? 0 : env.AUTO_CLOSE_INTERVAL_MS === undefined ? 60_000 : Number(env.AUTO_CLOSE_INTERVAL_MS),
     trustProxy: env.TRUST_PROXY === 'true' ? 1 : Number(env.TRUST_PROXY || 0) || 0,
     production,
+    role,
+    ...registrar,
   }
 }

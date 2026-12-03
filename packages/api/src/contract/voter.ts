@@ -29,7 +29,10 @@ export interface Registration {
 }
 
 /** Ce se publică despre înregistrări: doar credentialele, fără nicio legătură cu persoana. */
-export type PublicRegistration = Omit<Registration, 'electionId' | 'replacedPrevious'>
+export type PublicRegistration = Omit<Registration, 'electionId' | 'replacedPrevious'> & {
+  /** Semnătura autorității de înregistrare peste (scrutin, credential); null la scrutinele fără autoritate. */
+  registrarSignature: string | null
+}
 
 export interface AuthChallenge {
   challengeId: string

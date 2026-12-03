@@ -15,6 +15,9 @@ export interface ElectionRow {
   quorum_denominator: number
   cancelled_at: Date | null
   cancel_reason: string | null
+  allow_revote: boolean
+  threshold: number | null
+  registrar_pubkey: string | null
   aggregate: TallyInfo['aggregate']
   eligible: string
   registered: string
@@ -29,6 +32,7 @@ export interface CandidateRow {
   description: string
   position: number
   kind: CandidateKind
+  contest: number
 }
 
 export interface BallotRow {
@@ -48,6 +52,7 @@ export interface RegistrationRow {
   method: 'ocr' | 'nfc'
   trust_level: 'optic' | 'criptografic'
   registered_at: Date
+  registrar_signature: string | null
 }
 
 export interface PartialRow {
@@ -65,14 +70,21 @@ export interface ResultRow {
 /** Scrutinul cu statisticile lui, calculate în aceeași interogare. */
 export const ELECTION_SELECT = `
   SELECT e.id, e.title, e.status, e.opens_at, e.closes_at, e.public_key, e.require_nfc, e.aggregate,
-    e.quorum_numerator, e.quorum_denominator, e.cancelled_at, e.cancel_reason,
+    e.quorum_numerator, e.quorum_denominator, e.cancelled_at, e.cancel_reason, e.allow_revote, e.threshold, e.registrar_pubkey,
     (SELECT count(*) FROM eligible_voters v WHERE v.election_id = e.id) AS eligible,
     (SELECT count(*) FROM registrations r WHERE r.election_id = e.id) AS registered,
     (SELECT count(*) FROM ballots b WHERE b.election_id = e.id) AS ballots,
     (SELECT count(DISTINCT b.credential_pubkey) FROM ballots b WHERE b.election_id = e.id) AS voters
   FROM elections e`
 
-export const toCandidate = (c: CandidateRow): Candidate => ({ id: c.id, name: c.name, description: c.description, position: c.position, kind: c.kind })
+export const toCandidate = (c: CandidateRow): Candidate => ({
+  id: c.id,
+  name: c.name,
+  description: c.description,
+  position: c.position,
+  kind: c.kind,
+  contest: c.contest,
+})
 
 export const toEntry = (r: BallotRow): BoardEntry => ({
   seq: r.seq,
@@ -91,6 +103,7 @@ export const toRegistration = (r: RegistrationRow): PublicRegistration => ({
   method: r.method,
   trustLevel: r.trust_level,
   registeredAt: r.registered_at.toISOString(),
+  registrarSignature: r.registrar_signature,
 })
 
 export const toPartial = (p: PartialRow): PartialDecryption => ({ trusteeId: p.trustee_id, shares: p.shares, proofs: p.proofs })
@@ -101,23 +114,6 @@ export const toResult = (electionId: string, r: ResultRow): ElectionResult => ({
   totalBallots: r.total_ballots,
   publishedAt: r.published_at.toISOString(),
 })
-
-/** Candidații de inserat, cu pozițiile lor; votul alb, dacă e cerut, e ultimul. */
-export function candidateRows(
-  electionId: string,
-  candidates: { name: string; description: string }[],
-  allowBlank: boolean,
-): Omit<CandidateRow, 'election_id'>[] {
-  const rows: Omit<CandidateRow, 'election_id'>[] = candidates.map((c, i) => ({
-    id: `${electionId}-c${i + 1}`,
-    name: c.name,
-    description: c.description,
-    position: i,
-    kind: 'candidate',
-  }))
-  if (allowBlank) rows.push({ id: `${electionId}-alb`, name: 'Vot alb', description: '', position: rows.length, kind: 'blank' })
-  return rows
-}
 
 /** ID-ul scrutinului pornește de la titlu: fără diacritice, doar litere, cifre și cratime. */
 export function slug(title: string) {

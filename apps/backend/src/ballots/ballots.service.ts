@@ -3,12 +3,15 @@
 
 import { ConflictException, ForbiddenException, Inject, Injectable, UnauthorizedException } from '@nestjs/common'
 import type { BallotReceipt } from '@evoting/api'
-import { appendEntry, verifyBallot, type Ballot, type BoardEntry } from '@evoting/crypto'
+import { appendEntry, verifyBallot, verifyRegistration, type Ballot, type BoardEntry } from '@evoting/crypto'
 import { verifySession } from '../common/security.js'
 import { bad, obj } from '../common/validate.js'
 import { CONFIG, type AppConfig } from '../config.js'
 import { Database, isUniqueViolation } from '../db/database.service.js'
 import { ElectionsRepository } from '../elections/elections.repository.js'
+
+/** Cu revotul permis, câte voturi poate trimite un credential (ca board-ul să nu poată fi umplut de un singur alegător). */
+export const MAX_VOTES_PER_CREDENTIAL = 10
 
 /** Votul se primește doar în intervalul scrutinului, capetele incluse. */
 function checkInterval(at: Date, opensAt: Date, closesAt: Date) {
@@ -61,9 +64,14 @@ export class BallotsService {
         const e = await this.elections.lock(client, electionId)
         if (e.status !== 'open') throw new ConflictException('Scrutinul nu este deschis')
         // înregistrat? a votat? ultima intrare? într-un singur drum până la bază (scrutinul e blocat între timp)
-        const { registered, voted, last: previous } = await this.elections.castState(client, electionId, ballot.credentialPubkey)
+        const { registered, registrarSignature, votes, last: previous } = await this.elections.castState(client, electionId, ballot.credentialPubkey)
         if (!registered) throw new ForbiddenException('Credential neînregistrat la acest scrutin')
-        if (voted) throw new ConflictException('Acest credential a votat deja')
+        // un credential apărut în bază fără semnătura autorității de înregistrare nu votează
+        if (e.registrar_pubkey && !verifyRegistration(e.registrar_pubkey, electionId, ballot.credentialPubkey, registrarSignature)) {
+          throw new ForbiddenException('Credentialul nu e semnat de autoritatea de înregistrare')
+        }
+        if (votes > 0 && !e.allow_revote) throw new ConflictException('Acest credential a votat deja')
+        if (votes >= MAX_VOTES_PER_CREDENTIAL) throw new ConflictException(`Un credential poate vota de cel mult ${MAX_VOTES_PER_CREDENTIAL} ori`)
         // Ora se ia abia acum, cu rândul scrutinului blocat: intrările primesc ore în ordinea lor
         // de pe board, cum cere verificatorul. Luată înainte de blocare, două voturi simultane
         // ar putea intra în ordine inversă orelor lor.
@@ -71,8 +79,8 @@ export class BallotsService {
         checkInterval(receivedAt, e.opens_at, e.closes_at)
         const next = appendEntry(electionId, previous, ballot, receivedAt.toISOString())
         await client.query(
-          `INSERT INTO ballots (election_id, seq, credential_pubkey, ciphertexts, proofs, signature, ballot_hash, prev_hash, hash, received_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          `INSERT INTO ballots (election_id, seq, credential_pubkey, ciphertexts, proofs, signature, ballot_hash, prev_hash, hash, received_at, round)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
           [
             electionId,
             next.seq,
@@ -84,6 +92,7 @@ export class BallotsService {
             next.prevHash,
             next.hash,
             next.receivedAt,
+            votes + 1,
           ],
         )
         return next
@@ -91,7 +100,7 @@ export class BallotsService {
       return { seq: entry.seq, trackingCode: entry.hash, ballotHash: entry.ballotHash, receivedAt: entry.receivedAt }
     } catch (err) {
       // cursa a două voturi simultane cu același credential: constrângerea UNIQUE o oprește pe a doua
-      if (isUniqueViolation(err, 'ballots_election_id_credential_pubkey_key')) throw new ConflictException('Acest credential a votat deja')
+      if (isUniqueViolation(err, 'ballots_credential_round')) throw new ConflictException('Acest credential a votat deja')
       throw err
     }
   }

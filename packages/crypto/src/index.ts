@@ -4,13 +4,26 @@ export { sha256Hex, hmacSha256Hex, hashObject, cnpHmac, hashToScalar } from './h
 export { G, Q, CryptoFormatError, pointFromHex, pointToHex, scalarFromHex, scalarToHex, randomScalar, encodeSmall } from './group.js'
 export { encrypt, preparePublicKey, decodeCiphertext, encodeCiphertext, addCiphertexts, decryptToPoint } from './elgamal.js'
 export { DOMAIN, proveEqualLogs, verifyEqualLogs, proveSchnorr, verifySchnorr, proveZeroOne, verifyZeroOne } from './proofs.js'
-export { generateCredential, credentialPublicKey, isCredentialPubkey, signMessage, verifySignature, authMessage, type CredentialKeyPair } from './credential.js'
+export {
+  generateCredential,
+  credentialPublicKey,
+  isCredentialPubkey,
+  signMessage,
+  verifySignature,
+  authMessage,
+  registrationMessage,
+  signRegistration,
+  verifyRegistration,
+  type CredentialKeyPair,
+} from './credential.js'
 export {
   encryptBallot,
   verifyBallot,
   verifyBallotProofs,
   verifyBallotSignature,
   auditBallot,
+  contestLayout,
+  contestRanges,
   ballotDigest,
   ballotHash,
   ballotSignatureMessage,
@@ -28,7 +41,33 @@ export {
   type TrusteeKeyPair,
   type PartialCheck,
 } from './trustee.js'
-export { GENESIS_HASH, genesisHash, computeEntryHash, appendEntry, entryToBallot, checkOwnEntry, normalizeTrackingCode, type EntryCheck } from './board.js'
+export {
+  GENESIS_HASH,
+  genesisHash,
+  computeEntryHash,
+  appendEntry,
+  entryToBallot,
+  checkOwnEntry,
+  countedEntries,
+  normalizeTrackingCode,
+  type EntryCheck,
+} from './board.js'
+export {
+  DKG_DOMAIN,
+  checkThreshold,
+  dealShares,
+  checkDealing,
+  openShare,
+  makeComplaint,
+  checkComplaint,
+  verificationKey,
+  thresholdKey,
+  lagrangeCoefficients,
+  type DkgParticipant,
+  type DkgDealing,
+  type DkgComplaint,
+  type OpenedShare,
+} from './dkg.js'
 export { computeAggregate, sumAggregates, babyStepGiantStep, combinePartialDecryptions } from './tally.js'
 export {
   sequentialWork,
