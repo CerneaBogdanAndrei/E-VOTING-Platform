@@ -1,4 +1,4 @@
-// Hermes nu are crypto.getRandomValues; @noble/* și backend-ul simulat au nevoie
+// Hermes nu are crypto.getRandomValues; @noble/* și serverul integrat au nevoie
 // de el pentru chei, r-urile din criptare și nonce-urile dovezilor. Se importă
 // primul, înaintea oricărui cod care generează numere aleatoare.
 import * as ExpoCrypto from 'expo-crypto'

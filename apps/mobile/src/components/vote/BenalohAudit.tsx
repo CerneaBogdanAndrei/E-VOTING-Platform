@@ -28,8 +28,8 @@ export function BenalohAudit({ election, audited, onDone }: { election: Election
     <Screen>
       <H1>Auditul buletinului</H1>
       <P>
-        Aplicația a dezvăluit numerele aleatoare r folosite la criptare. Cu ele, oricine poate verifica independent că buletinul criptează exact opțiunea ta:
-        lipește datele în tab-ul „Audit buletin” de pe site sau rulează verificatorul CLI pe alt dispozitiv.
+        Ca să-ți dovedească că a criptat exact ce ai ales, aplicația dezvăluie numerele aleatoare folosite la criptare. Cu ele, oricine poate reface criptarea:
+        lipește datele în pagina „Audit buletin” a site-ului sau în verificatorul independent, pe alt dispozitiv.
       </P>
       <Card style={{ borderColor: local.ok ? colors.okLine : colors.badLine }}>
         <H2>Verificare locală</H2>
@@ -41,9 +41,9 @@ export function BenalohAudit({ election, audited, onDone }: { election: Election
       <Button title={copied ? 'Copiat' : 'Copiază datele de audit'} variant="secondary" onPress={copy} />
       <Notice
         tone="warn"
-        text="Datele de audit dezvăluie opțiunea aleasă: nu le trimite nimănui altcuiva. Acest buletin nu se mai trimite; votul se recriptează cu numere noi."
+        text="Datele de audit dezvăluie opțiunea aleasă: nu le trimite altcuiva. Buletinul auditat nu se mai trimite; votul se criptează din nou, cu numere noi."
       />
-      <Button title="Am verificat: recriptează votul" onPress={onDone} />
+      <Button title="Am verificat: criptează din nou" onPress={onDone} />
     </Screen>
   )
 }

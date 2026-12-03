@@ -1,24 +1,35 @@
-// Componentele aplicației, randate cu React Native Testing Library pe backend-ul simulat (fără server):
-// acțiunea principală după stare, alegerea pe mai multe scrutine, rezultatul pe scrutine, hook-ul comun.
+// Aplicația, pe serverul integrat (fără rețea): acțiunea principală după stare, profilul din buletin și
+// înscrierea dintr-o atingere, adresa serverului, gruparea scrutinelor, alegerea pe mai multe scrutine,
+// verificarea alegerii, rezultatul pe scrutine, hook-ul comun și amintirile.
 
 import { describe, expect, it, jest } from '@jest/globals'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import type { ReactNode } from 'react'
 import { Text } from 'react-native'
-import { api, contestGroups, mockTools, type Election } from '../src/api'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { generateCredential } from '@evoting/crypto'
+import { api, buildTd1, bytesToBase64, contestGroups, demoTools, dg1FromMrz, parseMrz, prepareBallot, submitBallot, type Election } from '../src/api'
+import { checkServerUrl, isPrivateHost } from '../src/api/config'
 import { CandidateList } from '../src/components/election/CandidateList'
-import { PrimaryAction } from '../src/components/election/PrimaryAction'
+import { actionPlan } from '../src/components/election/PrimaryAction'
 import { ResultCard } from '../src/components/election/ResultCard'
+import { IdentityCard } from '../src/components/identity/IdentityCard'
 import { BallotReview } from '../src/components/vote/BallotReview'
 import { CandidateOption } from '../src/components/vote/CandidateOption'
-import { prepareBallot } from '../src/api'
-import { generateCredential } from '@evoting/crypto'
-import { useAsync } from '../src/lib/useAsync'
+import { groupElections, timingText } from '../src/lib/election-view'
+import { friendlyError } from '../src/lib/errors'
 import { reminderTimes } from '../src/lib/notifications'
+import { fullName, identityFromMrz, manualIdentity, maskCnp, NeedsChipError, registerWithProfile } from '../src/lib/profile'
+import { useAsync } from '../src/lib/useAsync'
 
 const HOUR = 3600_000
 
-/** Un scrutin cu două scrutine pe buletin, revot permis, deschis, cu chei simulate. */
-async function twoContests(): Promise<Election> {
+/** Ecranele cu butoane fixate jos au nevoie de marginile sigure ale ecranului (în aplicație le dă Expo Router). */
+const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }
+const withSafeArea = ({ children }: { children: ReactNode }) => <SafeAreaProvider initialMetrics={metrics}>{children}</SafeAreaProvider>
+
+/** Un scrutin cu două scrutine pe buletin, revot permis, deschis, cu chei generate în aplicație. */
+async function twoContests(over: { requireNfc?: boolean } = {}): Promise<Election> {
   const { election } = await api.createElection({
     title: 'Consiliu și Senat',
     opensAt: new Date(Date.now() - HOUR).toISOString(),
@@ -41,30 +52,97 @@ async function twoContests(): Promise<Election> {
     ],
     trustees: [{ name: 'T1' }],
     allowRevote: true,
+    ...over,
   })
-  await mockTools!.simulateTrusteeKeys(election.id)
+  await demoTools!.simulateTrusteeKeys(election.id)
   await api.importEligible(election.id, '5040312170018\n6050101400015\n1960101400011')
   return api.openElection(election.id)
 }
 
-describe('aplicația: componente', () => {
-  it('acțiunea principală: înregistrare, vot, revot, anulare', async () => {
+const receipt = { seq: 1, trackingCode: 'a'.repeat(64), ballotHash: 'b'.repeat(64), receivedAt: new Date().toISOString() }
+
+/** Un buletin electronic (CEI) „citit de pe cip”: DG1 cu MRZ-ul; SOD-ul îl verifică doar serverul real. */
+const chipIdentity = (cnp: string) => {
+  const mrz = buildTd1({ surname: 'Ionescu', givenNames: 'Maria Ana', documentNumber: 'XB123456', cnp, sex: 'F', expiry: '351231' })
+  return identityFromMrz(parseMrz(mrz)!, 'nfc', { dg1: bytesToBase64(dg1FromMrz(mrz)), sod: '' })
+}
+
+describe('aplicația', () => {
+  it('acțiunea principală: „Votează” (înscrierea se face singură), revot, cip cerut, anulare, rezultat', async () => {
     const e = await twoContests()
-    const go = jest.fn()
-    const view = await render(<PrimaryAction election={e} session={{}} go={go} />)
-    await fireEvent.press(screen.getByText('Înregistrează-te'))
-    expect(go).toHaveBeenCalledWith('/scrutin/[id]/inregistrare')
+    expect(actionPlan(e, {}, false).buttons.map((b) => b.action)).toEqual(['vote'])
+    expect(actionPlan(e, { receipt }, false).buttons.map((b) => b.action)).toEqual(['verify', 'revote'])
+    expect(actionPlan({ ...e, allowRevote: false }, { receipt }, false).buttons.map((b) => b.action)).toEqual(['verify'])
+    // scrutin „doar NFC”, profil fără cip: întâi cipul
+    const chip = actionPlan({ ...e, requireNfc: true }, {}, true)
+    expect(chip.buttons.map((b) => b.action)).toEqual(['chip'])
+    expect(chip.notice?.text).toMatch(/cartea electronică/)
+    // în configurare: înscrierea de acum e opțională
+    expect(actionPlan({ ...e, status: 'draft' }, {}, false).buttons.map((b) => b.action)).toEqual(['register'])
+    expect(actionPlan({ ...e, status: 'draft' }, { registration: {} as never }, false).notice?.text).toMatch(/Ești înscris/)
+    const cancelled = actionPlan({ ...e, status: 'cancelled', cancellation: { at: e.opensAt, reason: 'Eroare pe buletin' } }, {}, false)
+    expect(cancelled.notice?.text).toMatch(/anulat de comisie\. Motivul: Eroare pe buletin/)
+    expect(cancelled.buttons).toHaveLength(0)
+    expect(actionPlan({ ...e, status: 'tallied' }, { receipt }, false).notice?.text).toMatch(/a intrat la numărare/)
+  })
 
-    const receipt = { seq: 1, trackingCode: 'a'.repeat(64), ballotHash: 'b'.repeat(64), receivedAt: new Date().toISOString() }
-    await view.rerender(<PrimaryAction election={e} session={{ receipt }} go={go} />)
-    await fireEvent.press(screen.getByText('Votează din nou (contează ultimul vot)'))
-    expect(go).toHaveBeenLastCalledWith('/scrutin/[id]/vot')
+  it('profilul din buletin: înscrierea dintr-o atingere, cu cip sau fără; „doar NFC” cere cipul', async () => {
+    const e = await twoContests()
+    const optical = manualIdentity('Popescu', 'Andrei', '5040312170018')
+    const { credential, registration } = await registerWithProfile(api, e, optical)
+    expect(registration.trustLevel).toBe('optic')
+    // votul cu cheia din înscriere ajunge pe board
+    const r = await submitBallot(api, e, credential, prepareBallot(e, credential, [0, 2]))
+    expect(r.seq).toBe(1)
 
-    await view.rerender(
-      <PrimaryAction election={{ ...e, status: 'cancelled', cancellation: { at: e.opensAt, reason: 'Eroare pe buletin' } }} session={{}} go={go} />,
-    )
-    expect(screen.getByText(/Scrutinul a fost anulat de comisie\. Motivul: Eroare pe buletin/)).toBeTruthy()
-    expect(screen.queryByText('Înregistrează-te')).toBeNull()
+    const nfcOnly = await twoContests({ requireNfc: true })
+    await expect(registerWithProfile(api, nfcOnly, optical)).rejects.toBeInstanceOf(NeedsChipError)
+    // serverul integrat înscrie orice CNP valid, chiar dacă nu e în lista importată
+    const withChip = await registerWithProfile(api, nfcOnly, chipIdentity('6050101400023'))
+    expect(withChip.registration.trustLevel).toBe('criptografic')
+  })
+
+  it('buletinul din profil: numele, CNP-ul ascuns și nivelul de verificare', async () => {
+    const id = chipIdentity('6050101400023')
+    expect(fullName(id)).toBe('Maria Ana Ionescu')
+    expect(maskCnp(id.cnp)).toBe('6••••••••0023')
+    await render(<IdentityCard identity={id} />)
+    expect(screen.getByText('Maria Ana Ionescu')).toBeTruthy()
+    expect(screen.getByText('6••••••••0023')).toBeTruthy()
+    expect(screen.getByText('Verificat cu cipul (NFC)')).toBeTruthy()
+    expect(screen.queryByText('6050101400023')).toBeNull()
+  })
+
+  it('adresa serverului: HTTPS pe internet, HTTP doar în rețeaua locală', () => {
+    expect(checkServerUrl('vot.universitate.ro')).toEqual({ ok: true, url: 'https://vot.universitate.ro' })
+    expect(checkServerUrl('https://vot.universitate.ro/api/')).toEqual({ ok: true, url: 'https://vot.universitate.ro/api' })
+    expect(checkServerUrl('http://192.168.1.20:3000')).toEqual({ ok: true, url: 'http://192.168.1.20:3000' })
+    expect(checkServerUrl('http://vot.universitate.ro').ok).toBe(false)
+    expect(checkServerUrl('ftp://x').ok).toBe(false)
+    expect(isPrivateHost('172.20.0.5')).toBe(true)
+    expect(isPrivateHost('172.32.0.5')).toBe(false)
+    expect(isPrivateHost('8.8.8.8')).toBe(false)
+  })
+
+  it('ecranul principal: deschise de votat întâi, apoi votate, viitoare și încheiate; timpul pe înțeles', async () => {
+    const list = await api.listElections()
+    const open = list.find((e) => e.status === 'open')!
+    const groups = groupElections(list, { [open.id]: { receipt } })
+    expect(groups.voted.map((e) => e.id)).toContain(open.id)
+    expect(groups.toVote.map((e) => e.id)).not.toContain(open.id)
+    expect(groups.upcoming.every((e) => e.status === 'draft')).toBe(true)
+    expect(groups.finished.some((e) => e.status === 'tallied')).toBe(true)
+    const now = Date.parse('2026-12-03T10:00:00Z')
+    expect(timingText({ status: 'open', opensAt: '2026-12-01T10:00:00Z', closesAt: '2026-12-05T10:00:00Z' }, now)).toBe('Se închide peste 2 zile')
+    expect(timingText({ status: 'tallied', opensAt: '', closesAt: '' }, now)).toBe('Rezultatul e publicat')
+  })
+
+  it('erorile serverului, pe înțeles', async () => {
+    const e = await twoContests()
+    const err = await api.registerOcr('consultare-liga-2026', { cnp: '5040312170018', credentialPubkey: generateCredential().publicKey }).catch((x) => x)
+    expect(friendlyError(err)).toMatch(/nu mai e deschis/)
+    expect(friendlyError(new NeedsChipError())).toMatch(/cartea electronică/)
+    expect(e.status).toBe('open')
   })
 
   it('lista candidaților e grupată pe scrutine și spune că revotul e permis', async () => {
@@ -88,37 +166,33 @@ describe('aplicația: componente', () => {
     expect(onSelect).toHaveBeenCalled()
   })
 
-  it('confirmarea arată câte o alegere pentru fiecare scrutin și politica de revot', async () => {
+  it('verificarea alegerii: câte o alegere per scrutin, criptarea în curs, apoi trimiterea', async () => {
     const e = await twoContests()
     const [g1, g2] = contestGroups(e)
     const cred = generateCredential()
     const ballot = prepareBallot(e, cred, [g1.candidates[1].position, g2.candidates[0].position])
     const onSubmit = jest.fn()
-    await render(
-      <BallotReview
-        election={e}
-        selected={[g1.candidates[1], g2.candidates[0]]}
-        prepared={{ ballot, ms: 42 }}
-        busy={false}
-        revote
-        onSubmit={onSubmit}
-        onAudit={jest.fn()}
-        onBack={jest.fn()}
-      />,
-    )
+    const props = { election: e, selected: [g1.candidates[1], g2.candidates[0]], busy: false, revote: true, onSubmit, onAudit: jest.fn(), onBack: jest.fn() }
+    const view = await render(<BallotReview {...props} prepared={null} />, { wrapper: withSafeArea })
     expect(screen.getByText('Bogdan')).toBeTruthy()
     expect(screen.getByText('Corina')).toBeTruthy()
-    expect(screen.getByText(/câte o dovadă că suma e 1 în fiecare din cele 2 scrutine/)).toBeTruthy()
+    expect(screen.getByText(/Se criptează votul pe telefon/)).toBeTruthy()
+    await fireEvent.press(screen.getByText('Trimite votul'))
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    await view.rerender(<BallotReview {...props} prepared={{ ballot, ms: 420 }} />)
+    expect(screen.getByText('Votul e criptat și gata de trimis')).toBeTruthy()
     expect(screen.getByText(/contează doar ultimul tău vot/)).toBeTruthy()
+    await fireEvent.press(screen.getByText('Detalii tehnice'))
+    expect(screen.getByText(/câte o dovadă că suma e 1 în fiecare din cele 2 scrutine/)).toBeTruthy()
     await fireEvent.press(screen.getByText('Trimite votul'))
     expect(onSubmit).toHaveBeenCalled()
   })
 
-  it('rezultatul publicat, pe scrutine, după numărare', async () => {
+  it('rezultatul publicat, pe scrutine, după încheierea votului la cerere', async () => {
     const e = await twoContests()
-    await mockTools!.simulateVoters(e.id, 3)
-    await api.closeElection(e.id)
-    const tallied = await mockTools!.simulateTally(e.id)
+    await demoTools!.simulateVoters(e.id, 3)
+    const tallied = await demoTools!.closeAndTally(e.id)
     await render(<ResultCard election={tallied} />)
     expect(await screen.findByText(/Din 3 buletine numărate/)).toBeTruthy()
     expect(screen.getByText('Consiliul Facultății')).toBeTruthy()

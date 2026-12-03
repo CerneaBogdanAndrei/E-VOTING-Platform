@@ -1,17 +1,20 @@
-// Pagina unui scrutin: pașii alegătorului, acțiunea principală, candidații sau rezultatul.
+// Pagina unui scrutin: ce se votează, unde e alegătorul (înscriere, vot, verificare) și acțiunea următoare,
+// fixată jos. „Votează” face singur înscrierea cu buletinul din profil, dacă nu e deja făcută.
 
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
-import { useCallback, useRef } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
-import { api } from '../../../api'
+import { useCallback, useRef, useState } from 'react'
+import { Alert, StyleSheet, Text, View } from 'react-native'
+import { api, demoTools, plural, type Election } from '../../../api'
 import { CandidateList } from '../../../components/election/CandidateList'
-import { IntervalNote } from '../../../components/election/IntervalNote'
-import { PrimaryAction, type VoterRoute } from '../../../components/election/PrimaryAction'
+import { actionPlan, type VoterAction } from '../../../components/election/PrimaryAction'
+import { ProgressSteps } from '../../../components/election/ProgressSteps'
 import { Reminders } from '../../../components/election/Reminders'
 import { ResultCard } from '../../../components/election/ResultCard'
-import { VoterSteps } from '../../../components/election/VoterSteps'
-import { H1, Loading, Notice, Screen, StatusTag } from '../../../components/ui'
-import { formatInterval, percent } from '../../../lib/format'
+import { Button, Card, H1, LinkButton, Loading, Notice, Screen, StatusTag, Tag } from '../../../components/ui'
+import { timingText } from '../../../lib/election-view'
+import { friendlyError } from '../../../lib/errors'
+import { percent } from '../../../lib/format'
+import { registerWithProfile, useProfile } from '../../../lib/profile'
 import { useSession } from '../../../lib/session'
 import { colors } from '../../../lib/theme'
 import { useAsync } from '../../../lib/useAsync'
@@ -19,9 +22,12 @@ import { useAsync } from '../../../lib/useAsync'
 export default function ElectionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const election = useAsync(() => api.getElection(id), [id])
-  const { session } = useSession(id)
+  const { session, update } = useSession(id)
+  const { identity } = useProfile()
+  const [busy, setBusy] = useState<VoterAction>()
+  const [error, setError] = useState<string>()
 
-  // Reîncarcă la revenirea pe ecran (după înregistrare sau vot), nu și la prima afișare.
+  // reîncarcă la revenirea pe ecran (după vot sau citirea cipului), nu și la prima afișare
   const { reload } = election
   const firstFocus = useRef(true)
   useFocusEffect(
@@ -33,38 +39,134 @@ export default function ElectionScreen() {
 
   if (election.error)
     return (
-      <Screen>
-        <Notice tone="bad" text={election.error.message} />
+      <Screen footer={<Button title="Încearcă din nou" onPress={reload} />}>
+        <Notice tone="bad" text={friendlyError(election.error)} />
       </Screen>
     )
-  if (!election.data) return <Loading />
+  if (!election.data || !identity) return <Loading />
   const e = election.data
-  const go = (pathname: VoterRoute) => router.push({ pathname, params: { id } })
+  const needsChip = e.requireNfc && !identity.chip
+  const plan = actionPlan(e, session, needsChip)
+
+  /** Înscrierea cu buletinul din profil (o cheie nouă, doar pentru acest scrutin). */
+  const register = async () => {
+    const result = await registerWithProfile(api, e, identity)
+    update(result)
+  }
+
+  const act = async (action: VoterAction) => {
+    setError(undefined)
+    if (action === 'verify') return router.push({ pathname: '/scrutin/[id]/verifica', params: { id } })
+    if (action === 'chip') return router.push({ pathname: '/profil-nou/nfc', params: { upgrade: '1', from: id } })
+    if (action === 'revote') return router.push({ pathname: '/scrutin/[id]/vot', params: { id } })
+    setBusy(action)
+    try {
+      if (!session.registration || !session.credential) await register()
+      if (action === 'vote') router.push({ pathname: '/scrutin/[id]/vot', params: { id } })
+    } catch (err) {
+      setError(friendlyError(err))
+    } finally {
+      setBusy(undefined)
+    }
+  }
 
   return (
-    <Screen>
-      <View style={{ gap: 6 }}>
+    <Screen
+      footer={
+        plan.buttons.length > 0 ? (
+          <>
+            {plan.buttons.map((b) => (
+              <Button
+                key={b.action}
+                title={busy === b.action ? 'Îți confirmăm identitatea…' : b.title}
+                variant={b.variant}
+                onPress={() => act(b.action)}
+                loading={busy === b.action}
+                disabled={!!busy}
+              />
+            ))}
+          </>
+        ) : undefined
+      }
+    >
+      <View style={{ gap: 8 }}>
         <StatusTag status={e.status} />
         <H1>{e.title}</H1>
-        <Text style={styles.meta}>{formatInterval(e.opensAt, e.closesAt)}</Text>
-        <IntervalNote election={e} />
+        <Text style={styles.timing}>{timingText(e)}</Text>
+        <Facts election={e} />
       </View>
 
-      <VoterSteps session={session} />
+      {(e.status === 'open' || e.status === 'draft' || session.receipt) && <ProgressSteps session={session} />}
+      {plan.notice && <Notice tone={plan.notice.tone} text={plan.notice.text} />}
+      {error && <Notice tone="bad" text={error} />}
 
-      <PrimaryAction election={e} session={session} go={go} />
       <Reminders election={e} voted={!!session.receipt} />
 
       {e.status === 'tallied' ? <ResultCard election={e} /> : <CandidateList election={e} />}
 
       <Text style={styles.footer}>
-        {e.stats.ballots} buletine pe board, de la {e.stats.voters} din {e.stats.eligible} alegători eligibili ({percent(e.stats.voters, e.stats.eligible)}).
+        Participare: {e.stats.voters} din {e.stats.eligible} alegători ({percent(e.stats.voters, e.stats.eligible)})
       </Text>
+
+      {demoTools && (e.status === 'open' || e.status === 'closed') && <DemoFinish election={e} onDone={reload} />}
     </Screen>
   )
 }
 
+/** Ce trebuie știut dintr-o privire: câte opțiuni, votul alb, revotul, cartea electronică. */
+function Facts({ election: e }: { election: Election }) {
+  const candidates = e.candidates.filter((c) => c.kind === 'candidate').length
+  const facts = [
+    e.contests.length > 1 ? `${e.contests.length} scrutine pe buletin` : plural(candidates, 'candidat', 'candidați'),
+    ...(e.candidates.some((c) => c.kind === 'blank') ? ['Vot alb permis'] : []),
+    ...(e.allowRevote ? ['Poți vota din nou'] : []),
+    ...(e.requireNfc ? ['Doar cu cartea electronică'] : []),
+  ]
+  return (
+    <View style={styles.facts}>
+      {facts.map((f) => (
+        <Tag key={f} label={f} />
+      ))}
+    </View>
+  )
+}
+
+/** Doar pe serverul integrat: încheierea votului la cerere, ca rezultatul (cu votul tău) să se vadă imediat. */
+function DemoFinish({ election: e, onDone }: { election: Election; onDone: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const finish = () =>
+    Alert.alert('Încheie votul acum?', 'Mod demonstrativ: votul se închide înainte de termen, iar trustees decriptează împreună totalul.', [
+      { text: 'Anulează', style: 'cancel' },
+      {
+        text: 'Încheie și numără',
+        onPress: async () => {
+          setBusy(true)
+          try {
+            await demoTools!.closeAndTally(e.id)
+          } finally {
+            setBusy(false)
+            onDone()
+          }
+        },
+      },
+    ])
+  return (
+    <Card style={styles.demo}>
+      <Text style={styles.demoLabel}>MOD DEMONSTRATIV</Text>
+      <Text style={styles.demoText}>
+        Pe serverul integrat poți vedea tot drumul unui vot fără să aștepți data de închidere: votul se închide, iar rezultatul se calculează din voturile
+        criptate.
+      </Text>
+      <LinkButton title={busy ? 'Se numără…' : 'Încheie votul acum și publică rezultatul'} onPress={finish} />
+    </Card>
+  )
+}
+
 const styles = StyleSheet.create({
-  meta: { fontSize: 13, color: colors.muted, lineHeight: 18 },
+  timing: { fontSize: 14, color: colors.accent2, fontWeight: '600' },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   footer: { fontSize: 13, color: colors.muted, textAlign: 'center' },
+  demo: { backgroundColor: colors.surface2, borderStyle: 'dashed', borderColor: colors.line2 },
+  demoLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 1, color: colors.muted },
+  demoText: { fontSize: 13, color: colors.ink2, lineHeight: 19 },
 })

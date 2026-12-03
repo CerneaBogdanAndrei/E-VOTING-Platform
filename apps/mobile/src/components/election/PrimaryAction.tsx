@@ -1,41 +1,70 @@
-import { View } from 'react-native'
 import type { Election } from '../../api'
 import { formatDateTime } from '../../lib/format'
 import type { VoterSession } from '../../lib/session'
-import { Button, Notice } from '../ui'
+import type { Tone } from '../ui'
 
-export type VoterRoute = '/scrutin/[id]/inregistrare' | '/scrutin/[id]/vot' | '/scrutin/[id]/verifica'
+export type VoterAction = 'vote' | 'revote' | 'register' | 'verify' | 'chip'
 
-/** Butonul principal al paginii scrutinului: ce poate face alegătorul acum. */
-export function PrimaryAction({ election: e, session, go }: { election: Election; session: VoterSession; go: (route: VoterRoute) => void }) {
-  const canRegister = e.status === 'draft' || e.status === 'open'
-  if (e.cancellation)
-    return (
-      <View style={{ gap: 10 }}>
-        <Notice tone="bad" text={`Scrutinul a fost anulat de comisie. Motivul: ${e.cancellation.reason}. Nu se publică rezultat.`} />
-        {session.receipt && <Button title="Verifică votul pe board" variant="secondary" onPress={() => go('/scrutin/[id]/verifica')} />}
-      </View>
-    )
-  if (session.receipt && e.allowRevote && e.status === 'open')
-    return (
-      <View style={{ gap: 10 }}>
-        <Button title="Verifică votul pe board" onPress={() => go('/scrutin/[id]/verifica')} />
-        <Button title="Votează din nou (contează ultimul vot)" variant="secondary" onPress={() => go('/scrutin/[id]/vot')} />
-      </View>
-    )
-  if (session.receipt) return <Button title="Verifică votul pe board" onPress={() => go('/scrutin/[id]/verifica')} />
-  if (!session.registration && canRegister) return <Button title="Înregistrează-te" onPress={() => go('/scrutin/[id]/inregistrare')} />
-  if (session.registration && e.status === 'open') return <Button title="Votează" onPress={() => go('/scrutin/[id]/vot')} />
-  if (session.registration && e.status === 'draft')
-    return <Notice tone="accent" text={`Ești înregistrat. Votul se deschide pe ${formatDateTime(e.opensAt)}.`} />
-  return (
-    <View style={{ gap: 10 }}>
-      <Notice
-        text={
-          e.status === 'tallied' ? 'Votul s-a încheiat, iar rezultatul e publicat.' : 'Votul s-a încheiat. Rezultatul apare după decriptarea de către trustees.'
-        }
-      />
-      {e.stats.ballots > 0 && <Button title="Caută un cod de urmărire" variant="secondary" onPress={() => go('/scrutin/[id]/verifica')} />}
-    </View>
-  )
+export interface ActionPlan {
+  /** Mesajul de stare de deasupra butoanelor (dacă e cazul). */
+  notice?: { tone: Tone; text: string }
+  /** Butoanele de jos, primul e acțiunea principală. */
+  buttons: { title: string; action: VoterAction; variant?: 'primary' | 'secondary' }[]
+}
+
+/**
+ * Ce poate face alegătorul acum la un scrutin, după starea scrutinului și ce a făcut deja de pe acest
+ * telefon. `needsChip`: scrutinul cere cartea electronică, iar profilul nu are datele de pe cip.
+ */
+export function actionPlan(e: Election, session: VoterSession, needsChip: boolean): ActionPlan {
+  const verify = { title: 'Verifică votul', action: 'verify' as const }
+  const chip = (title: string) => ({ title, action: 'chip' as const })
+  const chipNotice = {
+    tone: 'accent' as const,
+    text: 'La acest scrutin comisia acceptă doar cartea electronică de identitate: datele de pe cip sunt semnate de stat. Citește cipul o singură dată și se păstrează în profil.',
+  }
+
+  if (e.cancellation) {
+    return {
+      notice: { tone: 'bad', text: `Scrutinul a fost anulat de comisie. Motivul: ${e.cancellation.reason}. Nu se publică rezultat.` },
+      buttons: session.receipt ? [{ ...verify, variant: 'secondary' }] : [],
+    }
+  }
+
+  if (e.status === 'open') {
+    if (session.receipt) {
+      return {
+        notice: e.allowRevote
+          ? { tone: 'ok', text: 'Ai votat. Până la închidere poți vota din nou; se numără doar ultimul tău vot.' }
+          : { tone: 'ok', text: 'Ai votat. Votul tău e în registrul public.' },
+        buttons: e.allowRevote ? [verify, { title: 'Votează din nou', action: 'revote', variant: 'secondary' }] : [verify],
+      }
+    }
+    if (needsChip && !session.registration) return { notice: chipNotice, buttons: [chip('Citește cipul buletinului')] }
+    return { buttons: [{ title: 'Votează', action: 'vote' }] }
+  }
+
+  if (e.status === 'draft') {
+    if (session.registration) return { notice: { tone: 'ok', text: `Ești înscris. Votul se deschide pe ${formatDateTime(e.opensAt)}.` }, buttons: [] }
+    if (needsChip) return { notice: chipNotice, buttons: [chip('Citește cipul buletinului')] }
+    return {
+      notice: { tone: 'neutral', text: `Votul se deschide pe ${formatDateTime(e.opensAt)}. Te poți înscrie de acum, ca la deschidere să votezi direct.` },
+      buttons: [{ title: 'Înscrie-te de acum', action: 'register', variant: 'secondary' }],
+    }
+  }
+
+  if (e.status === 'tallied') {
+    return {
+      notice: session.receipt
+        ? { tone: 'ok', text: 'Votul tău a intrat la numărare. Rezultatul de mai jos îl poate recalcula oricine din registrul public.' }
+        : undefined,
+      buttons: session.receipt ? [{ ...verify, variant: 'secondary' }] : [],
+    }
+  }
+
+  // închis, în așteptarea numărării
+  return {
+    notice: { tone: 'neutral', text: 'Votul s-a încheiat. Rezultatul apare după ce trustees decriptează împreună totalul voturilor.' },
+    buttons: session.receipt ? [{ ...verify, variant: 'secondary' }] : [],
+  }
 }

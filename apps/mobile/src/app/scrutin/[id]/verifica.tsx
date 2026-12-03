@@ -1,64 +1,128 @@
-// Verificarea votului: caută codul pe board și recalculează local hash-urile.
+// Verificarea votului: votul trimis de pe acest telefon se verifică singur (registrul public, hash-urile
+// recalculate local, votul înlocuit la revot). Mai jos, oricine poate căuta un alt cod de urmărire.
 
 import { useLocalSearchParams } from 'expo-router'
-import { useState } from 'react'
-import { StyleSheet, Text } from 'react-native'
+import { useCallback, useEffect, useState } from 'react'
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
 import { checkOwnEntry, normalizeTrackingCode } from '@evoting/crypto'
-import { api, ApiError, type BoardEntry } from '../../../api'
+import { api, ApiError, verifyOwnBallot, type BoardEntry, type OwnBallotCheck } from '../../../api'
 import { KeyValueRow } from '../../../components/identity/KeyValueRow'
-import { Button, Card, Field, H2, Notice, P, Screen } from '../../../components/ui'
+import { Button, Card, Details, Field, H2, Notice, P, Screen } from '../../../components/ui'
 import { errorMessage, formatDateTime, shortHash } from '../../../lib/format'
 import { useSession } from '../../../lib/session'
 import { colors, mono } from '../../../lib/theme'
 
 export default function VerifyScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
-  const { session } = useSession(id)
-  const [code, setCode] = useState(session.receipt?.trackingCode ?? '')
+  const { session, update } = useSession(id)
+  const receipt = session.receipt
+  const markVerified = useCallback(() => update({ verifiedAt: new Date().toISOString() }), [update])
+  // „Încearcă din nou” montează din nou verificarea (cheia nouă o pornește de la zero)
+  const [attempt, setAttempt] = useState(0)
+
+  return (
+    <Screen>
+      {receipt ? <OwnVote key={attempt} electionId={id} receipt={receipt} onVerified={markVerified} onRetry={() => setAttempt((n) => n + 1)} /> : null}
+      <SearchCode electionId={id} ownCode={receipt?.trackingCode} ownBallotHash={receipt?.ballotHash} />
+    </Screen>
+  )
+}
+
+/** Votul de pe acest telefon: căutat și verificat automat. */
+function OwnVote({
+  electionId,
+  receipt,
+  onVerified,
+  onRetry,
+}: {
+  electionId: string
+  receipt: NonNullable<ReturnType<typeof useSession>['session']['receipt']>
+  onVerified: () => void
+  onRetry: () => void
+}) {
+  const [check, setCheck] = useState<OwnBallotCheck | { status: 'error'; reason: string }>()
+
+  useEffect(() => {
+    let cancelled = false
+    verifyOwnBallot(api, electionId, receipt)
+      .then((result) => {
+        if (cancelled) return
+        setCheck(result)
+        if (result.status === 'ok') onVerified()
+      })
+      .catch((err) => !cancelled && setCheck({ status: 'error', reason: errorMessage(err) }))
+    return () => {
+      cancelled = true
+    }
+  }, [electionId, receipt, onVerified])
+
+  const tone = check?.status === 'ok' ? styles.okCard : check?.status === 'missing' || check?.status === 'modified' ? styles.badCard : undefined
+  return (
+    <Card style={tone}>
+      <H2>Votul tău</H2>
+      {!check && (
+        <View style={styles.row}>
+          <ActivityIndicator color={colors.accent} />
+          <Text style={styles.rowText}>Se caută în registrul public…</Text>
+        </View>
+      )}
+      {check?.status === 'ok' && (
+        <>
+          <Text style={styles.okText}>✓ E în registrul public, la poziția #{check.seq}, exact cum a plecat de pe telefon.</Text>
+          {check.supersededBy && <Notice tone="accent" text={`Ai votat din nou (poziția #${check.supersededBy}). La numărare contează ultimul tău vot.`} />}
+        </>
+      )}
+      {check?.status === 'missing' && (
+        <Notice tone="bad" text="Votul tău NU e în registrul public. Anunță comisia electorală și arată-i codul de urmărire de mai jos." />
+      )}
+      {check?.status === 'modified' && (
+        <Notice tone="bad" text={`Votul din registru NU corespunde celui trimis: ${check.reason}. Anunță comisia electorală.`} />
+      )}
+      {check?.status === 'error' && (
+        <>
+          <Notice tone="warn" text={`Nu am putut verifica acum: ${check.reason}`} />
+          <Button title="Încearcă din nou" variant="secondary" onPress={onRetry} />
+        </>
+      )}
+      <KeyValueRow label="Trimis" value={formatDateTime(receipt.receivedAt)} />
+      <KeyValueRow label="Cod de urmărire" value={shortHash(receipt.trackingCode, 10, 6)} mono />
+      <Details title="Ce verifică telefonul">
+        <P muted>
+          Caută în registrul public intrarea cu codul tău, recalculează pe telefon hash-ul ei (care depinde și de toate voturile dinainte) și compară conținutul
+          cu amprenta buletinului păstrată la trimitere. Dacă cineva ar fi șters sau modificat votul, verificarea ar eșua.
+        </P>
+      </Details>
+    </Card>
+  )
+}
+
+/** Căutarea oricărui cod de urmărire (al tău, de pe alt telefon, sau al altcuiva care ți l-a arătat). */
+function SearchCode({ electionId, ownCode, ownBallotHash }: { electionId: string; ownCode?: string; ownBallotHash?: string }) {
+  const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
-  const [found, setFound] = useState<BoardEntry>()
-  const [integrity, setIntegrity] = useState<{ ok: boolean; text: string }>()
-  const [error, setError] = useState<{ text: string; notFound: boolean }>()
-  // cu revotul: poziția unui vot ulterior al aceluiași credential, care îl înlocuiește pe acesta la numărare
-  const [supersededBy, setSupersededBy] = useState<number>()
+  const [found, setFound] = useState<{ entry: BoardEntry; ok: boolean; text: string }>()
+  const [error, setError] = useState<string>()
 
   const search = async () => {
     setBusy(true)
     setFound(undefined)
-    setIntegrity(undefined)
     setError(undefined)
-    setSupersededBy(undefined)
     try {
       const trackingCode = normalizeTrackingCode(code)
-      const entry = await api.findBallot(id, trackingCode)
-      // telefonul recalculează hash-urile; dacă e buletinul trimis de aici, îl compară și cu amprenta păstrată local
-      const own = session.receipt && session.receipt.trackingCode === trackingCode ? session.receipt : undefined
-      const check = checkOwnEntry(id, entry, { trackingCode, ballotHash: own?.ballotHash })
-      setIntegrity(
-        check.ok
-          ? {
-              ok: true,
-              text: own
-                ? 'Hash-urile recalculate pe telefon corespund, iar conținutul e identic cu buletinul trimis de pe acest telefon.'
-                : 'Hash-urile recalculate pe telefon corespund codului.',
-            }
-          : { ok: false, text: check.reason },
-      )
-      setFound(entry)
-      const latest = await api.findBallotByCredential(id, entry.credentialPubkey).catch(() => entry)
-      if (latest.seq > entry.seq) setSupersededBy(latest.seq)
+      const entry = await api.findBallot(electionId, trackingCode)
+      const check = checkOwnEntry(electionId, entry, { trackingCode, ballotHash: trackingCode === ownCode ? ownBallotHash : undefined })
+      setFound({ entry, ok: check.ok, text: check.ok ? 'Hash-urile recalculate pe telefon corespund codului.' : check.reason })
     } catch (err) {
-      setError({ text: errorMessage(err), notFound: err instanceof ApiError && err.status === 404 })
+      setError(err instanceof ApiError && err.status === 404 ? 'Niciun vot cu acest cod. Verifică dacă l-ai copiat întreg.' : errorMessage(err))
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <Screen>
-      <P>
-        Board-ul e public: oricine vede toate buletinele criptate. Caută-l pe al tău după codul de urmărire ca să confirmi că a ajuns și n-a fost modificat.
-      </P>
+    <View style={{ gap: 10 }}>
+      <H2>{ownCode ? 'Caută alt cod de urmărire' : 'Caută un cod de urmărire'}</H2>
+      <P muted>Registrul public conține toate voturile, criptate. Oricine poate căuta un cod ca să confirme că votul a ajuns și n-a fost modificat.</P>
       <Field
         label="Cod de urmărire"
         value={code}
@@ -66,48 +130,31 @@ export default function VerifyScreen() {
         autoCapitalize="none"
         autoCorrect={false}
         multiline
-        placeholder="64 de caractere hex"
+        placeholder="64 de caractere"
         style={[mono, { fontSize: 14, paddingVertical: 12 }]}
       />
-      <Button title="Caută pe board" onPress={search} loading={busy} disabled={!code.trim()} />
-
-      {found && integrity && !integrity.ok && (
-        <Notice tone="bad" text="Intrarea găsită NU corespunde codului sau buletinului trimis de pe acest telefon. Raportează comisiei electorale." />
-      )}
+      <Button title="Caută în registru" variant="secondary" onPress={search} loading={busy} disabled={!code.trim()} />
       {found && (
-        <Card
-          style={
-            integrity?.ok === false
-              ? { borderColor: colors.badLine, backgroundColor: colors.badSoft }
-              : { borderColor: colors.okLine, backgroundColor: colors.okSoft }
-          }
-        >
-          <H2>{integrity?.ok === false ? 'Buletin găsit, dar modificat' : 'Buletinul e pe board'}</H2>
-          <KeyValueRow label="Poziție" value={`#${found.seq}`} />
-          <KeyValueRow label="Primit" value={formatDateTime(found.receivedAt)} />
-          <KeyValueRow label="Hash anterior" value={shortHash(found.prevHash)} mono />
-          <KeyValueRow label="Criptotexte" value={`${found.ciphertexts.length} × (A, B)`} />
-          <Text style={[styles.note, integrity && !integrity.ok && { color: colors.bad }]}>
-            {integrity?.text} Codul depinde și de hash-ul anterior, deci o modificare a buletinelor dinaintea lui l-ar schimba.
+        <Card style={found.ok ? styles.okCard : styles.badCard}>
+          <Text style={found.ok ? styles.okText : styles.badText}>
+            {found.ok ? `✓ Votul #${found.entry.seq} e în registru` : '✗ Intrarea nu corespunde codului'}
           </Text>
+          <KeyValueRow label="Primit" value={formatDateTime(found.entry.receivedAt)} />
+          <KeyValueRow label="Hash anterior" value={shortHash(found.entry.prevHash)} mono />
+          <Text style={styles.note}>{found.text}</Text>
         </Card>
       )}
-      {found && supersededBy && (
-        <Notice
-          tone="accent"
-          text={`Același credential a votat din nou, la poziția #${supersededBy}. Scrutinul permite revotul, deci la numărare contează acel vot, nu acesta.`}
-        />
-      )}
-      {error && (
-        <Notice
-          tone="bad"
-          text={error.notFound ? 'Niciun buletin cu acest cod. Verifică dacă l-ai copiat întreg; dacă da, raportează comisiei electorale.' : error.text}
-        />
-      )}
-    </Screen>
+      {error && <Notice tone="bad" text={error} />}
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
-  note: { fontSize: 13, lineHeight: 19, color: '#0b6b4a', marginTop: 4 },
+  okCard: { borderColor: colors.okLine, backgroundColor: colors.okSoft },
+  badCard: { borderColor: colors.badLine, backgroundColor: colors.badSoft },
+  okText: { fontSize: 15, fontWeight: '600', color: colors.ok, lineHeight: 21 },
+  badText: { fontSize: 15, fontWeight: '600', color: colors.bad, lineHeight: 21 },
+  row: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  rowText: { fontSize: 15, color: colors.ink2 },
+  note: { fontSize: 13, lineHeight: 19, color: colors.ink2 },
 })

@@ -1,98 +1,88 @@
-// Votul: alegerea candidatului (câte unul în fiecare scrutin de pe buletin), criptarea pe telefon,
-// (opțional) auditul Benaloh, trimiterea. Cu revotul permis, un vot nou îl înlocuiește pe cel anterior.
+// Votul: alegerea (câte o opțiune în fiecare scrutin de pe buletin), apoi verificarea alegerii, cu criptarea
+// făcută singură pe telefon, și trimiterea, confirmată cu amprenta, fața sau PIN-ul (dacă blocarea e
+// pornită). Opțional, auditul Benaloh. Cu revotul permis, un vot nou îl înlocuiește pe cel anterior.
 
 import { router, useLocalSearchParams } from 'expo-router'
-import { useState } from 'react'
-import { View } from 'react-native'
+import { useEffect, useState } from 'react'
+import { StyleSheet, Text, View } from 'react-native'
 import { ballotHash, type EncryptedBallot } from '@evoting/crypto'
 import { api, contestGroups, prepareBallot, recoverReceipt, submitBallot, type BallotReceipt } from '../../../api'
-import { Button, H1, H2, Loading, Notice, P, Screen } from '../../../components/ui'
+import { Button, H1, Loading, Notice, P, Screen } from '../../../components/ui'
 import { BallotReview } from '../../../components/vote/BallotReview'
 import { BenalohAudit } from '../../../components/vote/BenalohAudit'
 import { CandidateOption } from '../../../components/vote/CandidateOption'
-import { errorMessage } from '../../../lib/format'
+import { friendlyError } from '../../../lib/errors'
+import { useConfirmWithDevice } from '../../../lib/lock'
 import { cancelReminders } from '../../../lib/notifications'
 import { useSession } from '../../../lib/session'
+import { colors } from '../../../lib/theme'
 import { useAsync } from '../../../lib/useAsync'
 
-/** Rezultatul unui calcul și cât a durat, în milisecunde (criptarea buletinului, afișată alegătorului). */
-function timed<T>(fn: () => T): { value: T; ms: number } {
-  const start = Date.now()
-  const value = fn()
-  return { value, ms: Date.now() - start }
-}
+type Stage = 'choose' | 'review' | 'audit'
 
 export default function VoteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const election = useAsync(() => api.getElection(id), [id])
   const { session, update } = useSession(id)
+  const confirmWithDevice = useConfirmWithDevice()
   // poziția aleasă în fiecare scrutin de pe buletin (cheia: poziția scrutinului)
   const [choices, setChoices] = useState<Record<number, number>>({})
-  const [prepared, setPrepared] = useState<{ ballot: EncryptedBallot; ms: number }>()
-  const [audit, setAudit] = useState<EncryptedBallot>()
+  const [stage, setStage] = useState<Stage>('choose')
+  const [prepared, setPrepared] = useState<{ ballot: EncryptedBallot; ms: number } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
+
+  const e = election.data
+  const groups = e ? contestGroups(e) : []
+  const picks = groups.map((g) => choices[g.contest.position])
+  const complete = groups.length > 0 && picks.every((p) => p !== undefined)
+
+  // la verificarea alegerii, votul se criptează singur (după ce ecranul apucă să arate „se criptează”)
+  const credentialForBallot = session.credential
+  useEffect(() => {
+    if (stage !== 'review' || prepared || !e || !credentialForBallot) return
+    const contests = contestGroups(e)
+    const positions = contests.map((g) => choices[g.contest.position])
+    if (positions.some((p) => p === undefined)) return
+    const timer = setTimeout(() => {
+      try {
+        const start = Date.now()
+        const ballot = prepareBallot(e, credentialForBallot, contests.length === 1 ? positions[0] : positions)
+        setPrepared({ ballot, ms: Date.now() - start })
+      } catch (err) {
+        setError(friendlyError(err))
+      }
+    }, 60)
+    return () => clearTimeout(timer)
+  }, [stage, prepared, e, credentialForBallot, choices])
 
   if (election.error)
     return (
       <Screen>
-        <Notice tone="bad" text={election.error.message} />
+        <Notice tone="bad" text={friendlyError(election.error)} />
       </Screen>
     )
-  if (!election.data) return <Loading />
-  const e = election.data
-  const { registration, credential } = session
+  if (!e) return <Loading />
+  const { credential } = session
 
-  if (!registration || !credential) {
+  if (!session.registration || !credential) {
     return (
-      <Screen>
-        <Notice
-          tone="warn"
-          text={
-            registration
-              ? 'Cheia de credential nu e pe acest telefon. Votul se poate trimite doar de pe telefonul cu care te-ai înregistrat.'
-              : 'Trebuie să te înregistrezi cu buletinul înainte să votezi.'
-          }
-        />
-        {!registration && <Button title="Înregistrează-te" onPress={() => router.replace({ pathname: '/scrutin/[id]/inregistrare', params: { id } })} />}
+      <Screen footer={<Button title="Înapoi la scrutin" onPress={() => router.back()} />}>
+        <Notice tone="warn" text="Înscrierea la acest scrutin nu e pe acest telefon. Apasă „Votează” pe pagina scrutinului: înscrierea se face singură." />
       </Screen>
     )
   }
 
-  const groups = contestGroups(e)
-  const picks = groups.map((g) => choices[g.contest.position])
-  const complete = picks.every((p) => p !== undefined)
   const selected = complete ? picks.map((p) => e.candidates.find((c) => c.position === p)!) : []
   const revoting = !!session.receipt && e.allowRevote
 
-  /** Criptează alegerea pe telefon: câte un criptotext 0/1 per candidat, dovezile ZK și semnătura. */
-  const encrypt = () => {
-    const { value, ms } = timed(() => prepareBallot(e, credential, groups.length === 1 ? picks[0] : picks))
-    setPrepared({ ballot: value, ms })
-  }
-
-  const confirm = () => {
-    if (!complete) return
-    setError(undefined)
-    setBusy(true)
-    // lasă interfața să afișeze starea de lucru înainte de calculul sincron
-    setTimeout(() => {
-      try {
-        encrypt()
-      } catch (err) {
-        setError(errorMessage(err))
-      } finally {
-        setBusy(false)
-      }
-    }, 30)
-  }
-
   const submit = async () => {
     if (!prepared) return
-    setBusy(true)
     setError(undefined)
+    if (!(await confirmWithDevice('Confirmă trimiterea votului'))) return
+    setBusy(true)
     const done = (receipt: BallotReceipt) => {
-      update({ receipt })
+      update({ receipt, verifiedAt: undefined })
       // a votat: amintirile acestui scrutin nu mai au rost
       void cancelReminders(e.id).catch(() => undefined)
       router.replace({ pathname: '/scrutin/[id]/confirmare', params: { id } })
@@ -106,26 +96,26 @@ export default function VoteScreen() {
       // buletinul de acum (cu revotul, ultimul vot de pe board poate fi cel anterior, nu acesta).
       const recovered = await recoverReceipt(api, e.id, credential.publicKey).catch(() => null)
       if (recovered && recovered.ballotHash === ballotHash(prepared.ballot.ballot)) return done(recovered)
-      setError(errorMessage(err))
+      setError(friendlyError(err))
       setBusy(false)
     }
   }
 
-  if (audit) {
+  if (stage === 'audit' && prepared) {
     return (
       <BenalohAudit
         election={e}
-        audited={audit}
+        audited={prepared.ballot}
         onDone={() => {
-          // buletinul auditat și-a dezvăluit r-urile, deci se aruncă; votul se recriptează cu r noi
-          setAudit(undefined)
-          if (complete) encrypt()
+          // buletinul auditat și-a dezvăluit numerele aleatoare, deci se aruncă; votul se recriptează
+          setPrepared(null)
+          setStage('review')
         }}
       />
     )
   }
 
-  if (prepared && complete) {
+  if (stage === 'review' && complete) {
     return (
       <BallotReview
         election={e}
@@ -135,28 +125,36 @@ export default function VoteScreen() {
         error={error}
         revote={e.allowRevote}
         onSubmit={submit}
-        onAudit={() => setAudit(prepared.ballot)}
-        onBack={() => setPrepared(undefined)}
+        onAudit={() => setStage('audit')}
+        onBack={() => {
+          setPrepared(null)
+          setStage('choose')
+        }}
       />
     )
   }
 
   return (
-    <Screen>
+    <Screen footer={<Button title="Continuă" onPress={() => setStage('review')} disabled={!complete || e.status !== 'open'} />}>
       <View style={{ gap: 4 }}>
         <H1>{e.title}</H1>
-        <P muted>{groups.length > 1 ? `Pe buletin sunt ${groups.length} scrutine: alege câte un candidat în fiecare.` : 'Alege un singur candidat.'}</P>
+        <P muted>{groups.length > 1 ? `Pe buletin sunt ${groups.length} scrutine: alege câte o opțiune în fiecare.` : 'Alege o singură opțiune.'}</P>
       </View>
       {e.status !== 'open' && <Notice tone="warn" text="Votul nu este deschis acum." />}
       {revoting && (
         <Notice
           tone="accent"
-          text="Ai votat deja. Scrutinul permite revotul: dacă trimiți un vot nou, la numărare intră doar ultimul tău vot. Votul anterior rămâne pe board, marcat ca înlocuit."
+          text="Ai votat deja. Dacă trimiți un vot nou, la numărare intră doar ultimul. Votul anterior rămâne în registru, marcat ca înlocuit."
         />
       )}
-      {groups.map((g) => (
+      {groups.map((g, i) => (
         <View key={g.contest.id} style={{ gap: 10 }}>
-          {groups.length > 1 && <H2>{g.contest.title}</H2>}
+          {groups.length > 1 && (
+            <Text style={styles.contest}>
+              {i + 1}. {g.contest.title}
+              {choices[g.contest.position] !== undefined ? '  ✓' : ''}
+            </Text>
+          )}
           {g.candidates.map((c) => (
             <CandidateOption
               key={c.id}
@@ -168,12 +166,10 @@ export default function VoteScreen() {
         </View>
       ))}
       {error && <Notice tone="bad" text={error} />}
-      <Button
-        title={busy ? 'Se criptează…' : revoting ? 'Criptează votul nou' : 'Criptează votul'}
-        onPress={confirm}
-        loading={busy}
-        disabled={!complete || e.status !== 'open'}
-      />
     </Screen>
   )
 }
+
+const styles = StyleSheet.create({
+  contest: { fontSize: 17, fontWeight: '700', color: colors.accent2, marginTop: 6 },
+})

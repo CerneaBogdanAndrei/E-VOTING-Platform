@@ -74,3 +74,9 @@ export function onReminderOpened(open: (electionId: string) => void): () => void
   })
   return () => sub.remove()
 }
+
+/** Toate amintirile (la ștergerea profilului sau a datelor). */
+export async function cancelAllReminders(): Promise<void> {
+  if (!remindersSupported) return
+  await Notifications.cancelAllScheduledNotificationsAsync()
+}
