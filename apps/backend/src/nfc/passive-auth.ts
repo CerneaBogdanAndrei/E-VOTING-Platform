@@ -21,7 +21,7 @@ const OID = {
   rsaPss: '1.2.840.113549.1.1.10',
 }
 
-const HASHES: Record<string, string> = {
+export const HASHES: Record<string, string> = {
   '1.3.14.3.2.26': 'sha1',
   '2.16.840.1.101.3.4.2.4': 'sha224',
   '2.16.840.1.101.3.4.2.1': 'sha256',
@@ -47,7 +47,7 @@ const SIGNATURES: Record<string, { hash?: string; kind: 'ecdsa' | 'rsa' }> = {
 export type PassiveAuthResult = { ok: true; signer: string; issuer: string; hashAlgorithm: string; dataGroups: number[] } | { ok: false; reason: string }
 
 const fail = (reason: string): PassiveAuthResult => ({ ok: false, reason })
-const toBuffer = (ab: ArrayBuffer | ArrayBufferView) => (ArrayBuffer.isView(ab) ? Buffer.from(ab.buffer, ab.byteOffset, ab.byteLength) : Buffer.from(ab))
+export const toBuffer = (ab: ArrayBuffer | ArrayBufferView) => (ArrayBuffer.isView(ab) ? Buffer.from(ab.buffer, ab.byteOffset, ab.byteLength) : Buffer.from(ab))
 
 /** EF.SOD începe cu eticheta aplicației 23 (0x77) în jurul ContentInfo-ului CMS. */
 export function unwrapSod(sod: Uint8Array): Uint8Array {
@@ -62,7 +62,7 @@ export function unwrapSod(sod: Uint8Array): Uint8Array {
   return sod.subarray(at, at + len)
 }
 
-function octetStringBytes(os: asn1js.OctetString): Buffer {
+export function octetStringBytes(os: asn1js.OctetString): Buffer {
   // OctetString-ul poate fi construit din bucăți (BER); getValue le concatenează
   return toBuffer(os.getValue())
 }
@@ -88,11 +88,11 @@ function parseLdsSecurityObject(der: Buffer): LdsSecurityObject {
   return { hashAlgorithm, hashes }
 }
 
-function attribute(signer: pkijs.SignerInfo, oid: string): asn1js.BaseBlock | undefined {
+export function attribute(signer: pkijs.SignerInfo, oid: string): asn1js.BaseBlock | undefined {
   return signer.signedAttrs?.attributes.find((a) => a.type === oid)?.values[0] as asn1js.BaseBlock | undefined
 }
 
-function verifyCmsSignature(signer: pkijs.SignerInfo, key: KeyObject, data: Buffer): boolean {
+export function verifyCmsSignature(signer: pkijs.SignerInfo, key: KeyObject, data: Buffer): boolean {
   const sigOid = signer.signatureAlgorithm.algorithmId
   const signature = toBuffer(signer.signature.valueBlock.valueHexView)
   if (sigOid === OID.rsaPss) {
