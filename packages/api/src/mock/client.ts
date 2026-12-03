@@ -13,6 +13,7 @@ import {
   close,
   confirmShares,
   deleteElection,
+  enrollOnRegistration,
   importCsv,
   removeCsv,
   openElection,
@@ -29,7 +30,18 @@ import type { MockContext } from './state.js'
 /** `run` așteaptă datele de demonstrație și simulează latența rețelei. */
 export type Run = <T>(fn: () => T | Promise<T>) => Promise<T>
 
-export function createMockClient(ctx: MockContext, run: Run): ApiClient {
+export interface MockClientOptions {
+  /** Orice CNP valid devine eligibil la înregistrare (serverul integrat, modul demonstrativ). */
+  openEnrollment?: boolean
+}
+
+export function createMockClient(ctx: MockContext, run: Run, { openEnrollment = false }: MockClientOptions = {}): ApiClient {
+  const registerCnp = (id: string, cnp: string, credentialPubkey: string, method: 'ocr' | 'nfc') => {
+    const s = ctx.get(id)
+    if (openEnrollment) enrollOnRegistration(ctx, s, cnp)
+    return register(ctx, s, cnp, credentialPubkey, method)
+  }
+
   const head = (id: string) => {
     const last = ctx.get(id).board.at(-1)
     return last ? { seq: last.seq, hash: last.hash } : { seq: 0, hash: genesisHash(id) }
@@ -188,7 +200,7 @@ export function createMockClient(ctx: MockContext, run: Run): ApiClient {
       }),
 
     // ───────────── alegătorul ─────────────
-    registerOcr: (id, input) => run(() => register(ctx, ctx.get(id), input.cnp, input.credentialPubkey, 'ocr')),
+    registerOcr: (id, input) => run(() => registerCnp(id, input.cnp, input.credentialPubkey, 'ocr')),
     registerNfc: (id, input) =>
       run(() => {
         // Passive Authentication nu se face în simulator: SOD-ul se verifică doar pe serverul real.
@@ -199,7 +211,7 @@ export function createMockClient(ctx: MockContext, run: Run): ApiClient {
           throw new ApiError(400, err instanceof Error ? err.message : 'DG1 invalid')
         }
         if (!mrz?.valid || !mrz.cnp) throw new ApiError(400, 'DG1 nu conține un MRZ valid cu CNP')
-        return register(ctx, ctx.get(id), mrz.cnp, input.credentialPubkey, 'nfc')
+        return registerCnp(id, mrz.cnp, input.credentialPubkey, 'nfc')
       }),
     authChallenge: (id, credentialPubkey) =>
       run(() => {

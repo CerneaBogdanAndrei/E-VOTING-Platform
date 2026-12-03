@@ -42,7 +42,14 @@
           "recordAudioAndroid": false
         }
       ],
-      "./plugins/with-packaging-excludes"
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Aplicația folosește Face ID ca să confirme că tu deschizi aplicația și trimiți votul."
+        }
+      ],
+      "./plugins/with-packaging-excludes",
+      "./plugins/with-cleartext-lan"
     ],
     "scheme": "evote",
     "experiments": {

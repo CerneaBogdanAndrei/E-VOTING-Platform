@@ -63,7 +63,7 @@ Toate componentele vorbesc doar cu backend-ul. O dovadă generată pe telefon e 
 
 ```
 packages/crypto/     ElGamal pe ristretto255, dovezi ZK, board, numărare, verificatorul public, verificarea în paralel (+ 56 de teste)
-packages/api/        contractul HTTP (contract/), clientul (client/), backend-ul simulat (mock/), CNP, MRZ, DG1 (identity/),
+packages/api/        contractul HTTP (contract/), clientul (client/), serverul integrat (mock/), CNP, MRZ, DG1 (identity/),
                      formatările comune (format.ts) (+ 29 de teste)
 apps/backend/        NestJS + PostgreSQL, un folder per modul: admin, elections, trustees, registration, auth, ballots,
                      tally, nfc, audit, system; migrations/ și sql/schema.sql (+ 37 de teste e2e și 10 fără bază)
@@ -98,7 +98,7 @@ Tehnologiile, conform planului:
 ### 3.1 Cerințe
 
 - Node.js 22.12 sau mai nou și npm 10.
-- PostgreSQL 16, local sau prin Docker. Nu e nevoie de el pentru modul simulat.
+- PostgreSQL 16, local sau prin Docker. Nu e nevoie de el pentru modul demonstrativ.
 - Pentru telefon: Expo Go, sau Android Studio pentru un development build cu NFC și OCR.
 
 ### 3.2 Instalare și teste
@@ -107,8 +107,8 @@ Tehnologiile, conform planului:
 npm install                 # instalează toate pachetele monorepo-ului (fără aplicația mobilă)
 npm run build               # construiește pachetele, backend-ul, CLI-urile și site-ul
 npm run lint && npm run format:check
-npm test                    # 73 + 37 de teste unitare, 60 pentru server (45 end-to-end pe PostgreSQL), 16 pentru site (Vitest)
-(cd apps/mobile && npm test)  # 7 pentru aplicația mobilă (jest-expo)
+npm test                    # 73 + 41 de teste unitare, 60 pentru server (45 end-to-end pe PostgreSQL), 17 pentru site (Vitest)
+(cd apps/mobile && npm test)  # 12 pentru aplicația mobilă (jest-expo)
 ```
 
 Testele end-to-end folosesc baza `postgres://evoting:evoting@localhost:5432/evoting_test`, sau variabila `TEST_DATABASE_URL`. Dacă baza nu e disponibilă, sunt sărite cu un mesaj. Testele **golesc** baza la fiecare rulare. Cel mai simplu, cu Docker:
@@ -126,9 +126,9 @@ sudo -u postgres psql -c "CREATE DATABASE evoting OWNER evoting"
 sudo -u postgres psql -c "CREATE DATABASE evoting_test OWNER evoting"
 ```
 
-### 3.3 Fără server: backend-ul simulat
+### 3.3 Fără server: serverul integrat
 
-Fără nicio configurare, site-ul și aplicația mobilă folosesc un backend simulat în memorie (`packages/api/src/mock/`). Are aceleași reguli ca serverul și **criptografie reală**: chei de trustee cu dovezi, buletine verificate, agregat și decriptări parțiale. Are trei scrutine de test și „Unelte de test” care țin locul trustees și al alegătorilor.
+Fără nicio configurare, site-ul și aplicația mobilă folosesc serverul integrat (`packages/api/src/mock/`), afișat ca „Mod demonstrativ”. Are aceleași reguli ca serverul și **criptografie reală**: chei de trustee cu dovezi, buletine verificate, agregat și decriptări parțiale. Datele se păstrează în browser (`localStorage`) sau pe telefon (un fișier al aplicației). Are trei scrutine de demonstrație și o casetă de demonstrație care ține locul trustees și al alegătorilor; în aplicație, orice buletin valid se poate înscrie, iar votul se poate încheia și număra la cerere.
 
 ```bash
 npm run dev -w @evoting/web            # http://localhost:5173
@@ -192,13 +192,15 @@ npx expo run:android          # cere Android SDK; generează android/ (nu se ver
 În Expo Go și pe web, aplicația trece automat pe variante de rezervă:
 
 - **OCR:** introducerea manuală a rândurilor MRZ, cu aceleași verificări.
-- **NFC:** cu backend-ul simulat, citirea cipului se simulează; cu serverul real, NFC-ul cere development build-ul.
+- **NFC și blocarea cu amprentă:** doar în development build și în APK; profilul se poate face și de mână (nume și CNP).
+
+Aplicația vorbește cu serverul ales în **Profil → Server**: cel integrat (implicit) sau serverul instituției, cu „Testează conexiunea”. Pe internet acceptă doar HTTPS; HTTP numai pe adrese din rețeaua locală (de exemplu `http://192.168.1.20:3000`, serverul de pe calculator). `EXPO_PUBLIC_API_URL` (sau `api_url` la construirea APK-ului) dă doar serverul implicit.
 
 ---
 
 ## 4. Un scrutin complet, pas cu pas
 
-Exemplul de mai jos rulează pe backend-ul real. Același flux merge și în modul simulat, cu butoanele „Simulează…” în locul CLI-urilor.
+Exemplul de mai jos rulează pe backend-ul real. Același flux merge și în modul demonstrativ, cu butoanele demonstrative în locul CLI-urilor.
 
 ### Pasul 1: comisia creează scrutinul
 
@@ -235,7 +237,7 @@ npx evoting-trustee keygen --api http://localhost:3000 --election <ID> --trustee
 
 ### Pasul 4: alegătorul se înregistrează
 
-Din aplicație: **Înregistrează-te**, apoi una din două variante.
+Aplicația are un **profil din buletin**: la prima pornire, alegătorul își citește buletinul o singură dată, prin una din cele două variante de mai jos, iar aplicația îl păstrează criptat (SecureStore). La fiecare scrutin, **Votează** face singur înscrierea: o pereche de chei nouă, doar pentru acel scrutin, trimisă împreună cu CNP-ul (varianta A) sau cu DG1 și SOD (varianta B). Fără cont cu email și parolă: contul e chiar buletinul.
 
 **A. Scanarea buletinului (OCR), nivel de încredere „optic”:**
 
@@ -254,14 +256,14 @@ Din aplicație: **Înregistrează-te**, apoi una din două variante.
 
 **Re-înregistrarea.** Dacă alegătorul își schimbă telefonul (sau șterge aplicația) înainte să voteze, se înregistrează din nou: serverul șterge credentialul vechi și provocările lui și păstrează noul credential (`replacedPrevious: true`, `voter.reregister` în jurnal). Două reguli: după vot nu se mai poate, iar o înregistrare NFC nu poate fi înlocuită de una OCR (nivel de încredere mai mic).
 
-În cod: `apps/mobile/src/app/scrutin/[id]/ocr.tsx` și `nfc.tsx`, `RegistrationService.registerOcr`, `registerNfc` și `register` (`apps/backend/src/registration/registration.service.ts`), `verifyPassiveAuth` (`apps/backend/src/nfc/passive-auth.ts`).
+În cod: `apps/mobile/src/app/profil-nou/` (`scanare.tsx`, `nfc.tsx`, `manual.tsx`), `registerWithProfile` (`apps/mobile/src/lib/profile.tsx`), `RegistrationService.registerOcr`, `registerNfc` și `register` (`apps/backend/src/registration/registration.service.ts`), `verifyPassiveAuth` (`apps/backend/src/nfc/passive-auth.ts`).
 
 ### Pasul 5: votul
 
-1. Alegătorul alege candidatul și apasă **Criptează votul**.
-2. Telefonul criptează vectorul de voturi: câte un criptotext ElGamal pentru fiecare candidat (1 pentru cel ales, 0 pentru ceilalți). Generează câte o **dovadă 0/1** per criptotext și o **dovadă că suma e 1**, apoi **semnează** buletinul cu cheia de credential. Durează ~20 ms (§10).
+1. Alegătorul alege candidatul și apasă **Continuă**; pe ecranul de verificare a alegerii, votul se criptează singur.
+2. Telefonul criptează vectorul de voturi: câte un criptotext ElGamal pentru fiecare candidat (1 pentru cel ales, 0 pentru ceilalți). Generează câte o **dovadă 0/1** per criptotext și o **dovadă că suma e 1**, apoi **semnează** buletinul cu cheia de credential. Durează ~20 ms pe PC și ~200 ms pe un telefon Android real (§10).
 3. *(Opțional)* **Verifică întâi criptarea (Benaloh):** aplicația dezvăluie r-urile, verifică local și oferă datele de audit pentru o verificare independentă pe site (tab-ul „Audit buletin”) sau cu CLI-ul. Buletinul auditat **se aruncă** și votul se recriptează cu r noi.
-4. **Trimite votul:**
+4. **Trimite votul** (confirmat cu amprenta, fața sau PIN-ul telefonului, dacă alegătorul a pornit blocarea aplicației):
    - aplicația cere o provocare (`POST /auth/challenge`), o semnează cu credentialul și primește o sesiune de 10 minute (`POST /auth/verify`);
    - trimite buletinul (`POST /elections/:id/ballots`);
    - serverul verifică: scrutin deschis și ora în intervalul `[opensAt, closesAt]`, semnătură și dovezi valide (în afara tranzacției), apoi, cu rândul scrutinului blocat, credential înregistrat și care n-a mai votat;
@@ -271,7 +273,7 @@ Din aplicație: **Înregistrează-te**, apoi una din două variante.
 
 ### Pasul 6: alegătorul își verifică votul
 
-Pe ecranul **Verifică votul** (sau pe site, în tab-ul Bulletin board) se caută codul de urmărire. Telefonul recalculează local hash-ul buletinului și hash-ul intrării. Le compară cu codul și cu amprenta păstrată la trimitere. Așa confirmă că buletinul de pe board e **exact** cel trimis de pe acel telefon.
+Imediat după trimitere, aplicația caută singură votul în registrul public; oricând mai târziu, din **Voturile mele** → **Verifică votul** (sau pe site, în tab-ul Bulletin board, după codul de urmărire). Telefonul recalculează local hash-ul buletinului și hash-ul intrării. Le compară cu codul și cu amprenta păstrată la trimitere. Așa confirmă că buletinul de pe board e **exact** cel trimis de pe acel telefon.
 
 În cod: `checkOwnEntry` (`packages/crypto/src/board.ts`), `verifyOwnBallot` (`packages/api/src/voter.ts`).
 
@@ -627,16 +629,16 @@ Rezultate obținute la rulare:
 | Suită | Teste | Ce acoperă |
 | --- | --- | --- |
 | `packages/crypto` | 73 | `encoding`, `elgamal`, `ballot`, `trustee`, `verifier` (18), `parallel` (10, și `checkBallot`), `dkg` (7: părți, contestații, oricare t din n, Lagrange), `contests` (9: scrutine multiple, revot, autoritatea de înregistrare) |
-| `packages/api` | 37 | `format`, `mock` (15: și cvorumul, anularea, scrutinele multiple, revotul, t-din-n, autoritatea), `benchmark` (3), `cnp`, `mrz`, `dg1` |
+| `packages/api` | 41 | `format`, `mock` (18: și cvorumul, anularea, scrutinele multiple, revotul, t-din-n, autoritatea, datele păstrate între porniri, înscrierea deschisă, votul numărat la cerere), `benchmark` (3), `cnp` (5), `mrz`, `dg1` |
 | `apps/backend` | 60 | Fără bază (15): `pg-options` (7, și certificatul Supabase), `schema-sql`, `health`, `backup` (2), `master-list` (2). Pe PostgreSQL real (45): fluxul complet, intervalul, comisia (și cvorumul, anularea), baza „ca în producție”, limitarea de rată, CLI-urile (și t-din-n), `advanced` (6: scrutine multiple, revot, t-din-n cu contestație, autoritatea de înregistrare, roluri separate, fire și flux NDJSON) |
 
-| `apps/web` | 16 | Vitest + jsdom + Testing Library: `public` (7), `commission` (9, și formularul cu scrutine multiple, revot și prag, anularea) |
-| `apps/mobile` | 7 | jest-expo + React Native Testing Library: componentele (acțiunea principală, scrutinele multiple, confirmarea, rezultatul, `useAsync`, amintirile) |
+| `apps/web` | 17 | Vitest + jsdom + Testing Library: `public` (7), `commission` (10, și intrarea în panou, formularul cu scrutine multiple, revot și prag, anularea) |
+| `apps/mobile` | 12 | jest-expo + React Native Testing Library: acțiunea următoare după stare, profilul din buletin și înscrierea dintr-o atingere, adresa serverului, gruparea scrutinelor, erorile pe înțeles, scrutinele multiple, verificarea alegerii, rezultatul, `useAsync`, amintirile |
 
 Pe lângă acestea, verificări manuale:
 
 - **Site:** testat cu Playwright, contra backend-ului real și în mod simulat; pe 18 nov., din nou cap-coadă în Chrome (comisie, membri și roluri, import, trustees cu CLI-ul, vot, închidere cu confirmare, decriptare, verificare pe unul și pe 16 fire, Benaloh).
-- **Aplicația mobilă** (pe lângă cele 7 teste automate):
+- **Aplicația mobilă** (pe lângă cele 12 teste automate):
   - verificarea de tipuri;
   - bundle-ul Android compilat în bytecode Hermes;
   - fluxul complet al alegătorului, testat cu Playwright pe build-ul web (scanare MRZ de test, înregistrare, criptare, Benaloh, trimitere, verificare, persistența sesiunii).
@@ -644,6 +646,8 @@ Pe lângă acestea, verificări manuale:
 ### 10.2 Performanță (simulatorul)
 
 **Validarea pe server pe mai multe nuclee** (3 dec., `BALLOT_WORKERS`, 400 de alegători, concurență 16, i7-10700F, `docs/evaluare/scalare-validare-03-dec.json`): 17,8 → 35,0 buletine/s; votul dus-întors, mediana 487 → 98 ms, p95 572 → 290 ms.
+
+**Pe telefonul real** (3 dec., ecranul „Măsurători”, Samsung SM-S948B, buletin cu 4 opțiuni, 50 de repetări, `docs/evaluare/telefon-03-dec.json`): criptarea cu dovezi și semnătură, mediana 200 ms (p95 216 ms, maxim 410 ms); verificarea buletinului 291 ms; auditul Benaloh 29 ms; buletinul are 2.189 de octeți.
 
 
 Comanda pentru reproducere:

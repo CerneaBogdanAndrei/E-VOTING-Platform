@@ -1,14 +1,23 @@
 import { createHttpClient, createMockBackend, type ApiClient, type MockTools } from '@evoting/api'
-import { API_URL } from './config'
+import { localServerStorage } from '../lib/local-server'
+import { loadServerChoice, serverKey } from './config'
 
-// Pe telefon criptarea e mai lentă decât în browser, deci scrutinele de demonstrație au mai puțini votanți.
-const mock = API_URL ? null : createMockBackend({ seedVoters: { open: 3, tallied: 5 } })
+/** Serverul ales la pornire (Profil → Server îl schimbă și repornește aplicația). */
+export const server = loadServerChoice()
 
-export const api: ApiClient = mock ? mock.client : createHttpClient(API_URL!)
+/** Cheia sub care se păstrează datele alegătorului pentru acest server. */
+export const currentServerKey = serverKey(server)
 
-/** Unelte de test, disponibile doar cu backend-ul simulat. */
-export const mockTools: MockTools | null = mock ? mock.tools : null
+// Serverul integrat: datele de demonstrație se generează la prima pornire, apoi se păstrează pe telefon.
+// Orice buletin valid se poate înregistra (pe un server real, lista alegătorilor o importă comisia).
+const local =
+  server.kind === 'local'
+    ? createMockBackend({ seedVoters: { open: 6, tallied: 10 }, storage: localServerStorage, openEnrollment: true, latency: process.env.NODE_ENV !== 'test' })
+    : null
 
-export const apiMode = mock ? ({ kind: 'mock' } as const) : ({ kind: 'http', url: API_URL! } as const)
+export const api: ApiClient = local ? local.client : createHttpClient(server.kind === 'remote' ? server.url : '')
+
+/** Uneltele demonstrative (închiderea și numărarea la cerere), doar pe serverul integrat. */
+export const demoTools: MockTools | null = local ? local.tools : null
 
 export * from '@evoting/api'

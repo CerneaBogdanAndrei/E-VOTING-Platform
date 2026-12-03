@@ -1,5 +1,5 @@
 // Ajutoare pentru teste: aplicația întreagă la o adresă dată (cu rutele reale) și scrutinele
-// backend-ului simulat, căutate după stare.
+// serverului integrat, căutate după stare.
 
 import { render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'

@@ -8,7 +8,7 @@ Cum citești structura:
 E-VOTING-Platform
 ├── packages/        biblioteci comune, folosite de toate celelalte
 │   ├── crypto/      criptografia
-│   └── api/         contractul HTTP, clientul, serverul simulat, citirea actelor
+│   └── api/         contractul HTTP, clientul, serverul integrat, citirea actelor
 ├── apps/            aplicațiile propriu-zise
 │   ├── backend/     serverul (un folder per modul)
 │   ├── web/         site-ul
@@ -53,6 +53,7 @@ E-VOTING-Platform
 | `evaluare/simulare-100.json`, `-1000.json`, `-10000.json` | Măsurătorile de performanță (vezi capitolul 6). |
 | `evaluare/simulare-1000-18-nov.json` | Remăsurarea cu 1.000 de alegători pe codul final. |
 | `evaluare/scalare-validare-03-dec.json` | Validarea voturilor pe server într-un fir și pe mai multe nuclee (`BALLOT_WORKERS`). |
+| `evaluare/telefon-03-dec.json` | Măsurătorile de pe telefonul real (Samsung): criptarea, verificarea și auditul unui buletin. |
 
 ## `.github/workflows/`
 
@@ -100,15 +101,15 @@ E-VOTING-Platform
 | `src/contract/errors.ts` | `ApiError`, eroarea cu cod HTTP. |
 | `src/contract/client.ts` | Interfața `ApiClient`: lista tuturor metodelor pe care le are orice client. |
 | `src/client/http.ts` | Clientul care trimite cereri reale la server. |
-| `src/mock/index.ts` | Pornește serverul simulat: leagă starea, scrutinele de demonstrație, clientul și uneltele. |
-| `src/mock/state.ts` | Ce ține minte serverul simulat (ca tabelele serverului real). |
+| `src/mock/index.ts` | Pornește serverul integrat (cel care rulează în aplicație sau în browser): reia datele salvate sau face scrutinele de demonstrație, leagă clientul și uneltele, salvează după fiecare schimbare. |
+| `src/mock/state.ts` | Ce ține minte serverul integrat (ca tabelele serverului real) și cum se salvează și se reia ca JSON. |
 | `src/mock/rules.ts` | Regulile serverului: modificare și ștergere, chei, import, înregistrare și re-înregistrare, vot în interval, închidere (și automată), decriptare. |
 | `src/mock/seed.ts` | Cele trei scrutine de demonstrație. |
-| `src/mock/client.ts` | Fiecare rută a serverului, simulată în memorie. |
-| `src/mock/tools.ts` | Butoanele de test: cheile trustees, alegători simulați, decriptarea, CNP-ul tău în lista de eligibili. |
-| `src/mock/random.ts` | Numere aleatoare reproductibile și latența simulată. |
-| `src/mock/contract-helpers.ts` | Două constante ale simulatorului (votul alb, identitatea comisiei). |
-| `src/identity/cnp.ts` | Validarea CNP-ului și generarea de CNP-uri fictive pentru teste. |
+| `src/mock/client.ts` | Fiecare rută a serverului, pe starea serverului integrat (și înscrierea deschisă, în modul demonstrativ). |
+| `src/mock/tools.ts` | Uneltele demonstrative: cheile trustees, alegători de test, decriptarea, votul încheiat și numărat la cerere, CNP-ul tău în lista de eligibili. |
+| `src/mock/random.ts` | Numere aleatoare reproductibile și o mică întârziere, ca de rețea. |
+| `src/mock/contract-helpers.ts` | Două constante ale serverului integrat (votul alb, identitatea comisiei). |
+| `src/identity/cnp.ts` | Validarea CNP-ului, data nașterii din CNP și generarea de CNP-uri fictive pentru teste. |
 | `src/identity/mrz.ts` | Citește MRZ-ul (TD1, TD2, TD3), verifică cifrele de control și reconstituie CNP-ul. |
 | `src/identity/mrz-build.ts` | Construiește MRZ-uri de test (buletin vechi, CEI). |
 | `src/identity/dg1.ts` | Scoate MRZ-ul din DG1-ul citit de pe cip. |
@@ -118,7 +119,7 @@ E-VOTING-Platform
 | `src/client/stream.ts` | Pachetul de audit descărcat în flux (NDJSON). |
 | `src/format.ts` | Etichetele și formatările comune site-ului și aplicației (stări, date, durate, „Vot alb”, cât mai e din interval). |
 | `src/index.ts` | Exportă tot. |
-| `test/cnp.test.ts`, `mrz.test.ts`, `dg1.test.ts`, `mock.test.ts`, `format.test.ts` | 29 de teste (și chitanța recuperată, data cu anul): CNP (și lista CSV), MRZ, DG1, formatările în română și scrutine complete pe serverul simulat (inclusiv re-înregistrare, vot alb, interval, membri, scoaterea din lista de eligibili, „doar NFC”). |
+| `test/cnp.test.ts`, `mrz.test.ts`, `dg1.test.ts`, `mock.test.ts`, `format.test.ts` | 38 de teste (plus 3 în `benchmark.test.ts`): CNP (și lista CSV), MRZ, DG1, formatările în română și scrutine complete pe serverul integrat (și datele păstrate între porniri) (inclusiv re-înregistrare, vot alb, interval, membri, scoaterea din lista de eligibili, „doar NFC”). |
 | `README.md` | Harta pachetului. |
 
 ## `apps/backend/`: serverul
@@ -197,11 +198,11 @@ E-VOTING-Platform
 | `src/styles/index.css` | Importă celelalte fișiere CSS, în ordine. |
 | `src/styles/tokens.css` | Culorile și fonturile. |
 | `src/styles/base.css`, `layout.css`, `cards.css`, `forms.css`, `feedback.css`, `tables.css`, `results.css`, `verification.css`, `responsive.css` | Stilurile, pe teme: tipografie, bara de sus și pagina, carduri și insigne, butoane și câmpuri, alerte și tab-uri, tabele, rezultatul, raportul de verificare, telefon. |
-| `src/api/index.ts` | Alege serverul real sau cel simulat. |
+| `src/api/index.ts` | Alege serverul: cel real sau cel integrat (cu datele în browser); „Reîncepe demonstrația”. |
 | `src/api/config.ts` | Citește `VITE_API_URL`. |
 | `src/api/admin.ts` | Ține token-ul comisiei în `sessionStorage` și identitatea (nume, rol) autentificată. |
-| `src/components/layout/Layout.tsx` | Bara de sus și meniul. |
-| `src/components/layout/AdminGate.tsx` | Ecranul de login al comisiei. |
+| `src/components/layout/Layout.tsx` | Bara de sus și meniul (și „Mod demonstrativ”, pe serverul integrat). |
+| `src/components/layout/AdminGate.tsx` | Intrarea în panoul comisiei (cu token-ul; în modul demonstrativ, cu un buton). |
 | `src/components/ui/StatusBadge.tsx`, `Hash.tsx`, `Stat.tsx`, `Countdown.tsx`, `Feedback.tsx` | Insigna de stare, hash-ul scurtat, cifrele statistice, „se închide peste…”, mesajele (se încarcă, eroare, confirmare). |
 | `src/pages/Home.tsx` | Lista scrutinelor. |
 | `src/pages/About.tsx` | „Cum funcționează”, pentru public. |
@@ -216,7 +217,7 @@ E-VOTING-Platform
 | `src/pages/commission/parts/EligibleImport.tsx` | Importul CSV al eligibililor. |
 | `src/pages/commission/parts/BoardHead.tsx` | Hash-ul board-ului de publicat independent. |
 | `src/pages/commission/parts/AuditLog.tsx` | Jurnalul de audit. |
-| `src/pages/commission/parts/MockToolsPanel.tsx` | Uneltele de test (doar cu serverul simulat). |
+| `src/pages/commission/parts/DemoToolsPanel.tsx` | Caseta de demonstrație: trustees și alegători de test (doar pe serverul integrat). |
 | `src/pages/election/ElectionPublic.tsx` | Pagina publică: statisticile și tab-urile. |
 | `src/pages/election/tabs/BoardTab.tsx` | Bulletin board-ul, pe pagini, și căutarea după cod. |
 | `src/pages/election/tabs/ResultTab.tsx` | Rezultatul. |
@@ -240,37 +241,39 @@ E-VOTING-Platform
 | `package.json` | Dependențele aplicației (instalate separat de restul proiectului). |
 | `metro.config.js` | Îi spune împachetatorului Metro să includă și `packages/`. |
 | `tsconfig.json` | Setările TypeScript ale aplicației. |
-| `.env.example` | Modelul pentru `EXPO_PUBLIC_API_URL`. |
+| `.env.example` | Modelul pentru `EXPO_PUBLIC_API_URL` (serverul implicit). |
 | `plugins/with-packaging-excludes.js` | Rezolvă conflictul de fișiere META-INF la construirea APK-ului. |
+| `plugins/with-cleartext-lan.js` | Permite HTTP spre un server din rețeaua locală (aplicația îl refuză pe internet). |
 | `assets/` | Iconițele aplicației. |
-| `src/lib/polyfills.ts` | Adaugă numerele aleatoare sigure, care lipsesc pe telefon. |
-| `src/lib/session.tsx` | Ține credentialul, înregistrarea și chitanța în SecureStore. |
-| `src/lib/native.ts` | Încarcă modulele native NFC și OCR, dacă există. |
-| `src/lib/theme.ts` | Culorile. |
-| `src/lib/format.ts`, `src/lib/useAsync.ts` | Formatare și încărcarea datelor. |
-| `src/api/index.ts`, `src/api/config.ts` | Alege serverul real sau cel simulat. |
-| `src/components/ui/` | Câte un fișier per componentă: `Screen`, `Card`, `Button`, `Tag`, `Notice`, `Field`, `Typography`, `ModeBanner`, `Loading`; `tones.ts` are culorile semantice. |
-| `src/components/election/VoterSteps.tsx` | Cei trei pași ai alegătorului. |
-| `src/components/election/PrimaryAction.tsx` | Butonul principal al paginii scrutinului. |
-| `src/components/election/CandidateList.tsx`, `ResultCard.tsx` | Lista candidaților și rezultatul (votul alb la final). |
-| `src/components/election/IntervalNote.tsx` | „Votul se închide peste…”, „începe peste…”. |
-| `src/components/identity/MrzSummary.tsx` | Datele citite de pe act și cifrele de control. |
-| `src/components/identity/ModeTabs.tsx`, `KeyValueRow.tsx` | Comutatorul de moduri și rândul „etichetă: valoare”. |
-| `src/components/vote/CandidateOption.tsx` | Un candidat din lista de vot, cu buton radio. |
-| `src/components/vote/BallotReview.tsx` | Confirmarea votului, cu amprenta buletinului criptat. |
-| `src/components/vote/BenalohAudit.tsx` | Auditul buletinului (Benaloh). |
-| `src/app/_layout.tsx` | Navigarea și titlurile ecranelor. |
-| `src/app/index.tsx` | Lista scrutinelor. |
-| `src/app/scrutin/[id]/index.tsx` | Pagina unui scrutin: pașii și ce urmează de făcut. |
-| `src/app/scrutin/[id]/inregistrare.tsx` | Alegerea între scanare și NFC; explică re-înregistrarea de pe alt telefon. |
-| `src/app/scrutin/[id]/ocr.tsx` | Scanarea MRZ-ului cu camera, text MRZ sau doar CNP. |
-| `src/app/scrutin/[id]/nfc.tsx` | Citirea cipului cu CAN-ul. |
-| `src/app/scrutin/[id]/vot.tsx` | Alegerea (câte una în fiecare scrutin de pe buletin), criptarea, auditul Benaloh și trimiterea votului; revotul. |
+| `src/app/_layout.tsx` | Rama aplicației: profilul, sesiunile, blocarea și navigarea. |
+| `src/app/index.tsx` | Pornirea: fără profil spre „Bun venit”, altfel spre scrutine. |
+| `src/app/bun-venit.tsx` | Prima pornire: ce face aplicația, în trei idei. |
+| `src/app/profil-nou/index.tsx` | Cum îți citim buletinul: cip (NFC), cameră sau de mână. |
+| `src/app/profil-nou/nfc.tsx`, `scanare.tsx`, `manual.tsx` | Citirea cipului cu CAN-ul; scanarea MRZ-ului cu camera (sau textul MRZ scris); numele și CNP-ul de mână. |
+| `src/app/profil-nou/confirma.tsx`, `securitate.tsx` | Confirmarea datelor citite; pornirea blocării cu amprentă, față sau PIN. |
+| `src/app/(tabs)/_layout.tsx` | Bara de jos, cu cele trei file. |
+| `src/app/(tabs)/scrutine.tsx` | Ecranul principal: salutul și scrutinele (cele la care poți vota acum, primele). |
+| `src/app/(tabs)/voturi.tsx` | „Voturile mele”: chitanța fiecărui vot. |
+| `src/app/(tabs)/profil.tsx` | Profilul: buletinul, blocarea, serverul, explicațiile, ștergerea. |
+| `src/app/scrutin/[id]/index.tsx` | Pagina unui scrutin: progresul și butonul pentru pasul următor („Votează” face și înscrierea). |
+| `src/app/scrutin/[id]/vot.tsx` | Alegerea, verificarea alegerii (criptarea se face singură), trimiterea; auditul Benaloh; revotul. |
+| `src/app/scrutin/[id]/confirmare.tsx` | „Ai votat!”, verificarea automată și codul de urmărire. |
+| `src/app/scrutin/[id]/verifica.tsx` | Verificarea votului în registrul public; căutarea oricărui cod. |
+| `src/app/setari/server.tsx` | Alegerea serverului (integrat sau al instituției) și „Reîncepe demonstrația”. |
+| `src/app/despre.tsx` | „Cum funcționează”, pe înțeles. |
 | `src/app/masuratori.tsx` | Măsurătorile pe telefon (criptare, verificare, audit). |
-| `src/lib/notifications.ts`, `src/components/election/Reminders.tsx` | Amintirile locale (la deschidere și cu o oră înainte de închidere). |
-| `test/components.test.tsx` | 7 teste ale componentelor (jest-expo). |
-| `src/app/scrutin/[id]/confirmare.tsx` | Codul de urmărire după vot. |
-| `src/app/scrutin/[id]/verifica.tsx` | Verificarea votului după cod. |
+| `src/components/ui/` | Câte un fișier per componentă: `Screen`, `Card`, `Button`, `Tag`, `Notice`, `Field`, `Typography`, `Loading`, `Icon`; `Layout.tsx` (secțiuni, rânduri, comutatoare, „Detalii tehnice”, butoanele de jos); `tones.ts` are culorile semantice. |
+| `src/components/election/` | `ElectionCard` (un scrutin în listă), `ProgressSteps` (cei trei pași), `PrimaryAction` (ce poate face alegătorul acum), `CandidateList`, `ResultCard`, `Reminders` (amintirile). |
+| `src/components/identity/` | `IdentityCard` (buletinul din profil), `MrzSummary` (datele citite și cifrele de control), `KeyValueRow`. |
+| `src/components/vote/` | `CandidateOption` (un candidat, cu buton radio), `BallotReview` (verificarea alegerii), `BenalohAudit` (auditul buletinului). |
+| `src/lib/profile.tsx` | Profilul din buletin și înscrierea la un scrutin cu el. |
+| `src/lib/lock.tsx` | Blocarea cu amprentă, față sau PIN (dialogul Android). |
+| `src/lib/session.tsx` | Ține credentialul, înregistrarea și chitanța în SecureStore, separat pentru fiecare server. |
+| `src/lib/storage.ts`, `local-server.ts` | SecureStore; fișierul cu datele serverului integrat. |
+| `src/lib/election-view.ts`, `errors.ts`, `pending-identity.ts` | Timpul spus pe înțeles; erorile pe înțeles; buletinul citit, până la confirmare. |
+| `src/lib/polyfills.ts`, `native.ts`, `notifications.ts`, `theme.ts`, `format.ts`, `useAsync.ts` | Numerele aleatoare sigure, modulele native NFC și OCR, amintirile, culorile, formatarea și încărcarea datelor. |
+| `src/api/config.ts`, `src/api/index.ts` | Serverul ales (din aplicație, din `EXPO_PUBLIC_API_URL` sau cel integrat) și clientul. |
+| `test/components.test.tsx` | 12 teste (jest-expo). |
 | `modules/evoting-nfc/` | Modulul Kotlin pentru cip (PACE, DG1, SOD), cu JMRTD. |
 | `modules/evoting-ocr/` | Modulul Kotlin pentru OCR, cu ML Kit. |
 | `AGENTS.md` | Îndrumări generice pentru unelte AI (venite cu șablonul Expo). |
@@ -311,4 +314,4 @@ E-VOTING-Platform
 
 | Fișier | Ce conține |
 | --- | --- |
-| `apk/vot-verificabil.apk` | Aplicația Android, gata de instalat. Fără server configurat, folosește serverul simulat de pe telefon. |
+| `apk/vot-verificabil.apk` | Aplicația Android, gata de instalat. Pornește cu serverul integrat, de pe telefon; serverul instituției se alege din Profil → Server. |

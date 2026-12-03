@@ -1,11 +1,14 @@
-import { StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
 import { ballotDigest, type EncryptedBallot } from '@evoting/crypto'
 import type { Candidate, Election } from '../../api'
-import { candidateLabel, groupHash } from '../../lib/format'
+import { candidateLabel, decimal, groupHash } from '../../lib/format'
 import { colors, mono } from '../../lib/theme'
-import { Button, Card, H1, H2, LinkButton, Notice, P, Screen } from '../ui'
+import { Button, Card, Details, H1, LinkButton, Notice, P, Screen } from '../ui'
 
-/** Ecranul de confirmare: opțiunile alese (câte una per scrutin), buletinul criptat și butoanele trimite / auditează / înapoi. */
+/**
+ * Verificarea alegerii înainte de trimitere: opțiunile alese (câte una per scrutin de pe buletin), starea
+ * criptării (se face singură, pe telefon) și trimiterea. Detaliile criptografice stau sub „Detalii tehnice”.
+ */
 export function BallotReview({
   election,
   selected,
@@ -19,7 +22,8 @@ export function BallotReview({
 }: {
   election: Election
   selected: Candidate[]
-  prepared: { ballot: EncryptedBallot; ms: number }
+  /** null cât timp se criptează. */
+  prepared: { ballot: EncryptedBallot; ms: number } | null
   busy: boolean
   error?: string
   revote: boolean
@@ -27,44 +31,69 @@ export function BallotReview({
   onAudit: () => void
   onBack: () => void
 }) {
+  const contestTitle = (c: Candidate) => election.contests.find((x) => x.position === c.contest)?.title
   return (
-    <Screen>
-      <H1>Confirmă votul</H1>
-      <Card style={{ borderColor: colors.accent, borderWidth: 2, padding: 15, gap: 8 }}>
+    <Screen
+      footer={
+        <>
+          <Button title={busy ? 'Se trimite…' : 'Trimite votul'} onPress={onSubmit} loading={busy} disabled={!prepared} />
+          <Button title="Schimbă alegerea" variant="secondary" onPress={onBack} disabled={busy} />
+        </>
+      }
+    >
+      <H1>Verifică-ți alegerea</H1>
+      <Card style={styles.choice}>
         {selected.map((c) => (
-          <View key={c.id}>
-            <Text style={styles.label}>{selected.length > 1 ? (election.contests.find((x) => x.position === c.contest)?.title ?? 'Ai ales') : 'Ai ales'}</Text>
+          <View key={c.id} style={{ gap: 2 }}>
+            <Text style={styles.label}>{selected.length > 1 ? contestTitle(c) : 'Ai ales'}</Text>
             <Text style={styles.chosen}>{candidateLabel(c)}</Text>
-            <Text style={styles.meta}>{c.kind === 'blank' ? 'niciun candidat' : c.description}</Text>
+            {(c.kind === 'blank' || c.description) && <Text style={styles.meta}>{c.kind === 'blank' ? 'Niciun candidat' : c.description}</Text>}
           </View>
         ))}
       </Card>
-      <Card>
-        <H2>Buletinul criptat</H2>
-        <P muted>
-          Criptat pe telefon în {prepared.ms} ms: {election.candidates.length} criptotexte ElGamal, câte o dovadă că fiecare e 0 sau 1 și{' '}
-          {selected.length > 1 ? `câte o dovadă că suma e 1 în fiecare din cele ${selected.length} scrutine` : 'o dovadă că suma e 1'}. Serverul va verifica
-          dovezile fără să afle pe cine ai votat.
-        </P>
-        <Text style={styles.label}>Amprenta buletinului</Text>
-        <Text style={styles.code}>{groupHash(ballotDigest(prepared.ballot.ballot)).slice(0, 35)}…</Text>
+
+      <Card style={prepared ? styles.sealed : undefined}>
+        {prepared ? (
+          <>
+            <Text style={styles.sealedTitle}>Votul e criptat și gata de trimis</Text>
+            <P>Alegerea ta a fost criptată pe telefon, în {decimal(prepared.ms / 1000, 2)} s. Nimeni nu o poate citi, nici serverul, nici comisia.</P>
+            <Details>
+              <P muted>
+                {election.candidates.length} criptotexte ElGamal (câte unul pentru fiecare opțiune), câte o dovadă că fiecare e 0 sau 1 și{' '}
+                {selected.length > 1 ? `câte o dovadă că suma e 1 în fiecare din cele ${selected.length} scrutine` : 'o dovadă că suma e 1'}. Serverul verifică
+                dovezile fără să afle alegerea, iar buletinul e semnat cu cheia ta pentru acest scrutin.
+              </P>
+              <Text style={styles.label}>Amprenta buletinului</Text>
+              <Text style={styles.code}>{groupHash(ballotDigest(prepared.ballot.ballot)).slice(0, 35)}…</Text>
+              <LinkButton title="Verifică întâi criptarea (audit Benaloh)" onPress={onAudit} />
+            </Details>
+          </>
+        ) : (
+          <View style={styles.working}>
+            <ActivityIndicator color={colors.accent} />
+            <Text style={styles.workingText}>Se criptează votul pe telefon…</Text>
+          </View>
+        )}
       </Card>
+
       {error && <Notice tone="bad" text={error} />}
-      <Button title="Trimite votul" onPress={onSubmit} loading={busy} />
-      <Button title="Verifică întâi criptarea (Benaloh)" variant="secondary" onPress={onAudit} disabled={busy} />
-      <LinkButton title="Înapoi la listă" onPress={onBack} />
       <P muted>
         {revote
-          ? 'Scrutinul permite revotul: până la închidere poți vota din nou, iar la numărare contează doar ultimul tău vot.'
-          : 'După trimitere votul nu mai poate fi schimbat: contează un singur vot per credential.'}
+          ? 'Până la închidere poți vota din nou; la numărare contează doar ultimul tău vot.'
+          : 'După trimitere votul nu mai poate fi schimbat: se numără un singur vot de persoană.'}
       </P>
     </Screen>
   )
 }
 
 const styles = StyleSheet.create({
+  choice: { borderColor: colors.accent, borderWidth: 2, padding: 17, gap: 12 },
   label: { fontSize: 13, color: colors.muted, fontWeight: '600' },
-  chosen: { fontSize: 22, fontWeight: '700', color: colors.ink },
-  meta: { fontSize: 13, color: colors.muted, lineHeight: 18 },
+  chosen: { fontSize: 24, fontWeight: '800', color: colors.ink },
+  meta: { fontSize: 14, color: colors.muted, lineHeight: 19 },
+  sealed: { borderColor: colors.okLine, backgroundColor: colors.okSoft },
+  sealedTitle: { fontSize: 16, fontWeight: '700', color: colors.ok },
+  working: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 6 },
+  workingText: { fontSize: 15, color: colors.ink2 },
   code: { ...mono, fontSize: 14, color: colors.ink2 },
 })

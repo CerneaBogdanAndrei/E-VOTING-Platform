@@ -343,6 +343,20 @@ export function register(ctx: MockContext, s: ElectionState, cnp: string, creden
   return replacedPrevious ? { ...registration, replacedPrevious } : registration
 }
 
+/**
+ * Înscrierea deschisă, doar pe serverul integrat în aplicație (modul demonstrativ): un CNP valid care nu e
+ * în listă devine eligibil chiar la înregistrare, ca oricine să poată vota cu propriul buletin. Pe serverul
+ * real nu există așa ceva: lista o importă comisia, iar un CNP care nu e în ea primește 403.
+ */
+export function enrollOnRegistration(ctx: MockContext, s: ElectionState, cnp: string) {
+  if (s.data.status !== 'draft' && s.data.status !== 'open') return
+  if (!isValidCnp(cnp)) return
+  const h = ctx.hmac(cnp)
+  if (s.eligible.has(h)) return
+  s.eligible.add(h)
+  ctx.log(s, 'server', 'eligible.enroll', { imported: 1 })
+}
+
 /** Un CNP eligibil, încă neînregistrat, sau null. */
 export const freshCnp = (ctx: MockContext, s: ElectionState) => s.testCnps.find((cnp) => !s.registeredHmacs.has(ctx.hmac(cnp))) ?? null
 

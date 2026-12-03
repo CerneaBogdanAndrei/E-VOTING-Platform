@@ -1,4 +1,4 @@
-// Uneltele de test ale backend-ului simulat: țin locul CLI-ului de trustee și al
+// Uneltele demonstrative ale serverului integrat: țin locul CLI-ului de trustee și al
 // alegătorilor, ca site-ul și aplicația să poată fi demonstrate fără server.
 
 import { generateCredential } from '@evoting/crypto'
@@ -8,7 +8,7 @@ import { bytesToBase64, dg1FromMrz } from '../identity/dg1.js'
 import { buildTd1, buildTd2 } from '../identity/mrz-build.js'
 import { authenticate, prepareBallot } from '../voter.js'
 import type { Run } from './client.js'
-import { freshCnp, randomChoice, simulateKeys, simulateTallyNow } from './rules.js'
+import { close, freshCnp, randomChoice, simulateKeys, simulateTallyNow } from './rules.js'
 import type { MockContext } from './state.js'
 
 export interface MockTools {
@@ -22,6 +22,11 @@ export interface MockTools {
   simulateVoters(electionId: string, n: number): Promise<number>
   /** Trustees trimit decriptările parțiale, iar rezultatul se publică. */
   simulateTally(electionId: string): Promise<Election>
+  /**
+   * Încheie votul acum (ca la data de închidere) și publică rezultatul, cu trustees din simulator. Pentru
+   * demonstrații: alegătorul își vede votul numărat fără să aștepte închiderea.
+   */
+  closeAndTally(electionId: string): Promise<Election>
   /**
    * Adaugă un CNP real (citit de pe buletinul tău) în lista de eligibili, ca să poți
    * vota cu propriul document pe backend-ul simulat. Pe serverul real lista se importă de comisie.
@@ -87,6 +92,17 @@ export function createMockTools(ctx: MockContext, client: ApiClient, run: Run): 
       run(() => {
         const s = ctx.get(id)
         if (s.data.status !== 'closed') throw new ApiError(409, 'Numărarea începe după închiderea votului')
+        simulateTallyNow(ctx, s)
+        return ctx.snapshot(s)
+      }),
+    closeAndTally: (id) =>
+      run(() => {
+        const s = ctx.get(id)
+        if (s.data.status === 'open') {
+          close(s)
+          ctx.log(s, 'comisie', 'election.close', { ballots: s.board.length })
+        }
+        if (s.data.status !== 'closed') throw new ApiError(409, 'Doar un scrutin deschis sau închis poate fi numărat')
         simulateTallyNow(ctx, s)
         return ctx.snapshot(s)
       }),

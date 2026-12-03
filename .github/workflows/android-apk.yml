@@ -3,8 +3,9 @@ name: Android APK
 # Construiește aplicația mobilă (cu modulele native NFC și OCR) pe serverele GitHub,
 # care au Android SDK, și pune APK-ul în folderul apk/ din branch și ca artifact.
 #
-# Fără EXPO_PUBLIC_API_URL, aplicația folosește backend-ul simulat inclus (date de test).
-# Pentru un server real: Actions → Android APK → Run workflow → api_url.
+# Fără EXPO_PUBLIC_API_URL, aplicația pornește cu serverul integrat (totul pe telefon, mod demonstrativ).
+# Serverul se poate schimba oricând din aplicație (Profil → Server); api_url doar alege serverul implicit:
+# Actions → Android APK → Run workflow → api_url.
 
 on:
   push:
@@ -16,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       api_url:
-        description: 'URL-ul backend-ului (gol = backend simulat)'
+        description: 'Serverul implicit al aplicației (gol = serverul integrat, pe telefon)'
         required: false
         default: ''
 

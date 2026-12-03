@@ -1,15 +1,47 @@
-import { createHttpClient, createMockBackend, type ApiClient, type MockTools } from '@evoting/api'
+import { createHttpClient, createMockBackend, type ApiClient, type MockStorage, type MockTools } from '@evoting/api'
 import { getAdminToken } from './admin'
 import { API_URL } from './config'
 
-// în testele automate (Vitest, modul „test”) backend-ul simulat răspunde fără latența artificială
-const mock = API_URL ? null : createMockBackend({ latency: import.meta.env.MODE !== 'test' })
+/** Serverul: cel instalat (VITE_API_URL) sau cel integrat, care rulează în browser. */
+export const server = API_URL ? ({ kind: 'remote', url: API_URL } as const) : ({ kind: 'local' } as const)
 
-export const api: ApiClient = mock ? mock.client : createHttpClient(API_URL!, { getAdminToken })
+const STORAGE_KEY = 'evoting.server-integrat'
 
-/** Unelte de test, disponibile doar cu backend-ul simulat. */
-export const mockTools: MockTools | null = mock ? mock.tools : null
+/** Datele serverului integrat rămân în acest browser (localStorage) și după reîncărcarea paginii. */
+const browserStorage: MockStorage = {
+  load: () => {
+    try {
+      return localStorage.getItem(STORAGE_KEY)
+    } catch {
+      return null
+    }
+  },
+  save: (json) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, json)
+    } catch {
+      // stocare plină sau blocată: datele rămân doar până la reîncărcare
+    }
+  },
+}
 
-export const apiMode = mock ? ({ kind: 'mock' } as const) : ({ kind: 'http', url: API_URL! } as const)
+/** Reîncepe demonstrația: scrutinele de demonstrație se generează din nou, cu datele de azi. */
+export function resetDemo() {
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // nimic de șters
+  }
+  location.reload()
+}
+
+// în testele automate (Vitest, modul „test”), fără latență și fără stocare: fiecare rulare pornește de la zero
+const test = import.meta.env.MODE === 'test'
+const local = server.kind === 'local' ? createMockBackend({ latency: !test, storage: test ? undefined : browserStorage }) : null
+
+export const api: ApiClient = local ? local.client : createHttpClient(API_URL!, { getAdminToken })
+
+/** Uneltele demonstrative (trustees și alegători de test), doar pe serverul integrat. */
+export const demoTools: MockTools | null = local ? local.tools : null
 
 export * from '@evoting/api'

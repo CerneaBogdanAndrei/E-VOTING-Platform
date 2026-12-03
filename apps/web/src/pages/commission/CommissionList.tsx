@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { api, apiMode } from '../../api'
+import { api } from '../../api'
 import { canEdit, logoutAdmin, useAdmin } from '../../api/admin'
 import { ErrorBox, Loading, StatusBadge } from '../../components/ui'
 import { formatInterval, roleLabel } from '../../lib/format'
@@ -25,11 +25,9 @@ export function CommissionList() {
           <Link to="/comisie/membri" className="btn">
             Membri
           </Link>
-          {apiMode.kind === 'http' && (
-            <button type="button" className="btn" onClick={logoutAdmin}>
-              Ieșire
-            </button>
-          )}
+          <button type="button" className="btn" onClick={logoutAdmin}>
+            Ieșire
+          </button>
           {canEdit(admin) && (
             <Link to="/comisie/nou" className="btn btn-primary">
               Scrutin nou

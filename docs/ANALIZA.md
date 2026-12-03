@@ -14,7 +14,7 @@ Starea aplicației după reorganizarea codului: ce e bun și merită păstrat, c
 
 **Passive Authentication e reală**, nu simulată: SOD → CMS → LDSSecurityObject, hash-ul DG1, atributele semnate, semnătura DSC prin OpenSSL (inclusiv brainpool), lanțul până la CSCA și perioadele de valabilitate. PKI-ul de test permite testarea fără buletin real, iar modulul Kotlin a citit un CEI real (EXPLICATIE.md, Partea IV).
 
-**Backend-ul simulat are aceleași reguli și aceeași criptografie** ca serverul, deci site-ul și aplicația se pot demonstra oriunde, iar testele lui trec prin verificatorul public.
+**Serverul integrat are aceleași reguli și aceeași criptografie** ca serverul, deci site-ul și aplicația se pot demonstra oriunde, iar testele lui trec prin verificatorul public.
 
 **Testele sunt end-to-end adevărate:** 18 teste pornesc serverul real pe PostgreSQL și parcurg tot fluxul, inclusiv NFC cu cipuri de test, vot dublu simultan și un administrator care umblă în bază. CI-ul le rulează la fiecare push.
 
@@ -99,7 +99,7 @@ Ordinea ține cont de ce aduce cel mai mult pentru lucrare și pentru o demonstr
 ### Etapa D: calitate (continuu)
 
 - Un pachet comun pentru `useAsync` și formatări.
-- Teste pentru CLI-uri (cu backend-ul simulat) și pentru paginile principale.
+- Teste pentru CLI-uri (cu serverul integrat) și pentru paginile principale.
 - Măsurători pe un telefon Android real (criptarea, OCR-ul), cerute de plan.
 
 ## 4. Ce s-a schimbat la reorganizare (pe scurt)
@@ -115,7 +115,7 @@ Comportamentul nu s-a schimbat; toate exporturile publice ale pachetelor sunt ac
 
 ## 5. Ce s-a rezolvat după analiză (17 noiembrie – 3 decembrie)
 
-Din cele 30 de puncte din secțiunea 2: **25 rezolvate, 3 parțial, 2 rămase** (după runda din 3 decembrie; înainte: 14, 6 și 10). Testele au crescut de la 78 la 93 (crypto 45, api 20, backend 28), apoi, la a doua verificare din 18–19 nov., la 125 (crypto 54, api 27, backend 33, site 11), în runda din 2 decembrie la 146 (crypto 56, api 29, backend 47, site 14), iar în runda din 3 decembrie la 193 (crypto 73, api 37, backend 60, site 16, aplicația mobilă 7).
+Din cele 30 de puncte din secțiunea 2: **25 rezolvate, 3 parțial, 2 rămase** (după runda din 3 decembrie; înainte: 14, 6 și 10). Testele au crescut de la 78 la 93 (crypto 45, api 20, backend 28), apoi, la a doua verificare din 18–19 nov., la 125 (crypto 54, api 27, backend 33, site 11), în runda din 2 decembrie la 146 (crypto 56, api 29, backend 47, site 14), în runda din 3 decembrie la 193 (crypto 73, api 37, backend 60, site 16, aplicația mobilă 7), iar în seara aceleiași zile, cu aplicația refăcută ca produs (profil din buletin, blocare cu amprentă, serverul integrat cu datele păstrate), la 203 (api 41, site 17, aplicația mobilă 12).
 
 | # | Punctul | Starea | Ce s-a făcut / ce lipsește |
 | --- | --- | --- | --- |
@@ -143,7 +143,7 @@ Din cele 30 de puncte din secțiunea 2: **25 rezolvate, 3 parțial, 2 rămase** 
 | 22 | Verificare liniară, pe un fir | rezolvat | Semnăturile, dovezile și agregatul se verifică pe bucăți, pe toate nucleele: `worker_threads` (`evoting-verify --workers N`, CLI-ul trustee, simulatorul) și Web Workers (site). Raport identic cu cel pe un fir. 1.000 de buletine: ~30 s → ~6 s pe 16 nuclee logice (×4,9; i7-10700F, 8 nuclee fizice) (`docs/evaluare/verificare-paralela-18-nov.json`). Semnăturile în lot rămân. |
 | 23 | ~25 ms de validare per buletin pe server | rezolvat | `BALLOT_WORKERS` (3 dec.): semnătura și dovezile se verifică pe `worker_threads`; pe 16 nuclee, 17,8 → 35 de buletine/s, votul dus-întors la mediană 487 → 98 ms (`docs/evaluare/scalare-validare-03-dec.json`). Semnăturile în lot rămân o optimizare posibilă. |
 | 24 | `useAsync` și `format.ts` duplicate | rezolvat | Formatările în `packages/api/src/format.ts`; `useAsync` o singură dată, în `packages/api/src/use-async.ts` (`createUseAsync(React)`), construit de site și de aplicație cu React-ul fiecăruia. |
-| 25 | Fără teste pentru interfețe | rezolvat | Site-ul: 16 teste (Vitest, jsdom, Testing Library); aplicația mobilă: 7 teste (jest-expo, React Native Testing Library, 3 dec.); toate pe backend-ul simulat și rulate de CI. |
+| 25 | Fără teste pentru interfețe | rezolvat | Site-ul: 16 teste (Vitest, jsdom, Testing Library); aplicația mobilă: 7 teste (jest-expo, React Native Testing Library, 3 dec.); toate pe serverul integrat și rulate de CI. |
 | 26 | Fără teste pentru CLI-uri | rezolvat | `cli.e2e.test.ts` rulează `evoting-trustee` și `evoting-verify` ca procese separate (simulatorul nu are test propriu). |
 | 27 | Fără linter și formatter unitar | rezolvat | `oxlint` și `prettier` la rădăcină; CI rulează `lint` și `format:check`. |
 | 28 | Versiuni foarte noi, fără `npm audit` | parțial | `npm audit` în CI (fără să blocheze); planul de actualizare rămâne. |

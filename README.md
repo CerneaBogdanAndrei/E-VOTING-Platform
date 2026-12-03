@@ -25,7 +25,7 @@ Fiecare pachet și aplicație are un `README.md` cu harta fișierelor lui.
 
 ```
 packages/crypto/    criptografia, folosită de toate componentele
-packages/api/       contractul HTTP (contract/), clientul (client/), backend-ul simulat (mock/),
+packages/api/       contractul HTTP (contract/), clientul (client/), serverul integrat (mock/),
                     CNP, MRZ și DG1 (identity/), pașii alegătorului (voter.ts)
 apps/backend/       NestJS + PostgreSQL (urna și autoritatea de înregistrare, EVOTING_ROLE), un folder per modul:
                     admin, elections, trustees, registration, auth, ballots, tally, nfc, audit, system
@@ -46,9 +46,9 @@ apk/                APK-ul construit de GitHub Actions
 ```bash
 npm install && npm run build
 npm run lint && npm run format:check
-npm test                                   # 73 + 37 de teste unitare, 60 pentru server (45 end-to-end pe PostgreSQL), 16 pentru site
+npm test                                   # 73 + 41 de teste unitare, 60 pentru server (45 end-to-end pe PostgreSQL), 17 pentru site
 
-npm run dev -w @evoting/web                # site-ul, cu backend simulat: http://localhost:5173
+npm run dev -w @evoting/web                # site-ul, cu serverul integrat: http://localhost:5173
 cd apps/mobile && npm install && npx expo start   # aplicația mobilă (Expo Go)
 
 cp .env.example .env && docker compose up --build # tot sistemul: https://localhost (API la /api); direct web :8080, API :3000

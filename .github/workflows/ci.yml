@@ -52,7 +52,7 @@ jobs:
         working-directory: apps/mobile
       - run: npx tsc --noEmit
         working-directory: apps/mobile
-      # componentele aplicației, cu React Native Testing Library pe backend-ul simulat (jest-expo)
+      # componentele aplicației, cu React Native Testing Library pe serverul integrat (jest-expo)
       - run: npm test
         working-directory: apps/mobile
       - run: npx expo export --platform android --output-dir /tmp/export

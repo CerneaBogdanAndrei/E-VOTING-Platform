@@ -20,7 +20,7 @@ Repository-ul avea un singur commit, „prima varianta”:
 
 - `macheta-evoting/`: o machetă a criptografiei într-un fișier HTML și un modul JavaScript, cu ElGamal pe grupul MODP-2048 și 22 de teste;
 - `frontend/web/`: un site React cu panoul comisiei și pagina publică, legat de un **backend simulat** (`mock.ts`) care nu cripta nimic;
-- `frontend/mobile/`: aplicația Expo cu ecranele de înregistrare, vot și verificare, tot pe backend-ul simulat;
+- `frontend/mobile/`: aplicația Expo cu ecranele de înregistrare, vot și verificare, tot pe serverul integrat;
 - `src/index.ts`: doar `console.log('Happy developing ✨')`, deci backend-ul nu exista;
 - `ballot.ts`: un *placeholder* care trimitea votul **în clar**, cu un comentariu că urmează criptografia reală.
 
@@ -54,7 +54,7 @@ Ce s-a implementat, fișier cu fișier, e descris în Partea II. Pe scurt: cript
 
 - `types.ts` descrie **contractul** dintre aplicații și server: ce date trimite fiecare rută și ce primește înapoi.
 - `http.ts` e clientul care vorbește cu serverul real.
-- `mock.ts`, backend-ul simulat, a fost **rescris cu criptografie reală**. Acum generează chei de trustee adevărate, verifică dovezile buletinelor și numără prin decriptare parțială, exact ca serverul. Datele se pierd la închiderea aplicației.
+- `mock.ts`, serverul integrat, a fost **rescris cu criptografie reală**. Acum generează chei de trustee adevărate, verifică dovezile buletinelor și numără prin decriptare parțială, exact ca serverul. Atunci datele se pierdeau la închiderea aplicației; din 3 decembrie se păstrează (Pasul 15).
 - `mrz.ts` (nou) citește zona MRZ a buletinului, verifică cifrele de control și extrage CNP-ul.
 - `dg1.ts` (nou) despachetează MRZ-ul din fișierul DG1 citit de pe cip.
 - `voter.ts` (nou) conține pașii alegătorului: autentificare, criptare, trimitere, verificare.
@@ -82,7 +82,7 @@ Toate au fost rulate efectiv, iar rezultatele sunt în DOCUMENTATIE.md, §9 și 
 
 ## Pasul 6. Site-ul (`apps/web`)
 
-- E legat acum de `@evoting/api`. Fără `VITE_API_URL` folosește backend-ul simulat, cu el folosește serverul real.
+- E legat acum de `@evoting/api`. Fără `VITE_API_URL` folosește serverul integrat, cu el folosește serverul real.
 - Panoul comisiei cere token-ul de administrator.
 - După crearea unui scrutin, afișează **o singură dată** comenzile pentru trustees.
 - Arată hash-ul board-ului de publicat independent și jurnalul de audit.
@@ -127,7 +127,7 @@ Mediul de lucru nu are Android SDK, deci APK-ul se construiește pe serverele Gi
 Codul a fost împărțit în fișiere mai mici, grupate pe teme, ca orice lucru să se găsească ușor, fără să se schimbe comportamentul:
 
 - **Documentația** s-a mutat în `docs/` (`DOCUMENTATIE.md`, `EXPLICATIE.md`, ghidul `explicatii/`, măsurătorile `evaluare/`), plus `ANALIZA.md` (ce e bun, ce lipsește, ce urmează). Fiecare pachet și aplicație are un `README.md` cu harta fișierelor lui.
-- **`packages/api`**: contractul HTTP în `contract/` (un fișier per temă), clientul în `client/`, backend-ul simulat în `mock/` (stare, reguli, scrutine de demonstrație, client, unelte), identitatea în `identity/` (CNP, MRZ, constructorul de MRZ-uri de test, DG1). Testele, câte un fișier pe temă.
+- **`packages/api`**: contractul HTTP în `contract/` (un fișier per temă), clientul în `client/`, serverul integrat în `mock/` (stare, reguli, scrutine de demonstrație, client, unelte), identitatea în `identity/` (CNP, MRZ, constructorul de MRZ-uri de test, DG1). Testele, câte un fișier pe temă.
 - **`packages/crypto`**: sursele erau deja mici; testele s-au împărțit pe teme (`encoding`, `elgamal`, `ballot`, `trustee`, `verifier`) și au crescut de la 35 la 44.
 - **`apps/backend`**: un folder per modul. `ElectionsService` (388 de rânduri, cu citiri, comenzi și trustees la un loc) a devenit `ElectionsRepository` (citirile și blocarea), `ElectionsService` (acțiunile comisiei) și `TrusteesService`. `VotingService` a devenit `RegistrationService`, `AuthService` și `BallotsService`. `/health` și `/admin/check` au controller-ul lor (`system/`). Testele e2e sunt două fișiere.
 - **`apps/web`**: pagina publică și pagina comisiei au tab-urile și bucățile în fișiere separate (`pages/election/tabs/`, `pages/commission/parts/`), componentele mici în `components/ui/`, iar CSS-ul în `styles/`, pe module.
@@ -166,6 +166,16 @@ Din punctele slabe găsite de analiză (`ANALIZA.md`) s-au rezolvat cele mai imp
 - **Scalare:** validarea voturilor pe mai multe nuclee (`BALLOT_WORKERS`: 17,8 → 35 de buletine/s) și pachetul de audit în flux (NDJSON).
 - **Aplicația:** câte o alegere pe fiecare scrutin, „Votează din nou”, ecranul „Măsurători”, amintirile locale, primele 7 teste automate (jest-expo); `useAsync` comun cu site-ul.
 - **Documentație:** `docs/DIAGRAME.md` (diagramele Mermaid), `ANALIZA.md` §5 (25 de puncte rezolvate din 30), ghidul complet (9.29–9.40). Testele: de la 146 la 193.
+
+## Pasul 15. Aplicația ca produs (3 decembrie, seara)
+
+- **Serverul integrat** (fostul „backend simulat”): același backend, cu aceleași reguli și aceeași criptografie, rulează în aplicație sau în browser, iar datele **rămân** între porniri (fișier pe telefon, `localStorage` în browser). Pe ecran nu mai scrie „simulat”: în aplicație, serverul se vede în Profil → Server; pe site, eticheta „Mod demonstrativ”.
+- **Profilul din buletin**: buletinul se citește o singură dată (cip, cameră sau de mână) și rămâne criptat pe telefon; „Votează” face singur înscrierea la fiecare scrutin. Fără cont cu email și parolă: contul e buletinul.
+- **Blocarea** cu amprentă, față sau PIN (`expo-local-authentication`), la deschidere și la trimiterea votului.
+- **Interfața refăcută**: bun venit, trei file (Scrutine, Voturile mele, Profil), un singur buton pentru pasul următor, fixat jos, criptarea făcută singură, verificarea automată după vot, „Detalii tehnice” pentru cine vrea, erorile pe înțeles.
+- **Serverul se alege din aplicație** (integrat sau al instituției), fără alt APK; HTTP doar în rețeaua locală.
+- **Site-ul:** „Mod demonstrativ”, intrarea în panoul comisiei cu „Intră în demonstrație”, caseta de demonstrație cu butoane pe înțeles.
+- **Măsurătorile pe telefonul real** (Samsung SM-S948B): criptarea unui buletin cu 4 opțiuni, mediana 200 ms. Testele: de la 193 la 203. Ghidul complet: 9.41–9.46.
 ---
 
 # Partea II: fiecare fișier, pe rând
@@ -199,7 +209,7 @@ Din punctele slabe găsite de analiză (`ANALIZA.md`) s-au rezolvat cele mai imp
 
 | Fișier | Ce face |
 | --- | --- |
-| `ci.yml` | La fiecare push, pe serverele GitHub: instalează tot, rulează linterul și verificarea formatării, cele 186 de teste (cu un PostgreSQL pornit ca serviciu; 16 dintre ele folosesc site-ul într-un browser simulat), plus, separat, cele 7 teste ale aplicației mobile, construiește tot și rulează `npm audit`; separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
+| `ci.yml` | La fiecare push, pe serverele GitHub: instalează tot, rulează linterul și verificarea formatării, cele 191 de teste (cu un PostgreSQL pornit ca serviciu; 17 dintre ele folosesc site-ul într-un browser simulat), plus, separat, cele 12 teste ale aplicației mobile, construiește tot și rulează `npm audit`; separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
 | `android-apk.yml` | Construiește APK-ul. Pornește când se modifică aplicația mobilă sau pachetele comune, sau manual (Actions → Android APK → Run workflow). Pașii: Node 22 și Java 17, construirea pachetelor comune, `expo prebuild` (generează proiectul Android), `gradlew assembleRelease` (compilează; doar arm64, ca fișierul să fie mai mic), apoi copierea APK-ului în `apk/`, încărcarea lui ca artifact și commit-ul pe branch. Câmpul opțional `api_url` leagă APK-ul de un server real. |
 
 ## `packages/crypto/`: criptografia
@@ -367,10 +377,10 @@ Numele pachetului (`@evoting/crypto`), comenzile `build` și `test` și setăril
 | `src/contract/board.ts` | Ce se publică: `BoardHead`, `BoardPage` (o pagină din board), `TallyInfo`, `ElectionResult`, `AuditLogEntry`, `AuditBundleResponse`. |
 | `src/contract/admin.ts` | Comisia: rolurile `comisie` / `observator`, `AdminIdentity`, `CommissionMember`, `CreatedMember` (cu token-ul afișat o dată). |
 | `src/contract/errors.ts` | `ApiError` (eroare cu cod HTTP). |
-| `src/contract/client.ts` | Interfața `ApiClient` cu toate metodele. Clientul real și cel simulat o implementează la fel, deci ecranele nu știu cu care vorbesc. |
+| `src/contract/client.ts` | Interfața `ApiClient` cu toate metodele. Clientul HTTP și serverul integrat o implementează la fel, deci ecranele nu știu cu care vorbesc. |
 | `src/client/http.ts` | Clientul real. Fiecare metodă face un `fetch` la ruta corespunzătoare, adaugă `Authorization: Bearer …` și transformă erorile NestJS în mesaje în română (429 → „Prea multe încercări”). |
 | `src/mock/index.ts` | `createMockBackend`: leagă contextul, scrutinele de demonstrație, clientul și uneltele de test. |
-| `src/mock/state.ts` | Starea în memorie (ce ar fi în tabelele serverului) și `MockContext`: HMAC-ul, jurnalul, instantaneele. |
+| `src/mock/state.ts` | Starea (ce ar fi în tabelele serverului) și `MockContext`: HMAC-ul, jurnalul, instantaneele; `dump` și `restore`, ca starea să se salveze ca JSON. |
 | `src/mock/rules.ts` | Regulile serverului, cu aceleași mesaje ca `apps/backend`: modificare și ștergere în configurare, chei, import CSV (și cu votul deschis), înregistrare și re-înregistrare, vot în interval, închidere (și automată), decriptare. |
 | `src/mock/seed.ts` | Cele trei scrutine de demonstrație (deschis, cu vot alb; în configurare; numărat). |
 | `src/mock/client.ts` | Implementarea `ApiClient`, rută cu rută, inclusiv paginarea board-ului și membrii comisiei. |
@@ -382,7 +392,7 @@ Numele pachetului (`@evoting/crypto`), comenzile `build` și `test` și setăril
 | `src/identity/dg1.ts` | DG1 e structura `61 { 5F1F <MRZ> }`: scoate MRZ-ul din DG1 (și invers, pentru teste), base64 ↔ octeți. |
 | `src/voter.ts` | Pașii alegătorului: `authenticate`, `prepareBallot`, `submitBallot`, `recoverReceipt` (chitanța unui vot ajuns pe board al cărui răspuns s-a pierdut), `verifyOwnBallot`. |
 | `src/format.ts` | Etichetele și formatările comune site-ului și aplicației: stări, metode, niveluri, roluri, „Vot alb”, date (scurte și, pentru procesul-verbal, cu anul: `formatFullDateTime`), hash-uri, procente, durate, poziția față de interval (`intervalPhase`). |
-| `test/cnp.test.ts`, `mrz.test.ts`, `dg1.test.ts`, `mock.test.ts`, `format.test.ts` | 29 de teste: acordul numeralelor, duratele și data cu anul, în română; chitanța recuperată după credential; lista CSV de CNP-uri, scoaterea din lista de eligibili pe backend-ul simulat, CNP, exemplele oficiale ICAO, buletinul vechi, CEI, zgomot OCR, DG1 și, pe backend-ul simulat, un scrutin complet verificat de verificatorul public, re-înregistrarea, votul alb, modificarea și ștergerea, intervalul, uneltele de test și membrii. |
+| `test/cnp.test.ts`, `mrz.test.ts`, `dg1.test.ts`, `mock.test.ts`, `format.test.ts` | 29 de teste: acordul numeralelor, duratele și data cu anul, în română; chitanța recuperată după credential; lista CSV de CNP-uri, scoaterea din lista de eligibili pe serverul integrat, CNP, exemplele oficiale ICAO, buletinul vechi, CEI, zgomot OCR, DG1 și, pe serverul integrat, un scrutin complet verificat de verificatorul public, re-înregistrarea, votul alb, modificarea și ștergerea, intervalul, uneltele de test și membrii. |
 
 ## `apps/backend/`: serverul
 
@@ -472,10 +482,10 @@ Un folder per modul; `src/app.module.ts` le enumeră.
 | --- | --- |
 | `src/main.tsx` | Punctul de intrare: pornește React și încarcă `styles/index.css`. |
 | `src/App.tsx` | Lista paginilor și adresele lor; paginile comisiei sunt sub o singură rută `comisie`, învelită într-un singur `AdminGate`. |
-| `src/api/index.ts` | Alege clientul: real dacă există `VITE_API_URL`, simulat altfel. |
+| `src/api/index.ts` | Alege serverul: cel real dacă există `VITE_API_URL`, altfel cel integrat, care rulează în browser (cu datele în `localStorage`); „Reîncepe demonstrația”. |
 | `src/api/admin.ts` | Ține token-ul comisiei în `sessionStorage` (se pierde la închiderea tab-ului), oferă ieșirea din cont, identitatea autentificată (`useAdmin`) și `canEdit` (doar rolul `comisie` vede butoanele care schimbă ceva). |
 | `src/api/config.ts` | Citește `VITE_API_URL`. |
-| `src/components/layout/Layout.tsx` | Bara de sus: logo, meniu (Scrutine, Comisie, Cum funcționează) și modul (simulat sau URL-ul serverului). |
+| `src/components/layout/Layout.tsx` | Bara de sus: logo, meniu (Scrutine, Comisie, Cum funcționează) și, pe serverul integrat, eticheta „Mod demonstrativ”. |
 | `src/components/layout/AdminGate.tsx` | Ecranul de login al comisiei. Verifică token-ul (rădăcină sau de membru) prin `/admin/check`, o singură dată pentru tot panoul, pune numele și rolul în context și abia apoi arată paginile comisiei. Token-ul se uită doar la 401; la o eroare de rețea apare „Încearcă din nou”. |
 | `src/components/ui/` | Componente mici, una per fișier: `StatusBadge`, `Hash` (hash scurtat, la click se copiază întreg), `Stat`, `Countdown` („se închide peste…”), `Feedback` (`Loading`, `ErrorBox`, `Message`). |
 | `src/pages/Home.tsx` | Lista scrutinelor, cu numărul de opțiuni (și „+ vot alb”) și cât mai e până la deschidere sau închidere. |
@@ -486,10 +496,10 @@ Un folder per modul; `src/app.module.ts` le enumeră.
 | `src/pages/election/ProcesVerbal.tsx` | Procesul-verbal de tipărit: date generale (datele cu anul), participare, rezultat, hash-ul board-ului, verificarea rulată din pagină, semnăturile; stilurile de tipărire în `styles/print.css`. |
 | `src/pages/commission/CommissionElection.tsx` | Pagina unui scrutin pentru comisie: starea, ceasul, modifică/șterge (în configurare), deschide/închide, trustees, opțiunile; restul în `parts/`. Observatorii văd tot, fără butoane. |
 | `src/pages/commission/CommissionMembers.tsx` | Membrii comisiei: creare (token afișat o dată), listă, revocare. |
-| `src/pages/commission/parts/` | `Steps` (etapele), `TrusteeTokens` (comenzile afișate o dată), `EligibleImport` (CSV-ul, și cu votul deschis), `BoardHead` (hash-ul de publicat independent), `AuditLog` (jurnalul, cu închiderea automată marcată), `MockToolsPanel` (uneltele de test, doar în mod simulat). |
+| `src/pages/commission/parts/` | `Steps` (etapele), `TrusteeTokens` (comenzile afișate o dată), `EligibleImport` (CSV-ul, și cu votul deschis), `BoardHead` (hash-ul de publicat independent), `AuditLog` (jurnalul, cu închiderea automată marcată), `DemoToolsPanel` (caseta de demonstrație, doar pe serverul integrat). |
 | `src/pages/election/ElectionPublic.tsx` | Pagina publică: statisticile, ceasul și cele cinci tab-uri. |
 | `src/pages/election/tabs/` | `BoardTab` (căutarea codului verifică local hash-urile; board-ul pe pagini de câte 50), `ResultTab` (votul alb separat), `VerificationTab` (verificatorul cu bară de progres și raport), `BenalohTab` (auditul unui buletin), `ParametersTab` (și felul înregistrării: OCR și NFC sau doar NFC). |
-| `vitest.config.ts`, `tsconfig.test.json`, `test/` | Cele 16 teste automate ale site-ului (Vitest, jsdom, Testing Library), pe backend-ul simulat: paginile publice și panoul comisiei. |
+| `vitest.config.ts`, `tsconfig.test.json`, `test/` | Cele 16 teste automate ale site-ului (Vitest, jsdom, Testing Library), pe serverul integrat: paginile publice și panoul comisiei. |
 | `src/lib/format.ts`, `src/lib/useAsync.ts` | Formatările (re-exportate din `@evoting/api`) și încărcarea asincronă a datelor în pagini. |
 | `src/lib/verify-workers.ts`, `src/lib/verify.worker.ts` | Verificarea publică în paralel, pe Web Workers (câte unul pe nucleu, cel mult 16). |
 | `src/lib/trusteeTokens.ts` | Token-urile trustees păstrate în `sessionStorage` până când comisia confirmă că le-a transmis; fișierul `.txt` cu comenzile. |
@@ -504,24 +514,29 @@ Un folder per modul; `src/app.module.ts` le enumeră.
 | `metro.config.js` | Îi spune lui Metro (împachetatorul React Native) să urmărească și folderul `packages/` și să caute dependențele în ambele `node_modules`. |
 | `app.json` | Numele aplicației, pachetul Android `ro.udjg.evoting`, permisiunile CAMERA și NFC și pluginurile (router, secure store, cameră și pluginul nostru de împachetare). |
 | `plugins/with-packaging-excludes.js` | Adaugă automat în proiectul Android generat excluderea fișierelor META-INF duplicate. Fără el, build-ul APK pica. |
-| `src/lib/polyfills.ts` | Pe telefon (motorul Hermes) lipsește `crypto.getRandomValues`, pe care criptografia îl folosește pentru numerele aleatoare. Îl ia din `expo-crypto`. Se încarcă primul. |
-| `src/lib/session.tsx` | Starea alegătorului per scrutin: credentialul (cheile), înregistrarea și chitanța, niciodată opțiunea votată. Se salvează în SecureStore (pe web, în localStorage). |
+| `plugins/with-cleartext-lan.js` | Permite HTTP necriptat în APK, doar ca aplicația să poată vorbi cu un server din rețeaua locală; pe internet, aplicația cere HTTPS. |
+| `src/lib/polyfills.ts` | Pe telefon (motorul Hermes) lipsește `crypto.getRandomValues`, pe care criptografia îl folosește pentru numerele aleatoare; fișierul îl adaugă din `expo-crypto`. |
+| `src/lib/profile.tsx` | Profilul: buletinul citit o dată (nume, CNP, document, cum a fost citit, datele de pe cip), păstrat în SecureStore; `registerWithProfile` face înscrierea la un scrutin, cu o pereche de chei nouă. |
+| `src/lib/lock.tsx` | Blocarea cu amprentă, față sau PIN: dialogul sistemului, ecranul de blocare la pornire și după un minut în fundal, confirmarea votului. |
+| `src/lib/session.tsx` | Starea alegătorului per scrutin: credentialul (cheile), înregistrarea, chitanța și momentul verificării, niciodată opțiunea votată; separat pentru fiecare server. |
+| `src/lib/storage.ts`, `local-server.ts` | SecureStore (și `localStorage` pe web); fișierul în care serverul integrat își ține datele. |
+| `src/lib/election-view.ts`, `errors.ts`, `pending-identity.ts` | Timpul pe înțeles și gruparea scrutinelor; erorile serverului pe înțeles; buletinul citit, până la confirmare. |
 | `src/lib/native.ts` | Încarcă modulele native `EvotingNfc` și `EvotingOcr`, dacă există. În Expo Go sau pe web lipsesc și aplicația folosește variantele manuale. |
-| `src/lib/theme.ts`, `format.ts`, `useAsync.ts` | Culorile, formatările (din `@evoting/api`), încărcarea datelor. |
-| `src/api/index.ts`, `config.ts` | Alege clientul, real sau simulat. Pe telefon, scrutinele de demonstrație au mai puțini votanți. |
-| `src/components/ui/` | O componentă per fișier: `Screen`, `Card`, `Button` (și `LinkButton`), `Tag` (și `StatusTag`), `Notice`, `Field`, `Typography` (`H1`, `H2`, `P`), `ModeBanner`, `Loading`; `tones.ts` are nuanțele semantice. |
-| `src/components/election/` | Bucățile paginii scrutinului: `VoterSteps` (cei trei pași), `PrimaryAction` (butonul principal), `CandidateList` (cu nota despre votul alb), `ResultCard` (votul alb la final), `IntervalNote` („votul se închide peste…”). |
-| `src/components/identity/` | `MrzSummary` (datele citite și cifrele de control), `ModeTabs` (cameră / text MRZ / CNP), `KeyValueRow`. |
-| `src/components/vote/` | `CandidateOption` (opțiunea cu buton radio), `BallotReview` (confirmarea cu amprenta buletinului), `BenalohAudit` (auditul buletinului). |
-| `src/app/_layout.tsx` | Navigarea: lista ecranelor și titlurile lor. |
-| `src/app/index.tsx` | Lista scrutinelor, cu etichetele „Înregistrat” și „Ai votat”. |
-| `src/app/scrutin/[id]/index.tsx` | Pagina unui scrutin: pașii alegătorului, acțiunea principală, candidații sau rezultatul. |
-| `src/app/scrutin/[id]/inregistrare.tsx` | Alegerea între scanare și NFC (la un scrutin „doar NFC”, doar NFC, cu explicația de ce), plus explicația re-înregistrării (alt telefon, înainte de vot). |
-| `src/app/scrutin/[id]/ocr.tsx` | Trei moduri: Cameră (fotografie, OCR nativ, parsare MRZ), Text MRZ (introdus de mână sau „buletin de test”) și Doar CNP; apoi generează credentialul și se înregistrează. |
-| `src/app/scrutin/[id]/nfc.tsx` | CAN-ul (6 cifre), apoi „Citește cipul” (modulul nativ) sau „Simulează citirea cipului” (fără modul nativ, în mod simulat). Trimite DG1 și SOD la server. |
-| `src/app/scrutin/[id]/vot.tsx` | Alegerea candidatului, criptarea pe telefon, confirmarea, auditul Benaloh (recriptare după audit), trimiterea; dacă răspunsul se pierde, dar votul e pe board, chitanța se recuperează după credential. |
-| `src/app/scrutin/[id]/confirmare.tsx` | Codul de urmărire, cu buton de copiere. |
-| `src/app/scrutin/[id]/verifica.tsx` | Caută codul pe board și recalculează local hash-urile; pentru buletinul propriu compară și cu amprenta păstrată; o nepotrivire apare cu roșu. |
+| `src/lib/theme.ts`, `format.ts`, `useAsync.ts`, `notifications.ts` | Culorile, formatările (din `@evoting/api`), încărcarea datelor, amintirile locale. |
+| `src/api/config.ts`, `index.ts` | Serverul ales (din Profil → Server, din `EXPO_PUBLIC_API_URL` sau cel integrat), verificarea adresei, `/health`; clientul HTTP sau serverul integrat (cu datele pe telefon și înscrierea deschisă). |
+| `src/components/ui/` | O componentă per fișier: `Screen` (cu butoanele fixate jos), `Card`, `Button` (și `LinkButton`), `Tag` (și `StatusTag`), `Notice`, `Field`, `Typography` (`H1`, `H2`, `P`), `Loading`, `Icon`; `Layout.tsx` (secțiuni și rânduri ca în setări, comutatoare, „Detalii tehnice”). |
+| `src/components/election/` | `ElectionCard` și `VoteNowCard`, `ProgressSteps` (înscriere → vot → verificare), `PrimaryAction` (`actionPlan`: ce poate face alegătorul acum), `CandidateList`, `ResultCard`, `Reminders`. |
+| `src/components/identity/` | `IdentityCard` (buletinul desenat ca un card), `MrzSummary` (datele citite și cifrele de control), `KeyValueRow`. |
+| `src/components/vote/` | `CandidateOption` (opțiunea cu buton radio), `BallotReview` (verificarea alegerii; criptarea se face singură), `BenalohAudit` (auditul). |
+| `src/app/_layout.tsx` | Rama: profilul, sesiunile, blocarea, lista ecranelor și titlurile lor. |
+| `src/app/index.tsx`, `bun-venit.tsx` | Pornirea (fără profil, spre „Bun venit”) și ecranul de bun venit. |
+| `src/app/profil-nou/` | Crearea profilului: alegerea metodei, `nfc.tsx` (CAN-ul și cipul), `scanare.tsx` (camera și OCR-ul, sau rândurile MRZ scrise), `manual.tsx` (nume și CNP), `confirma.tsx`, `securitate.tsx` (blocarea). |
+| `src/app/(tabs)/` | Filele: `scrutine.tsx` (salutul și scrutinele, cele de votat acum primele), `voturi.tsx` (chitanțele), `profil.tsx` (buletinul, blocarea, serverul, ștergerea). |
+| `src/app/scrutin/[id]/index.tsx` | Pagina unui scrutin: progresul, butonul pentru pasul următor („Votează” face și înscrierea), candidații sau rezultatul; pe serverul integrat, „Încheie votul acum”. |
+| `src/app/scrutin/[id]/vot.tsx` | Alegerea, verificarea alegerii cu criptarea pe telefon, trimiterea (confirmată cu amprenta, dacă blocarea e pornită), auditul Benaloh; dacă răspunsul se pierde, chitanța se recuperează de pe board. |
+| `src/app/scrutin/[id]/confirmare.tsx` | „Ai votat!”, verificarea automată în registru și codul de urmărire. |
+| `src/app/scrutin/[id]/verifica.tsx` | Votul propriu, verificat singur; căutarea oricărui cod pe board, cu hash-urile recalculate local. |
+| `src/app/setari/server.tsx`, `despre.tsx`, `masuratori.tsx` | Alegerea serverului (și „Reîncepe demonstrația”), „Cum funcționează”, măsurătorile pe telefon. |
 | `modules/evoting-nfc/` | Modulul nativ NFC, în Kotlin (detaliat mai jos). |
 | `modules/evoting-ocr/` | Modulul nativ OCR, în Kotlin (detaliat mai jos). |
 | `AGENTS.md` | Îndrumări generice pentru unelte AI, venite cu șablonul Expo. |
@@ -609,20 +624,20 @@ Lanțul complet care a mers până acolo:
 
 1. Modulul Kotlin a detectat cardul și a deschis **PACE cu CAN-ul tău**. Dacă CAN-ul era greșit, eroarea ar fi fost „PACE a eșuat”.
 2. A citit **DG1 și SOD** de pe cip.
-3. Backend-ul simulat de pe telefon a scos MRZ-ul din DG1, a verificat cifrele de control și **a extras un CNP valid**, cu data nașterii identică celei din MRZ. Dacă vreunul din pași ar fi eșuat, eroarea ar fi fost „DG1 nu conține un MRZ valid cu CNP”.
+3. Serverul integrat de pe telefon a scos MRZ-ul din DG1, a verificat cifrele de control și **a extras un CNP valid**, cu data nașterii identică celei din MRZ. Dacă vreunul din pași ar fi eșuat, eroarea ar fi fost „DG1 nu conține un MRZ valid cu CNP”.
 4. A căutat HMAC-ul CNP-ului în lista de eligibili a scrutinului de test. Lista conține doar CNP-uri fictive, deci a refuzat, corect.
 
 Concluzii:
 
 - Modulul nativ NFC funcționează pe un card real.
 - Întrebarea deschisă din plan, *unde e CNP-ul pe cipul CEI*, e lămurită: în MRZ-ul din DG1, iar parserul îl găsește.
-- Backend-ul simulat **nu verifică SOD-ul**: n-are certificatul CSCA al României. Verificarea completă se face doar pe serverul real, cu certificatul pus în `CSCA_DIR`.
+- Serverul integrat **nu verifică SOD-ul**: n-are certificatul CSCA al României. Verificarea completă se face doar pe serverul real, cu certificatul pus în `CSCA_DIR`.
 
 ---
 
 # Partea V: ce rămâne de făcut
 
-1. **Votul cu buletinul propriu în APK:** rezolvat pentru backend-ul simulat. Când înregistrarea (NFC sau OCR) e refuzată cu „CNP-ul nu figurează în lista alegătorilor eligibili”, apare butonul „Test: adaugă CNP-ul meu în lista de eligibili și reîncearcă”. Pe serverul real, CNP-ul trebuie importat de comisie în lista de eligibili.
+1. **Votul cu buletinul propriu în APK:** rezolvat pentru serverul integrat. Când înregistrarea (NFC sau OCR) e refuzată cu „CNP-ul nu figurează în lista alegătorilor eligibili”, apare butonul „Test: adaugă CNP-ul meu în lista de eligibili și reîncearcă”. Pe serverul real, CNP-ul trebuie importat de comisie în lista de eligibili.
 2. **Server online:** backend-ul și baza nu sunt găzduite nicăieri. Trebuie un serviciu de găzduire (Render, Railway, un VPS) cu contul tău. Apoi APK-ul se reconstruiește cu `api_url`.
 3. **Certificatul CSCA al României**, pentru Passive Authentication pe documente reale.
 4. **Chip Authentication** (anti-clonare), opțională în plan.

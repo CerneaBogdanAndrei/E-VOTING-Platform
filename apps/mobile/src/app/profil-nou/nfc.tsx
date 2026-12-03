@@ -1,0 +1,122 @@
+// Citirea cărții electronice de identitate: PACE cu CAN-ul, apoi DG1 (datele din MRZ) și SOD (semnătura
+// statului). Serverul verifică SOD-ul la fiecare înscriere (Passive Authentication); poza (DG2) nu se citește.
+
+import { router, useLocalSearchParams } from 'expo-router'
+import { useState } from 'react'
+import { StyleSheet, Text, View } from 'react-native'
+import { base64ToBytes, mrzFromDg1, parseMrz } from '../../api'
+import { Button, Details, Field, Notice, Screen, Step } from '../../components/ui'
+import { errorMessage } from '../../lib/format'
+import { nfcModule } from '../../lib/native'
+import { setPendingIdentity } from '../../lib/pending-identity'
+import { identityFromMrz } from '../../lib/profile'
+import { colors, mono } from '../../lib/theme'
+
+export default function NfcProfileScreen() {
+  const params = useLocalSearchParams<{ upgrade?: string; from?: string }>()
+  const [can, setCan] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  const supported = !!nfcModule?.isSupported()
+
+  const read = async () => {
+    if (!nfcModule) return
+    setBusy(true)
+    setError(undefined)
+    try {
+      if (!nfcModule.isEnabled()) throw new Error('NFC-ul e oprit. Pornește-l din setările rapide ale telefonului și încearcă din nou.')
+      const { dg1, sod } = await nfcModule.readDocument(can)
+      const mrz = parseMrz(mrzFromDg1(base64ToBytes(dg1)))
+      if (!mrz?.valid || !mrz.cnp) throw new Error('Datele de pe cip nu conțin un CNP valid.')
+      setPendingIdentity(identityFromMrz(mrz, 'nfc', { dg1, sod }))
+      router.push({ pathname: '/profil-nou/confirma', params })
+    } catch (err) {
+      setError(friendlyNfcError(errorMessage(err)))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Screen
+      footer={
+        supported ? (
+          <Button title={busy ? 'Ține telefonul lângă buletin…' : 'Citește cipul'} onPress={read} disabled={can.length !== 6} loading={busy} />
+        ) : (
+          <Button title="Scanează buletinul cu camera" variant="secondary" onPress={() => router.replace({ pathname: '/profil-nou/scanare', params })} />
+        )
+      }
+    >
+      <View style={styles.hero}>
+        <View style={styles.card}>
+          <View style={styles.chip} />
+          <Text style={styles.cardText}>CEI</Text>
+        </View>
+        <Text style={styles.waves}>)))</Text>
+        <View style={styles.phone} />
+      </View>
+      <Text style={styles.heroText}>Pune buletinul pe masă și așază telefonul peste el, cu partea de sus pe cip. Ține-l nemișcat câteva secunde.</Text>
+
+      {!supported && (
+        <Notice
+          tone="warn"
+          text={
+            nfcModule
+              ? 'Telefonul acesta nu are NFC. Poți scana buletinul cu camera.'
+              : 'Citirea cipului merge doar în aplicația instalată pe un telefon Android cu NFC.'
+          }
+        />
+      )}
+
+      <Field
+        label="CAN (codul de acces de pe buletin)"
+        value={can}
+        onChangeText={(v) => setCan(v.replace(/\D/g, '').slice(0, 6))}
+        keyboardType="number-pad"
+        maxLength={6}
+        placeholder="6 cifre"
+        hint="Cele 6 cifre din colțul din dreapta-jos de pe fața buletinului. Deschid cipul doar pentru acest telefon."
+        style={mono}
+      />
+
+      {error && <Notice tone="bad" text={error} />}
+
+      <Details title="Ce se întâmplă la citire">
+        <Step n={1} title="Canal securizat cu cipul" text="Telefonul și cipul deschid o conexiune criptată (PACE), pe baza CAN-ului." />
+        <Step n={2} title="Datele și semnătura statului" text="Se citesc doar datele din zona MRZ (DG1) și semnătura lor (SOD). Poza nu se citește." />
+        <Step
+          n={3}
+          title="Verificarea pe server"
+          text="La fiecare înscriere, serverul verifică semnătura până la certificatul României (Passive Authentication)."
+        />
+      </Details>
+    </Screen>
+  )
+}
+
+/** Mesajele modulului nativ, pe înțeles. */
+function friendlyNfcError(message: string): string {
+  if (/tag was lost|TagLost|connection/i.test(message)) return 'Legătura cu cipul s-a întrerupt. Ține telefonul nemișcat pe buletin și încearcă din nou.'
+  if (/PACE|access denied|security status|authentication/i.test(message)) return 'Cipul nu a acceptat codul. Verifică cele 6 cifre CAN de pe fața buletinului.'
+  if (/timeout|timed out/i.test(message)) return 'Nu am găsit cipul. Mută ușor telefonul pe buletin până simți vibrația.'
+  return message
+}
+
+const styles = StyleSheet.create({
+  hero: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, paddingVertical: 18 },
+  card: {
+    width: 104,
+    height: 66,
+    borderRadius: 9,
+    backgroundColor: colors.accentSoft,
+    borderWidth: 1,
+    borderColor: colors.accentLine,
+    padding: 9,
+    justifyContent: 'space-between',
+  },
+  chip: { width: 22, height: 16, borderRadius: 3, backgroundColor: '#d9b44a' },
+  cardText: { fontSize: 11, fontWeight: '700', color: colors.accent2, alignSelf: 'flex-end' },
+  waves: { fontSize: 22, color: colors.accent, fontWeight: '700' },
+  phone: { width: 42, height: 78, borderRadius: 10, borderWidth: 3, borderColor: colors.ink2 },
+  heroText: { fontSize: 15, lineHeight: 22, color: colors.ink2, textAlign: 'center' },
+})

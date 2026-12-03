@@ -1,6 +1,6 @@
 // Modulele native Kotlin (modules/evoting-nfc și modules/evoting-ocr). Există doar
 // într-un development build Android (npx expo run:android); în Expo Go și pe web
-// lipsesc, iar ecranele trec pe varianta manuală sau simulată.
+// lipsesc, iar ecranele trec pe varianta manuală.
 import { requireOptionalNativeModule } from 'expo'
 
 interface EvotingNfcModule {

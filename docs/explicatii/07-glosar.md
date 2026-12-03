@@ -10,7 +10,7 @@
 | **Append-only** | Se poate doar adăuga, nu modifica sau șterge. Așa e board-ul. |
 | **Alpine** | O variantă foarte mică de Linux, folosită ca bază pentru imaginile Docker. |
 | **API** | Application Programming Interface: setul de rute prin care un program vorbește cu altul. API-ul serverului e lista din capitolul 3.3. |
-| **`ApiClient`** | Interfața comună a clientului real și a celui simulat. |
+| **`ApiClient`** | Interfața comună a clientului HTTP și a serverului integrat. |
 | **`ApiError`** | Eroarea proiectului, care ține codul HTTP și mesajul. |
 | **APK** | Fișierul de instalare al unei aplicații Android. |
 | **Argument** | Valoarea dată unei funcții sau unei comenzi. |
@@ -24,7 +24,7 @@
 | **Autentificare** | Dovedirea identității. Alegătorul se autentifică semnând un nonce. |
 | **Baby-step giant-step (BSGS)** | Algoritmul care află un număr mic `t` din punctul `t·G`, în ~√t pași. |
 | **Backend** | Partea de server a unui sistem. Aici, `apps/backend`. |
-| **Backend simulat (mock)** | Varianta în memorie a serverului, din `packages/api/src/mock/`. |
+| **Serverul integrat (mock)** | Varianta serverului care rulează în aplicație sau în browser, din `packages/api/src/mock/`, cu datele păstrate pe dispozitiv; pe ecran apare ca „Mod demonstrativ”. Până pe 3 dec. se numea „backend simulat”. |
 | **Base64 / base64url** | Codificare care transformă octeți în litere, cifre și câteva simboluri, ca să poată sta în JSON sau într-o adresă. |
 | **Bază de date** | Programul care păstrează datele organizat. Aici, PostgreSQL. |
 | **Bearer** | Felul în care se trimite un token: antetul `Authorization: Bearer <token>`. |

@@ -1,5 +1,5 @@
-import { NavLink, Outlet } from 'react-router'
-import { apiMode } from '../../api'
+import { Link, NavLink, Outlet } from 'react-router'
+import { server } from '../../api'
 
 export function Layout() {
   return (
@@ -22,10 +22,11 @@ export function Layout() {
             <NavLink to="/comisie">Comisie</NavLink>
             <NavLink to="/despre">Cum funcționează</NavLink>
           </nav>
-          <div className="mode" title={apiMode.kind === 'http' ? apiMode.url : 'Datele se pierd la reîncărcarea paginii'}>
-            {apiMode.kind === 'mock' ? 'Backend simulat' : `API: ${apiMode.url}`}
-            <span className="mode-sep">· ElGamal pe ristretto255</span>
-          </div>
+          {server.kind === 'local' && (
+            <Link to="/despre#demonstratie" className="mode" title="Serverul rulează în acest browser, cu aceleași reguli și aceeași criptografie">
+              Mod demonstrativ
+            </Link>
+          )}
         </div>
       </header>
       <main className="page">

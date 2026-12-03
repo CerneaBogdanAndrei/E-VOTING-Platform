@@ -485,4 +485,57 @@ describe('backend-ul simulat: runda 5 (scrutine pe același buletin, revot, t-di
     b.registrations[0].registrarSignature = null
     assert.equal((await verifyElection(b)).steps.find((s) => s.id === 'credentials')!.status, 'fail')
   })
+
+  it('serverul integrat își păstrează datele între porniri (voturi, înregistrări, cheia HMAC)', { timeout: 120_000 }, async () => {
+    let saved: string | null = null
+    const storage = { load: () => saved, save: (json: string) => void (saved = json) }
+    const first = createMockBackend({ latency: false, seedVoters: { open: 1, tallied: 1 }, storage })
+    const opened = await first.client.getElection('consiliu-aciee-2026')
+    const me = generateCredential()
+    const cnp = (await first.tools.sampleCnp(opened.id))!
+    await first.client.registerOcr(opened.id, { cnp, credentialPubkey: me.publicKey })
+    const receipt = await submitBallot(first.client, opened, me, prepareBallot(opened, me, 0))
+    // salvarea se face după răspuns, pe rând
+    await sleep(50)
+    assert.ok(saved)
+
+    // „aplicația repornește”: același vot pe board, aceeași persoană nu se mai poate înregistra din nou
+    const second = createMockBackend({ latency: false, seedVoters: { open: 1, tallied: 1 }, storage })
+    assert.deepEqual(await verifyOwnBallot(second.client, opened.id, receipt), { status: 'ok', seq: receipt.seq })
+    await assert.rejects(second.client.registerOcr(opened.id, { cnp, credentialPubkey: generateCredential().publicKey }), /a votat deja/)
+    const b = await second.client.getAuditBundle(opened.id)
+    assert.equal((await verifyElection(b)).ok, true)
+
+    // o stare stricată sau din altă versiune nu blochează pornirea: datele se generează din nou
+    saved = '{"version": 0}'
+    const third = createMockBackend({ latency: false, seedVoters: { open: 1, tallied: 1 }, storage })
+    assert.equal((await third.client.getElection(opened.id)).stats.ballots, 1)
+  })
+
+  it('înscrierea deschisă: pe serverul integrat orice CNP valid se poate înregistra', { timeout: 60_000 }, async () => {
+    const strict = createMockBackend({ latency: false, seedVoters: { open: 1, tallied: 1 } })
+    const open = createMockBackend({ latency: false, seedVoters: { open: 1, tallied: 1 }, openEnrollment: true })
+    const pubkey = () => generateCredential().publicKey
+    await assert.rejects(strict.client.registerOcr('consiliu-aciee-2026', { cnp: '5040312170018', credentialPubkey: pubkey() }), status(403))
+    const reg = await open.client.registerOcr('consiliu-aciee-2026', { cnp: '5040312170018', credentialPubkey: pubkey() })
+    assert.equal(reg.trustLevel, 'optic')
+    // un CNP invalid tot se refuză, iar după încheierea votului nu se mai înscrie nimeni
+    await assert.rejects(open.client.registerOcr('consiliu-aciee-2026', { cnp: '5040312170019', credentialPubkey: pubkey() }), status(400))
+    await assert.rejects(open.client.registerOcr('consultare-liga-2026', { cnp: '6050101400015', credentialPubkey: pubkey() }), status(409))
+    const log = await open.client.getAuditLog('consiliu-aciee-2026')
+    assert.ok(log.some((l) => l.action === 'eligible.enroll'))
+  })
+
+  it('demonstrația: votul se încheie și se numără la cerere, cu votul alegătorului inclus', { timeout: 60_000 }, async () => {
+    const { client: api, tools } = createMockBackend({ latency: false, seedVoters: { open: 2, tallied: 1 }, openEnrollment: true })
+    const e = await api.getElection('consiliu-aciee-2026')
+    const me = generateCredential()
+    await api.registerOcr(e.id, { cnp: '5040312170018', credentialPubkey: me.publicKey })
+    await submitBallot(api, e, me, prepareBallot(e, me, 0))
+    const tallied = await tools.closeAndTally(e.id)
+    assert.equal(tallied.status, 'tallied')
+    const result = await api.getResult(e.id)
+    assert.equal(result.totalBallots, 3)
+    await assert.rejects(tools.closeAndTally('senat-udjg-2026'), status(409))
+  })
 })

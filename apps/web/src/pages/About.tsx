@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { resetDemo, server } from '../api'
 
 /** Explicația publică a sistemului, pentru alegători și observatori. */
 export function About() {
@@ -17,13 +18,17 @@ export function About() {
         publică doar Yᵢ = xᵢG. Cheia scrutinului e suma lor:
       </p>
       <span className="formula">Y = Y₁ + Y₂ + … + Yₙ = (x₁ + x₂ + … + xₙ)·G</span>
-      <p>Pentru decriptare e nevoie de toți trustees: niciunul singur nu poate afla nimic.</p>
+      <p>
+        Pentru decriptare e nevoie de toți trustees sau, dacă comisia alege un prag „t din n”, de oricare t dintre ei (cheia se împarte atunci distribuit,
+        Pedersen/Feldman). Niciunul singur nu poate afla nimic.
+      </p>
 
       <h2>2. Înregistrarea</h2>
       <p>
         Alegătorul își scanează buletinul (zona MRZ, citită prin OCR și validată cu cifrele de control) sau citește cipul cărții electronice de identitate prin
-        NFC. La NFC, serverul verifică semnătura statului pe datele cipului (Passive Authentication). Telefonul generează o pereche de chei de credential;
-        serverul leagă cheia publică de HMAC-ul CNP-ului, o singură dată per persoană.
+        NFC, o singură dată, în profilul din aplicație. La NFC, serverul verifică semnătura statului pe datele cipului (Passive Authentication). La fiecare
+        scrutin, telefonul generează o pereche de chei de credential; autoritatea de înregistrare leagă cheia publică de HMAC-ul CNP-ului și o semnează, o
+        singură dată per persoană.
       </p>
 
       <h2>3. Votul</h2>
@@ -61,10 +66,29 @@ export function About() {
         <li>Constrângerea și cumpărarea voturilor: cineva te poate obliga să votezi de față cu el. Helios are aceeași limită.</li>
         <li>Telefonul alegătorului e de încredere; provocarea Benaloh reduce riscul unei aplicații compromise, dar nu îl elimină.</li>
         <li>
-          Serverul controlează și înregistrarea, deci protecția împotriva voturilor false e parțială (soluția completă: autoritate de înregistrare separată, ca
-          în Belenios).
+          Autoritatea de înregistrare și urna pot rula separat, ca în Belenios; dacă aceeași organizație le controlează pe amândouă, protecția împotriva
+          voturilor adăugate de server rămâne parțială.
         </li>
       </ul>
+
+      <h2 id="demonstratie">Modul demonstrativ</h2>
+      {server.kind === 'local' ? (
+        <>
+          <p>
+            Site-ul rulează acum cu serverul integrat: același backend (aceleași reguli și aceeași criptografie) funcționează direct în browser, iar datele se
+            păstrează în acest browser. În caseta de demonstrație din panoul comisiei, trustees și alegătorii de test fac ce ar face CLI-ul trustee și aplicația
+            de telefon. Pentru o instalare reală, site-ul se construiește cu adresa serverului (VITE_API_URL), iar comisia intră cu token-ul ei.
+          </p>
+          <button type="button" className="btn" onClick={resetDemo}>
+            Reîncepe demonstrația (scrutine noi, cu datele de azi)
+          </button>
+        </>
+      ) : (
+        <p>
+          Site-ul e legat de serverul <code>{server.url}</code>. Fără VITE_API_URL, același site pornește în modul demonstrativ, cu serverul integrat în
+          browser.
+        </p>
+      )}
     </article>
   )
 }
