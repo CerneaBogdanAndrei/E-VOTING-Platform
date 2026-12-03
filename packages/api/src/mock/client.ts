@@ -8,6 +8,7 @@ import { parseMrz } from '../identity/mrz.js'
 import { ROOT_ADMIN } from './contract-helpers.js'
 import { clone, randomToken } from './random.js'
 import {
+  cancelElection,
   cast,
   close,
   deleteElection,
@@ -119,6 +120,12 @@ export function createMockClient(ctx: MockContext, run: Run): ApiClient {
         if (s.data.status !== 'open') throw new ApiError(409, 'Scrutinul nu este deschis')
         close(s)
         ctx.log(s, 'comisie', 'election.close', { ballots: s.board.length })
+        return ctx.snapshot(s)
+      }),
+    cancelElection: (id, reason) =>
+      run(() => {
+        const s = ctx.get(id)
+        cancelElection(ctx, s, reason)
         return ctx.snapshot(s)
       }),
     getAuditLog: (id) => run(() => clone(ctx.get(id).audit)),

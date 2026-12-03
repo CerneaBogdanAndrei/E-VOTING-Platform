@@ -45,7 +45,7 @@ export function Home() {
                   {phase ? ` · ${phase}` : ''}
                 </span>
                 <span>
-                  {e.stats.ballots} buletine · participare {percent(e.stats.ballots, e.stats.eligible)}
+                  {e.stats.ballots} buletine · participare {percent(e.stats.voters, e.stats.eligible)}
                 </span>
               </div>
             </Link>

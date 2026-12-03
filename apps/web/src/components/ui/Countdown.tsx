@@ -15,7 +15,7 @@ function useNow(everyMs = 60_000) {
 /** Unde ne aflăm față de intervalul scrutinului: „se închide peste 2 zile”, „începe peste 3 ore”. */
 export function Countdown({ status, opensAt, closesAt }: { status: ElectionStatus; opensAt: string; closesAt: string }) {
   const now = useNow()
-  if (status === 'closed' || status === 'tallied') return null
+  if (status === 'closed' || status === 'tallied' || status === 'cancelled') return null
   const { phase, remainingMs } = intervalPhase(opensAt, closesAt, now)
   let text: string
   if (phase === 'before') text = `Votul începe pe ${formatDateTime(opensAt)}, peste ${formatDuration(remainingMs)}.`

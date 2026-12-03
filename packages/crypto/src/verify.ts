@@ -18,6 +18,8 @@ export interface AuditBundle {
     /** Dacă sunt date, fiecare buletin trebuie primit în acest interval. */
     opensAt?: string
     closesAt?: string
+    /** `cancelled`: scrutin anulat, fără rezultat (agregatul și decriptarea apar ca sărite, cu motivul). */
+    status?: string
   }
   /** Credentialele înregistrate (doar cheile publice, fără nicio legătură cu identitatea). */
   registrations: { credentialPubkey: string }[]
@@ -216,9 +218,12 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
   } catch (err) {
     fail(aggregateStep, 'board', err instanceof Error ? err.message : String(err))
   }
+  const cancelled = election.status === 'cancelled'
   if (!published) {
     aggregateStep.status = aggregateStep.status === 'fail' ? 'fail' : 'skipped'
-    aggregateStep.details.push('Agregatul nu a fost publicat încă (votul nu e închis)')
+    aggregateStep.details.push(
+      cancelled ? 'Scrutinul a fost anulat înainte de închidere: nu există agregat' : 'Agregatul nu a fost publicat încă (votul nu e închis)',
+    )
   } else if (recomputed) {
     if (published.length !== n) fail(aggregateStep, 'agregat', `Se așteaptă ${n} criptotexte agregate`)
     else
@@ -235,7 +240,7 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
   const result = bundle.result
   if (!published || !bundle.tally || !result) {
     dec.status = 'skipped'
-    dec.details.push('Rezultatul nu a fost publicat încă')
+    dec.details.push(cancelled ? 'Scrutinul a fost anulat: nu se decriptează și nu se publică rezultat' : 'Rezultatul nu a fost publicat încă')
   } else if (aggregateStep.status === 'fail') {
     fail(dec, 'agregat', 'Rezultatul nu poate fi verificat pe un agregat greșit')
   } else {

@@ -15,6 +15,7 @@ import {
   type Registration,
   type TrusteeToken,
 } from './contract-helpers.js'
+import { DEFAULT_QUORUM, parseQuorum } from '../quorum.js'
 import { clone, mulberry32, randomToken } from './random.js'
 
 export interface ElectionState {
@@ -100,7 +101,12 @@ export function createMockContext(): MockContext {
     snapshot(s) {
       return clone({
         ...s.data,
-        stats: { eligible: s.eligible.size, registered: s.registrations.size, ballots: s.board.length },
+        stats: {
+          eligible: s.eligible.size,
+          registered: s.registrations.size,
+          ballots: s.board.length,
+          voters: new Set(s.board.map((e) => e.credentialPubkey)).size,
+        },
       })
     },
     log(s, actor, action, payload = null) {
@@ -116,6 +122,8 @@ export function createMockContext(): MockContext {
           closesAt: input.closesAt,
           publicKey: null,
           requireNfc: input.requireNfc === true,
+          quorum: input.quorum === undefined ? { ...DEFAULT_QUORUM } : parseQuorum(input.quorum),
+          cancellation: null,
           candidates: buildCandidates(id, input.candidates, input.allowBlank),
           trustees: input.trustees.map((t, i) => ({
             id: `${id}-t${i + 1}`,

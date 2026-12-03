@@ -9,6 +9,13 @@ export type VoterRoute = '/scrutin/[id]/inregistrare' | '/scrutin/[id]/vot' | '/
 /** Butonul principal al paginii scrutinului: ce poate face alegătorul acum. */
 export function PrimaryAction({ election: e, session, go }: { election: Election; session: VoterSession; go: (route: VoterRoute) => void }) {
   const canRegister = e.status === 'draft' || e.status === 'open'
+  if (e.cancellation)
+    return (
+      <View style={{ gap: 10 }}>
+        <Notice tone="bad" text={`Scrutinul a fost anulat de comisie. Motivul: ${e.cancellation.reason}. Nu se publică rezultat.`} />
+        {session.receipt && <Button title="Verifică votul pe board" variant="secondary" onPress={() => go('/scrutin/[id]/verifica')} />}
+      </View>
+    )
   if (session.receipt) return <Button title="Verifică votul pe board" onPress={() => go('/scrutin/[id]/verifica')} />
   if (!session.registration && canRegister) return <Button title="Înregistrează-te" onPress={() => go('/scrutin/[id]/inregistrare')} />
   if (session.registration && e.status === 'open') return <Button title="Votează" onPress={() => go('/scrutin/[id]/vot')} />

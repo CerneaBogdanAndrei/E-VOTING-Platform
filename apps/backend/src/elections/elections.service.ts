@@ -3,8 +3,12 @@
 
 import { ConflictException, Inject, Injectable, Logger } from '@nestjs/common'
 import {
+  ApiError,
+  DEFAULT_QUORUM,
   parseCnpList,
+  parseQuorum,
   plural,
+  type Quorum,
   type AdminIdentity,
   type BoardEntry,
   type CreateElectionInput,
@@ -39,6 +43,15 @@ function parseCandidates(value: unknown) {
   return candidates
 }
 
+/** Cvorumul primit de la comisie, cu eroarea 400 a serverului. */
+function quorumOf(value: unknown): Quorum {
+  try {
+    return parseQuorum(value)
+  } catch (err) {
+    throw bad(err instanceof ApiError ? err.message : 'Cvorum invalid')
+  }
+}
+
 @Injectable()
 export class ElectionsService {
   private readonly logger = new Logger('Elections')
@@ -64,17 +77,15 @@ export class ElectionsService {
     if (trustees.length < 1) throw bad('Este necesar cel puțin un trustee')
     const allowBlank = input.allowBlank === true
     const requireNfc = input.requireNfc === true
+    const quorum = input.quorum === undefined ? DEFAULT_QUORUM : quorumOf(input.quorum)
 
     const id = `${slug(title)}-${randomToken(3)}`
     const tokens = trustees.map((t, i) => ({ trusteeId: `${id}-t${i + 1}`, name: t.name, token: randomToken() }))
     await this.db.transaction(async (client) => {
-      await client.query('INSERT INTO elections (id, title, opens_at, closes_at, require_nfc) VALUES ($1, $2, $3, $4, $5)', [
-        id,
-        title,
-        opensAt,
-        closesAt,
-        requireNfc,
-      ])
+      await client.query(
+        'INSERT INTO elections (id, title, opens_at, closes_at, require_nfc, quorum_numerator, quorum_denominator) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+        [id, title, opensAt, closesAt, requireNfc, quorum.numerator, quorum.denominator],
+      )
       await this.insertCandidates(client, id, candidates, allowBlank)
       for (const [i, t] of tokens.entries()) {
         // doar hash-ul token-ului intră în bază
@@ -90,7 +101,7 @@ export class ElectionsService {
         adminActor(by),
         'election.create',
         id,
-        { title, candidates: candidates.length, allowBlank, requireNfc, trustees: trustees.length },
+        { title, candidates: candidates.length, allowBlank, requireNfc, quorum, trustees: trustees.length },
         client,
       )
     })
@@ -110,7 +121,7 @@ export class ElectionsService {
     }
   }
 
-  /** Doar în `draft`: titlul, intervalul, candidații, votul alb și „doar NFC”. Trustees rămân (au token-uri emise). */
+  /** Doar în `draft`: titlul, intervalul, candidații, votul alb, „doar NFC” și cvorumul. Trustees rămân (au token-uri emise). */
   async update(id: string, body: unknown, by: AdminIdentity): Promise<Election> {
     const input = obj(body, 'scrutin') as UpdateElectionInput
     await this.db.transaction(async (client) => {
@@ -121,9 +132,11 @@ export class ElectionsService {
       const closesAt = input.closesAt === undefined ? e.closes_at : isoDate(input.closesAt, 'Închiderea')
       if (closesAt <= opensAt) throw bad('Închiderea trebuie să fie după deschidere')
       const requireNfc = input.requireNfc === undefined ? null : input.requireNfc === true
+      const quorum = input.quorum === undefined ? null : quorumOf(input.quorum)
       await client.query(
-        'UPDATE elections SET title = COALESCE($2, title), opens_at = $3, closes_at = $4, require_nfc = COALESCE($5, require_nfc) WHERE id = $1',
-        [id, title ?? null, opensAt, closesAt, requireNfc],
+        `UPDATE elections SET title = COALESCE($2, title), opens_at = $3, closes_at = $4, require_nfc = COALESCE($5, require_nfc),
+           quorum_numerator = COALESCE($6, quorum_numerator), quorum_denominator = COALESCE($7, quorum_denominator) WHERE id = $1`,
+        [id, title ?? null, opensAt, closesAt, requireNfc, quorum?.numerator ?? null, quorum?.denominator ?? null],
       )
       if (input.candidates !== undefined || input.allowBlank !== undefined) {
         const current = await client.query<{ name: string; description: string; kind: string }>(
@@ -266,6 +279,28 @@ export class ElectionsService {
       await client.query("UPDATE elections SET status = 'closed', aggregate = $2 WHERE id = $1", [id, JSON.stringify(aggregate)])
       const head = await this.elections.head(id, client)
       await this.audit.log(actor, 'election.close', id, { ballots: ballots.rowCount, head: head.seq ? head : null, ...extra }, client)
+    })
+    return this.elections.get(id)
+  }
+
+  /**
+   * Anularea (de exemplu o eroare descoperită în timpul votului): doar cu votul deschis sau închis, înainte de
+   * rezultat. Nu se mai votează, nu se decriptează și nu se publică rezultat; board-ul și înregistrările rămân publice,
+   * ca anularea să poată fi verificată. Motivul e obligatoriu și apare public și în jurnal. Starea nu se mai schimbă.
+   */
+  async cancel(id: string, body: unknown, by: AdminIdentity): Promise<Election> {
+    const reason = str(obj(body, 'anularea').reason, 'Motivul anulării', { max: 500 })
+    if (reason.length < 5) throw bad('Motivul anulării trebuie explicat (cel puțin 5 caractere)')
+    await this.db.transaction(async (client) => {
+      const e = await this.elections.lock(client, id)
+      if (e.status !== 'open' && e.status !== 'closed') {
+        throw new ConflictException(
+          e.status === 'draft' ? 'Un scrutin în configurare nu se anulează: se modifică sau se șterge' : 'Scrutinul nu mai poate fi anulat',
+        )
+      }
+      await client.query("UPDATE elections SET status = 'cancelled', cancelled_at = now(), cancel_reason = $2 WHERE id = $1", [id, reason])
+      const head = await this.elections.head(id, client)
+      await this.audit.log(adminActor(by), 'election.cancel', id, { reason, from: e.status, head: head.seq ? head : null }, client)
     })
     return this.elections.get(id)
   }

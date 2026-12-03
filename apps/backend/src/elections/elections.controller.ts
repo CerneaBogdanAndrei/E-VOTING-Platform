@@ -140,6 +140,14 @@ export class ElectionsController {
     return this.commission.close(id, adminActor(admin))
   }
 
+  /** Anularea, cu motivul în corp: { reason }. */
+  @Post(':id/cancel')
+  @HttpCode(200)
+  @UseGuards(CommissionGuard)
+  cancel(@Param('id') id: string, @Body() body: unknown, @Admin() admin: AdminIdentity) {
+    return this.commission.cancel(id, body, admin)
+  }
+
   @Get(':id/audit-log')
   @UseGuards(AdminGuard)
   auditLog(@Param('id') id: string) {

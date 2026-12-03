@@ -56,7 +56,7 @@ export default function ElectionScreen() {
       {e.status === 'tallied' ? <ResultCard election={e} /> : <CandidateList election={e} />}
 
       <Text style={styles.footer}>
-        {e.stats.ballots} buletine pe board din {e.stats.eligible} alegători eligibili ({percent(e.stats.ballots, e.stats.eligible)}).
+        {e.stats.ballots} buletine pe board, de la {e.stats.voters} din {e.stats.eligible} alegători eligibili ({percent(e.stats.voters, e.stats.eligible)}).
       </Text>
     </Screen>
   )

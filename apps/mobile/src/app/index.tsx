@@ -8,7 +8,7 @@ import { colors } from '../lib/theme'
 import { useAsync } from '../lib/useAsync'
 
 // Scrutinele la care se poate face ceva apar primele.
-const ORDER = { open: 0, draft: 1, tallied: 2, closed: 3 }
+const ORDER = { open: 0, draft: 1, tallied: 2, closed: 3, cancelled: 4 }
 
 export default function ElectionsScreen() {
   const { data, error, loading, reload } = useAsync(() => api.listElections(), [])

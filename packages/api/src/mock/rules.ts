@@ -26,6 +26,7 @@ import {
   type UpdateElectionInput,
 } from '../contract/index.js'
 import { plural } from '../format.js'
+import { parseQuorum } from '../quorum.js'
 import { isValidCnp, parseCnpList } from '../identity/cnp.js'
 import { electionParams, prepareBallot } from '../voter.js'
 import { pickWeighted } from './random.js'
@@ -57,6 +58,7 @@ export function updateElection(ctx: MockContext, s: ElectionState, input: Update
   s.data.opensAt = opensAt
   s.data.closesAt = closesAt
   if (input.requireNfc !== undefined) s.data.requireNfc = input.requireNfc === true
+  if (input.quorum !== undefined) s.data.quorum = parseQuorum(input.quorum)
   ctx.log(s, 'comisie', 'election.update', { title, candidates: s.data.candidates.length, requireNfc: s.data.requireNfc })
 }
 
@@ -73,6 +75,22 @@ export function openElection(ctx: MockContext, s: ElectionState, now = Date.now(
   if (new Date(s.data.closesAt).getTime() <= now) throw new ApiError(409, 'Data închiderii a trecut deja; modifică intervalul scrutinului')
   s.data.status = 'open'
   ctx.log(s, 'comisie', 'election.open')
+}
+
+/** Anularea, ca pe serverul real: doar deschis sau închis, cu motiv; starea nu se mai schimbă. */
+export function cancelElection(ctx: MockContext, s: ElectionState, reason: string) {
+  const why = reason.trim()
+  if (why.length < 5) throw new ApiError(400, 'Motivul anulării trebuie explicat (cel puțin 5 caractere)')
+  if (s.data.status !== 'open' && s.data.status !== 'closed') {
+    throw new ApiError(
+      409,
+      s.data.status === 'draft' ? 'Un scrutin în configurare nu se anulează: se modifică sau se șterge' : 'Scrutinul nu mai poate fi anulat',
+    )
+  }
+  const from = s.data.status
+  s.data.status = 'cancelled'
+  s.data.cancellation = { at: new Date().toISOString(), reason: why.slice(0, 500) }
+  ctx.log(s, 'comisie', 'election.cancel', { reason: s.data.cancellation.reason, from })
 }
 
 /** Ce face serverul la closesAt, fără intervenția comisiei. */

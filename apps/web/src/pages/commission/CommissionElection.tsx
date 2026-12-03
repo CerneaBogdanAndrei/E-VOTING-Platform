@@ -1,13 +1,13 @@
-// Pagina unui scrutin pentru comisie: starea, acțiunile (deschide/închide/modifică/șterge), trustees,
+// Pagina unui scrutin pentru comisie: starea, acțiunile (deschide/închide/anulează/modifică/șterge), trustees,
 // candidații, importul eligibililor, hash-ul de publicat independent și jurnalul.
 // Bucățile mari sunt în ./parts.
 
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { api, mockTools, type TrusteeToken } from '../../api'
+import { api, mockTools, quorumLabel, quorumState, type TrusteeToken } from '../../api'
 import { canEdit, useAdmin } from '../../api/admin'
 import { Countdown, ErrorBox, Hash, Loading, Message, Stat, StatusBadge, type MessageKind } from '../../components/ui'
-import { candidateLabel, formatInterval, percent, plural } from '../../lib/format'
+import { candidateLabel, formatFullDateTime, formatInterval, percent, plural } from '../../lib/format'
 import { forgetTrusteeTokens, loadTrusteeTokens, saveTrusteeTokens } from '../../lib/trusteeTokens'
 import { useAsync } from '../../lib/useAsync'
 import { AuditLog } from './parts/AuditLog'
@@ -16,9 +16,6 @@ import { EligibleImport } from './parts/EligibleImport'
 import { MockToolsPanel } from './parts/MockToolsPanel'
 import { Steps } from './parts/Steps'
 import { TrusteeTokens } from './parts/TrusteeTokens'
-
-/** Cvorumul afișat orientativ: o treime din eligibili plus unu. */
-const quorumFor = (eligible: number) => Math.floor(eligible / 3) + 1
 
 export function CommissionElection() {
   const { id = '' } = useParams()
@@ -45,6 +42,8 @@ export function CommissionElection() {
   const [confirmDelete, setConfirmDelete] = useState(false)
   // închiderea e ireversibilă (agregatul se publică, nu se mai poate vota), deci cere confirmare, ca ștergerea
   const [confirmClose, setConfirmClose] = useState(false)
+  // anularea: tot ireversibilă, cu motivul scris de comisie (apare public și în jurnal)
+  const [cancelReason, setCancelReason] = useState<string>()
 
   /** Rulează o acțiune, afișează rezultatul și reîncarcă scrutinul. */
   const act = async (name: string, fn: () => Promise<unknown>, ok?: (value: unknown) => string) => {
@@ -78,7 +77,8 @@ export function CommissionElection() {
   const e = election.data!
   const editable = canEdit(admin)
   const keysMissing = e.trustees.filter((t) => !t.publicKeyShare).length
-  const quorum = quorumFor(e.stats.eligible)
+  const quorum = quorumState(e)
+  const cancellable = editable && (e.status === 'open' || e.status === 'closed')
 
   return (
     <>
@@ -164,11 +164,62 @@ export function CommissionElection() {
               </button>
             </>
           )}
+          {cancellable && cancelReason === undefined && !confirmClose && (
+            <button type="button" className="btn" disabled={!!busy} onClick={() => setCancelReason('')}>
+              Anulează scrutinul
+            </button>
+          )}
         </div>
       </div>
 
+      {cancellable && cancelReason !== undefined && (
+        <form
+          className="card card-danger"
+          onSubmit={(ev) => {
+            ev.preventDefault()
+            act(
+              'cancel',
+              () => api.cancelElection(e.id, cancelReason),
+              () => 'Scrutinul a fost anulat. Nu se mai votează și nu se publică rezultat.',
+            ).finally(() => setCancelReason(undefined))
+          }}
+        >
+          <h3>Anularea scrutinului</h3>
+          <p className="hint">
+            Anularea e definitivă: votul se oprește, buletinele nu se mai decriptează și nu se publică rezultat. Board-ul și înregistrările rămân publice, ca
+            oricine să vadă ce s-a anulat. Motivul apare pe pagina publică, în procesul-verbal și în jurnal.
+          </p>
+          <label className="field">
+            <span>Motivul anulării</span>
+            <textarea
+              className="input"
+              rows={2}
+              maxLength={500}
+              value={cancelReason}
+              onChange={(ev) => setCancelReason(ev.target.value)}
+              placeholder="ex. Lista de candidați conținea o eroare"
+              required
+            />
+          </label>
+          <div className="row gap-s">
+            <button className="btn btn-danger" disabled={!!busy || cancelReason.trim().length < 5}>
+              Da, anulează definitiv
+            </button>
+            <button type="button" className="btn" onClick={() => setCancelReason(undefined)}>
+              Nu
+            </button>
+          </div>
+        </form>
+      )}
+
       {!editable && <Message kind="warn">Ești observator: vezi tot, dar nu poți schimba nimic.</Message>}
       {message && <Message kind={message.kind}>{message.text}</Message>}
+
+      {e.cancellation && (
+        <Message kind="bad">
+          Scrutin anulat pe {formatFullDateTime(e.cancellation.at)}. Motivul: {e.cancellation.reason}
+        </Message>
+      )}
 
       <Steps election={e} />
 
@@ -177,8 +228,20 @@ export function CommissionElection() {
       <div className="stats">
         <Stat label="Eligibili" value={e.stats.eligible} />
         <Stat label="Înregistrați" value={e.stats.registered} hint={percent(e.stats.registered, e.stats.eligible)} />
-        <Stat label="Buletine" value={e.stats.ballots} hint={`participare ${percent(e.stats.ballots, e.stats.eligible)}`} />
-        <Stat label="Cvorum (1/3 + 1)" value={quorum} hint={e.stats.ballots >= quorum ? 'atins' : `mai trebuie ${quorum - e.stats.ballots}`} />
+        <Stat
+          label="Au votat"
+          value={e.stats.voters}
+          hint={`participare ${percent(e.stats.voters, e.stats.eligible)}${e.stats.ballots > e.stats.voters ? ` · ${plural(e.stats.ballots, 'buletin', 'buletine')}` : ''}`}
+        />
+        {e.quorum.numerator > 0 ? (
+          <Stat
+            label={`Cvorum (${quorumLabel(e.quorum)})`}
+            value={quorum.required}
+            hint={quorum.reached ? 'atins' : `mai trebuie ${quorum.missing}`}
+          />
+        ) : (
+          <Stat label="Cvorum" value="—" hint="fără cvorum" />
+        )}
       </div>
 
       <div className="grid-2">

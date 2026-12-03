@@ -75,6 +75,8 @@ export class ElectionsRepository {
       closesAt: r.closes_at.toISOString(),
       publicKey: r.public_key,
       requireNfc: r.require_nfc,
+      quorum: { numerator: r.quorum_numerator, denominator: r.quorum_denominator },
+      cancellation: r.cancelled_at && r.cancel_reason ? { at: r.cancelled_at.toISOString(), reason: r.cancel_reason } : null,
       candidates: candidates.rows.filter((c) => c.election_id === r.id).map(toCandidate),
       trustees: trustees.rows
         .filter((t) => t.election_id === r.id)
@@ -85,7 +87,7 @@ export class ElectionsRepository {
           keyProof: t.key_proof,
           partialDecryptionSubmitted: t.submitted,
         })),
-      stats: { eligible: Number(r.eligible), registered: Number(r.registered), ballots: Number(r.ballots) },
+      stats: { eligible: Number(r.eligible), registered: Number(r.registered), ballots: Number(r.ballots), voters: Number(r.voters) },
     }))
   }
 

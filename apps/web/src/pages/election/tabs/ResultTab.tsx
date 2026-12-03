@@ -7,6 +7,13 @@ import { useAsync } from '../../../lib/useAsync'
 export function ResultTab({ election }: { election: Election }) {
   const result = useAsync(() => (election.status === 'tallied' ? api.getResult(election.id) : Promise.resolve(null)), [election.id, election.status])
 
+  if (election.status === 'cancelled') {
+    return (
+      <section className="section">
+        <div className="state">Scrutinul a fost anulat: buletinele nu se decriptează și nu există rezultat.</div>
+      </section>
+    )
+  }
   if (election.status !== 'tallied') {
     return (
       <section className="section">

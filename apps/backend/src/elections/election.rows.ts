@@ -11,10 +11,15 @@ export interface ElectionRow {
   closes_at: Date
   public_key: string | null
   require_nfc: boolean
+  quorum_numerator: number
+  quorum_denominator: number
+  cancelled_at: Date | null
+  cancel_reason: string | null
   aggregate: TallyInfo['aggregate']
   eligible: string
   registered: string
   ballots: string
+  voters: string
 }
 
 export interface CandidateRow {
@@ -60,9 +65,11 @@ export interface ResultRow {
 /** Scrutinul cu statisticile lui, calculate în aceeași interogare. */
 export const ELECTION_SELECT = `
   SELECT e.id, e.title, e.status, e.opens_at, e.closes_at, e.public_key, e.require_nfc, e.aggregate,
+    e.quorum_numerator, e.quorum_denominator, e.cancelled_at, e.cancel_reason,
     (SELECT count(*) FROM eligible_voters v WHERE v.election_id = e.id) AS eligible,
     (SELECT count(*) FROM registrations r WHERE r.election_id = e.id) AS registered,
-    (SELECT count(*) FROM ballots b WHERE b.election_id = e.id) AS ballots
+    (SELECT count(*) FROM ballots b WHERE b.election_id = e.id) AS ballots,
+    (SELECT count(DISTINCT b.credential_pubkey) FROM ballots b WHERE b.election_id = e.id) AS voters
   FROM elections e`
 
 export const toCandidate = (c: CandidateRow): Candidate => ({ id: c.id, name: c.name, description: c.description, position: c.position, kind: c.kind })

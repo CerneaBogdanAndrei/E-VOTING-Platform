@@ -5,14 +5,11 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { verifyElection, type VerificationReport } from '@evoting/crypto'
-import { api, type BoardHead, type ElectionResult, type PublicRegistration } from '../../api'
+import { api, quorumLabel, quorumState, type BoardHead, type ElectionResult, type PublicRegistration } from '../../api'
 import { ErrorBox, Loading } from '../../components/ui'
 import { candidateLabel, decimal, formatFullDateTime, percent, plural, statusLabel } from '../../lib/format'
 import { useAsync } from '../../lib/useAsync'
 import { browserThreads, createBrowserWork, workersAvailable } from '../../lib/verify-workers'
-
-/** Cvorumul afișat orientativ, ca în panoul comisiei: o treime din eligibili plus unu. */
-const quorumFor = (eligible: number) => Math.floor(eligible / 3) + 1
 
 interface Extra {
   registrations: PublicRegistration[]
@@ -66,7 +63,7 @@ export function ProcesVerbal() {
   // înregistrații și împărțirea lor pe metode vin din aceeași listă, deci se adună mereu corect
   const registered = registrations.length
   const nfc = registrations.filter((r) => r.method === 'nfc').length
-  const quorum = quorumFor(e.stats.eligible)
+  const quorum = quorumState(e)
   const rows = result ? e.candidates.map((c) => ({ c, votes: result.counts.find((x) => x.candidateId === c.id)?.votes ?? 0 })) : []
 
   return (
@@ -99,6 +96,14 @@ export function ProcesVerbal() {
               <th>Starea</th>
               <td>{statusLabel[e.status]}</td>
             </tr>
+            {e.cancellation && (
+              <tr>
+                <th>Anularea</th>
+                <td>
+                  {formatFullDateTime(e.cancellation.at)}. Motivul: {e.cancellation.reason}
+                </td>
+              </tr>
+            )}
             <tr>
               <th>Intervalul de vot</th>
               <td>
@@ -146,14 +151,16 @@ export function ProcesVerbal() {
               <td className="num">{e.stats.ballots}</td>
             </tr>
             <tr>
-              <th>Participare</th>
-              <td className="num">{percent(e.stats.ballots, e.stats.eligible)}</td>
+              <th>Alegători care au votat</th>
+              <td className="num">{e.stats.voters}</td>
             </tr>
             <tr>
-              <th>Cvorum orientativ (1/3 + 1)</th>
-              <td className="num">
-                {quorum} · {e.stats.ballots >= quorum ? 'atins' : 'neatins'}
-              </td>
+              <th>Participare</th>
+              <td className="num">{percent(e.stats.voters, e.stats.eligible)}</td>
+            </tr>
+            <tr>
+              <th>Cvorum ({quorumLabel(e.quorum)})</th>
+              <td className="num">{e.quorum.numerator > 0 ? `${quorum.required} · ${quorum.reached ? 'atins' : 'neatins'}` : '—'}</td>
             </tr>
           </tbody>
         </table>
@@ -192,7 +199,11 @@ export function ProcesVerbal() {
             </p>
           </>
         ) : (
-          <p className="hint">Rezultatul nu a fost publicat încă: apare după închiderea votului și decriptarea de către toți trustees.</p>
+          <p className="hint">
+            {e.status === 'cancelled'
+              ? 'Scrutinul a fost anulat: buletinele nu se decriptează și nu există rezultat.'
+              : 'Rezultatul nu a fost publicat încă: apare după închiderea votului și decriptarea de către toți trustees.'}
+          </p>
         )}
       </section>
 

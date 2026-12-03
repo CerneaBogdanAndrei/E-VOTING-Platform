@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import type { CreateElectionInput, Election } from '../../api'
+import { DEFAULT_QUORUM, QUORUM_PRESETS, sameQuorum, type CreateElectionInput, type Election } from '../../api'
 
 interface Row {
   key: number
@@ -46,6 +46,8 @@ export function ElectionForm({
   )
   const [allowBlank, setAllowBlank] = useState(() => initial?.candidates.some((c) => c.kind === 'blank') ?? false)
   const [requireNfc, setRequireNfc] = useState(() => initial?.requireNfc ?? false)
+  // indexul din QUORUM_PRESETS; un cvorum setat altfel (din API) rămâne neschimbat cât timp nu se alege altul
+  const [quorumIndex, setQuorumIndex] = useState(() => QUORUM_PRESETS.findIndex((p) => sameQuorum(p.quorum, initial?.quorum ?? DEFAULT_QUORUM)))
   const [trustees, setTrustees] = useState<Row[]>([row('Comisia electorală'), row('Observatori independenți'), row('Reprezentanții candidaților')])
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
@@ -72,6 +74,7 @@ export function ElectionForm({
         trustees: trustees.filter((t) => t.name.trim()).map((t) => ({ name: t.name.trim() })),
         allowBlank,
         requireNfc,
+        ...(quorumIndex >= 0 ? { quorum: QUORUM_PRESETS[quorumIndex].quorum } : {}),
       })
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -158,6 +161,25 @@ export function ElectionForm({
         <p className="hint">
           Scanarea optică (OCR) merge cu orice carte de identitate, dar acceptă orice MRZ cu cifre de control corecte, inclusiv unul printat. Citirea cipului
           (NFC) verifică semnătura statului (Passive Authentication), deci nu poate fi falsificată, dar cere o carte electronică (CEI) și un telefon cu NFC.
+        </p>
+      </div>
+
+      <div className="card">
+        <h3>Cvorum</h3>
+        <label className="field">
+          <span>Câți alegători trebuie să voteze ca scrutinul să fie valid</span>
+          <select className="input" value={quorumIndex} onChange={(e) => setQuorumIndex(Number(e.target.value))}>
+            {quorumIndex < 0 && <option value={-1}>Setarea actuală ({initial ? `${initial.quorum.numerator}/${initial.quorum.denominator} + 1` : ''})</option>}
+            {QUORUM_PRESETS.map((p, i) => (
+              <option key={p.label} value={i}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="hint">
+          Se socotește din alegătorii eligibili și se compară cu numărul celor care au votat. Apare în panoul comisiei, pe pagina publică și în procesul-verbal
+          („atins” sau „neatins”); ce urmează dacă nu e atins decide comisia, după regulamentul ei.
         </p>
       </div>
 

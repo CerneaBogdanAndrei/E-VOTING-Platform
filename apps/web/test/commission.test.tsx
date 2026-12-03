@@ -93,7 +93,7 @@ describe('panoul comisiei', () => {
     expect(outcome.textContent).toContain('nu erau în listă: 1')
     expect(outcome.textContent).toContain('păstrați pentru că au votat deja: 1')
     expect(outcome.textContent).toContain('invalide: 1 (linia 4)')
-    expect((await api.getElection(e.id)).stats).toEqual({ eligible: 2, registered: 1, ballots: 1 })
+    expect((await api.getElection(e.id)).stats).toEqual({ eligible: 2, registered: 1, ballots: 1, voters: 1 })
   })
 
   it('„Modifică scrutinul” salvează și bifa „doar NFC” (înainte se pierdea la salvare)', async () => {

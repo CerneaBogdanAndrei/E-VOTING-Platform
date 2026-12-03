@@ -26,3 +26,4 @@ export {
   type OwnBallotCheck,
 } from './voter.js'
 export * from './format.js'
+export { DEFAULT_QUORUM, QUORUM_PRESETS, parseQuorum, quorumLabel, quorumRequired, quorumState, sameQuorum } from './quorum.js'

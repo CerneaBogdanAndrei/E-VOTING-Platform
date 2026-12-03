@@ -10,6 +10,8 @@ import {
   createMockBackend,
   dg1FromMrz,
   prepareBallot,
+  quorumRequired,
+  quorumState,
   recoverReceipt,
   submitBallot,
   verifyOwnBallot,
@@ -196,7 +198,7 @@ describe('backend-ul simulat, cu criptografie reală', () => {
     await submitBallot(api, opened, voter, prepareBallot(opened, voter, 0))
     const result = await api.removeEligible(election.id, '5040312170018\n6050101400015\n1960101400011\n2900101400014\n123')
     assert.deepEqual({ ...result, invalid: result.invalid.length }, { removed: 2, registrationsRemoved: 1, notFound: 1, voted: 1, invalid: 1 })
-    assert.deepEqual((await api.getElection(election.id)).stats, { eligible: 1, registered: 1, ballots: 1 })
+    assert.deepEqual((await api.getElection(election.id)).stats, { eligible: 1, registered: 1, ballots: 1, voters: 1 })
     await assert.rejects(submitBallot(api, opened, waiting, prepareBallot(opened, waiting, 1)), status(403))
     await api.closeElection(election.id)
     await assert.rejects(api.removeEligible(election.id, '5040312170018'), status(409))
@@ -217,6 +219,53 @@ describe('backend-ul simulat, cu criptografie reală', () => {
     const regs = await api.getRegistrations(election.id)
     assert.equal(regs.length, 3)
     assert.ok(regs.every((r) => r.method === 'nfc'))
+  })
+
+  it('cvorumul e o setare a scrutinului; anularea oprește votul și numărarea, iar verificatorul o arată', { timeout: 60_000 }, async () => {
+    const { client: api, tools } = createMockBackend({ latency: false, seedVoters: { open: 1, tallied: 1 } })
+    // implicit o treime + 1, ca înainte
+    assert.deepEqual((await api.createElection(input())).election.quorum, { numerator: 1, denominator: 3 })
+    await assert.rejects(api.createElection(input({ quorum: { numerator: 3, denominator: 2 } })), status(400))
+    const { election } = await api.createElection(input({ quorum: { numerator: 1, denominator: 2 } }))
+    assert.deepEqual(election.quorum, { numerator: 1, denominator: 2 })
+    assert.deepEqual((await api.updateElection(election.id, { quorum: { numerator: 0, denominator: 1 } })).quorum, { numerator: 0, denominator: 1 })
+    await api.updateElection(election.id, { quorum: { numerator: 1, denominator: 2 } })
+    assert.deepEqual(
+      [
+        quorumRequired({ numerator: 1, denominator: 2 }, 4),
+        quorumRequired({ numerator: 1, denominator: 3 }, 3),
+        quorumRequired({ numerator: 0, denominator: 1 }, 9),
+      ],
+      [3, 2, 0],
+    )
+
+    await tools.simulateTrusteeKeys(election.id)
+    await api.importEligible(election.id, '5040312170018\n6050101400015\n1960101400011\n1960101400017')
+    await assert.rejects(api.cancelElection(election.id, 'motiv suficient'), status(409))
+    const opened = await api.openElection(election.id)
+    const v = generateCredential()
+    await api.registerOcr(election.id, { cnp: '5040312170018', credentialPubkey: v.publicKey })
+    await submitBallot(api, opened, v, prepareBallot(opened, v, 0))
+    const during = await api.getElection(election.id)
+    // 3 eligibili (al patrulea CNP e invalid): jumătate + 1 = 2
+    assert.deepEqual(quorumState(during), { required: 2, voters: 1, reached: false, missing: 1 })
+
+    await assert.rejects(api.cancelElection(election.id, 'nu'), status(400))
+    const cancelled = await api.cancelElection(election.id, 'Lista de candidați avea o greșeală')
+    assert.equal(cancelled.status, 'cancelled')
+    assert.equal(cancelled.cancellation?.reason, 'Lista de candidați avea o greșeală')
+    await assert.rejects(api.cancelElection(election.id, 'încă o dată'), status(409))
+    await assert.rejects(api.closeElection(election.id), status(409))
+    const w = generateCredential()
+    await assert.rejects(api.registerOcr(election.id, { cnp: '6050101400015', credentialPubkey: w.publicKey }), status(409))
+    await assert.rejects(submitBallot(api, opened, v, prepareBallot(opened, v, 1)), status(409))
+    assert.ok((await api.getAuditLog(election.id)).some((x) => x.action === 'election.cancel'))
+
+    // board-ul rămâne public și verificabil; agregatul și rezultatul apar ca „sărite”, cu motivul
+    const b = await api.getAuditBundle(election.id)
+    const report = await verifyElection({ election: b.election, registrations: b.registrations, board: b.board, tally: b.tally, result: b.result })
+    assert.equal(report.ok, true)
+    assert.match(report.steps.find((s) => s.id === 'aggregate')?.details.join(' ') ?? '', /anulat/)
   })
 
   it('votul e refuzat în afara intervalului, iar la closesAt serverul închide singur', { timeout: 60_000 }, async () => {
