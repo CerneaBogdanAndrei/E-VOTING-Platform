@@ -1,4 +1,4 @@
-import { apiMode, type Election, type TrusteeToken } from '../../../api'
+import { server, type Election, type TrusteeToken } from '../../../api'
 import { keygenCommand, tokensFile } from '../../../lib/trusteeTokens'
 
 /**
@@ -6,7 +6,7 @@ import { keygenCommand, tokensFile } from '../../../lib/trusteeTokens'
  * pagina le ține în acest tab (și după reîncărcare) până când comisia confirmă că le-a transmis.
  */
 export function TrusteeTokens({ election, tokens, onDone }: { election: Election; tokens: TrusteeToken[]; onDone: () => void }) {
-  const base = apiMode.kind === 'http' ? apiMode.url : 'http://localhost:3000'
+  const base = server.kind === 'remote' ? server.url : 'http://localhost:3000'
 
   const download = () => {
     const url = URL.createObjectURL(new Blob([tokensFile(base, election.id, election.title, tokens)], { type: 'text/plain;charset=utf-8' }))
@@ -24,7 +24,7 @@ export function TrusteeTokens({ election, tokens, onDone }: { election: Election
         Serverul păstrează doar hash-ul lor și nu le mai poate arăta. Trimite fiecărui trustee comanda lui, pe un canal separat; același token îi trebuie și la
         decriptare. Trustee-ul își generează cheia local; cheia secretă nu ajunge niciodată pe server. Token-urile rămân afișate în acest tab, și după
         reîncărcare, până apeși „Am transmis token-urile”.
-        {apiMode.kind === 'mock' && ' Cu backend-ul simulat, folosește „Simulează cheile trustees” de mai jos.'}
+        {server.kind === 'local' && ' În modul demonstrativ, folosește „Trustees își generează cheile” din caseta de demonstrație de mai jos.'}
       </p>
       {tokens.map((t) => (
         <div key={t.trusteeId} className="cmd">

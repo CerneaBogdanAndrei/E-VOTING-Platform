@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { STEP_TITLES, verifyElection, type StepId, type VerificationReport } from '@evoting/crypto'
-import { api, apiMode, type Election } from '../../../api'
+import { api, server, type Election } from '../../../api'
 import { decimal } from '../../../lib/format'
 import { browserThreads, createBrowserWork, workersAvailable } from '../../../lib/verify-workers'
 
@@ -136,11 +136,11 @@ export function VerificationTab({ election }: { election: Election }) {
           <p className="hint mono wrap">Ultimul hash: {report.head}</p>
         </>
       )}
-      {apiMode.kind === 'http' && (
+      {server.kind === 'remote' && (
         <p className="hint">
           Din linia de comandă:{' '}
           <code className="mono">
-            npx evoting-verify --api {apiMode.url} --election {election.id}
+            npx evoting-verify --api {server.url} --election {election.id}
           </code>
         </p>
       )}

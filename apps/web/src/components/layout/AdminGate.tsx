@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Outlet } from 'react-router'
-import { ApiError, api, apiMode, type AdminIdentity } from '../../api'
+import { ApiError, api, server, type AdminIdentity } from '../../api'
 import { AdminContext, getAdminToken, setAdminToken } from '../../api/admin'
 
 /**
- * Rutele comisiei cer un token: ADMIN_TOKEN al serverului sau token-ul unui membru.
- * Cu backend-ul simulat nu e nevoie de el. Identitatea (nume, rol) ajunge în AdminContext.
+ * Rutele comisiei cer un token: ADMIN_TOKEN al serverului sau token-ul unui membru. Pe serverul integrat
+ * (modul demonstrativ) intrarea se face cu un buton, fără token. Identitatea (nume, rol) ajunge în AdminContext.
  *
  * Gate-ul învelește toate paginile comisiei (ruta-părinte din App), deci token-ul se verifică o dată,
  * nu la fiecare pagină: /admin/check are limita strictă de cereri, iar navigarea prin panou nu trebuie
@@ -13,7 +13,7 @@ import { AdminContext, getAdminToken, setAdminToken } from '../../api/admin'
  * cereri” (429) nu deloghează pe nimeni: se poate încerca din nou cu același token.
  */
 export function AdminGate({ children }: { children?: ReactNode }) {
-  const [state, setState] = useState<'checking' | 'ok' | 'login' | 'error'>(() => (apiMode.kind === 'mock' || getAdminToken() ? 'checking' : 'login'))
+  const [state, setState] = useState<'checking' | 'ok' | 'login' | 'error'>(() => (getAdminToken() ? 'checking' : 'login'))
   const [identity, setIdentity] = useState<AdminIdentity>()
   const [token, setToken] = useState('')
   const [error, setError] = useState<string>()
@@ -66,7 +66,7 @@ export function AdminGate({ children }: { children?: ReactNode }) {
           <button type="button" className="btn btn-primary" onClick={retry}>
             Încearcă din nou
           </button>
-          {apiMode.kind === 'http' && (
+          {server.kind === 'remote' && (
             <button
               type="button"
               className="btn"
@@ -83,6 +83,35 @@ export function AdminGate({ children }: { children?: ReactNode }) {
       </div>
     )
   }
+  if (server.kind === 'local') {
+    return (
+      <div className="login">
+        <h1>Panoul comisiei</h1>
+        <p className="lead">
+          Mod demonstrativ: serverul rulează în acest browser. Pe un server real, comisia intră cu token-ul ei (ADMIN_TOKEN sau token-ul de membru).
+        </p>
+        <div className="card">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              setAdminToken('demonstratie')
+              setState('checking')
+            }}
+          >
+            Intră în demonstrație
+          </button>
+          {error && (
+            <div role="alert" className="alert alert-bad mt-s">
+              {error}
+            </div>
+          )}
+          <p className="hint mt-s">Intri ca administrator al comisiei: poți crea scrutine, importa alegători, deschide și închide votul.</p>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="login">
       <h1>Panoul comisiei</h1>

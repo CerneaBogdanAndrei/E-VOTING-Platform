@@ -1,4 +1,4 @@
-// Paginile publice, pe backend-ul simulat: lista scrutinelor, căutarea pe board, auditul Benaloh,
+// Paginile publice, pe serverul integrat: lista scrutinelor, căutarea pe board, auditul Benaloh,
 // verificatorul public și procesul-verbal.
 
 import { cleanup, screen, within } from '@testing-library/react'
@@ -13,6 +13,8 @@ describe('pagina de start', () => {
     expect(await screen.findByText('Vot deschis')).toBeTruthy()
     expect(screen.getByText('În configurare')).toBeTruthy()
     expect(screen.getByText('Rezultat publicat')).toBeTruthy()
+    // serverul integrat se vede doar ca „Mod demonstrativ”, cu explicația în „Cum funcționează”
+    expect(screen.getByRole('link', { name: 'Mod demonstrativ' }).getAttribute('href')).toBe('/despre#demonstratie')
   })
 })
 

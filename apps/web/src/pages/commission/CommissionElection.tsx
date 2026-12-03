@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { api, mockTools, quorumLabel, quorumState, thresholdLabel, type TrusteeToken } from '../../api'
+import { api, demoTools, quorumLabel, quorumState, thresholdLabel, type TrusteeToken } from '../../api'
 import { canEdit, useAdmin } from '../../api/admin'
 import { ContestList, Countdown, ErrorBox, Hash, Loading, Message, Stat, StatusBadge, type MessageKind } from '../../components/ui'
 import { formatFullDateTime, formatInterval, percent, plural } from '../../lib/format'
@@ -13,7 +13,7 @@ import { useAsync } from '../../lib/useAsync'
 import { AuditLog } from './parts/AuditLog'
 import { BoardHead } from './parts/BoardHead'
 import { EligibleImport } from './parts/EligibleImport'
-import { MockToolsPanel } from './parts/MockToolsPanel'
+import { DemoToolsPanel } from './parts/DemoToolsPanel'
 import { Steps } from './parts/Steps'
 import { TrusteeTokens } from './parts/TrusteeTokens'
 
@@ -308,7 +308,7 @@ export function CommissionElection() {
 
       <AuditLog election={e} />
 
-      {mockTools && editable && <MockToolsPanel election={e} busy={!!busy} act={act} />}
+      {demoTools && editable && <DemoToolsPanel election={e} busy={!!busy} act={act} />}
     </>
   )
 }

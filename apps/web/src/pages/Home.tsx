@@ -21,7 +21,10 @@ export function Home() {
       <div className="page-head">
         <div>
           <h1>Scrutine</h1>
-          <p className="lead">Bulletin board-ul și rezultatul fiecărui scrutin sunt publice: oricine le poate verifica.</p>
+          <p className="lead">
+            Alegătorii votează din aplicația de telefon. Aici, oricine vede registrul public al voturilor (criptate) și rezultatul fiecărui scrutin și le poate
+            verifica singur. <Link to="/despre">Cum funcționează</Link>
+          </p>
         </div>
       </div>
 

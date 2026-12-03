@@ -1,10 +1,10 @@
-// Panoul comisiei, pe backend-ul simulat (unde nu e nevoie de token): închiderea cu confirmare,
+// Panoul comisiei, pe serverul integrat (intrarea în demonstrație, fără token): închiderea cu confirmare,
 // token-urile trustees care nu se pierd, scoaterea din lista de eligibili și scrutinul „doar NFC”.
 
 import { cleanup, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { generateCredential } from '@evoting/crypto'
-import { ApiError, api, mockTools, prepareBallot, submitBallot, type Election } from '../src/api'
+import { ApiError, api, demoTools, prepareBallot, submitBallot, type Election } from '../src/api'
 import { renderAt } from './render'
 
 const HOUR = 3600_000
@@ -21,7 +21,7 @@ async function openElection(title: string, cnps: string[]): Promise<Election> {
     ],
     trustees: [{ name: 'T1' }],
   })
-  await mockTools!.simulateTrusteeKeys(election.id)
+  await demoTools!.simulateTrusteeKeys(election.id)
   await api.importEligible(election.id, cnps.join('\n'))
   return api.openElection(election.id)
 }
@@ -134,7 +134,7 @@ describe('panoul comisiei', () => {
     const e = (await api.listElections()).find((x) => x.title === 'Doar NFC')!
     expect(e.requireNfc).toBe(true)
 
-    await mockTools!.simulateTrusteeKeys(e.id)
+    await demoTools!.simulateTrusteeKeys(e.id)
     await api.importEligible(e.id, '5040312170018')
     const refused = await api.registerOcr(e.id, { cnp: '5040312170018', credentialPubkey: generateCredential().publicKey }).catch((err: unknown) => err)
     expect(refused).toBeInstanceOf(ApiError)
@@ -178,8 +178,17 @@ describe('accesul la panoul comisiei', () => {
     check.mockRejectedValueOnce(new ApiError(401, 'Token de comisie lipsă sau greșit'))
     renderAt('/comisie')
     expect(await screen.findByText('Token de comisie lipsă sau greșit')).toBeTruthy()
-    expect(screen.getByLabelText('Token')).toBeTruthy()
+    // pe serverul integrat, din nou intrarea în demonstrație (pe un server real, câmpul pentru token)
+    expect(screen.getByRole('button', { name: 'Intră în demonstrație' })).toBeTruthy()
     expect(sessionStorage.getItem('evoting.adminToken')).toBeNull()
+  })
+
+  it('fără token, panoul cere intrarea; în modul demonstrativ, cu un buton', async () => {
+    sessionStorage.clear()
+    const { user } = renderAt('/comisie')
+    await user.click(await screen.findByRole('button', { name: 'Intră în demonstrație' }))
+    expect(await screen.findByRole('link', { name: 'Scrutin nou' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Ieșire' })).toBeTruthy()
   })
 
   it('formularul: două scrutine pe același buletin, revotul și pragul „2 din 3” ajung în scrutinul creat', async () => {
