@@ -2,7 +2,7 @@
 // opțional față de hash-ul publicat independent. Codul de ieșire e 0 doar dacă trece tot.
 
 import { readFile, writeFile } from 'node:fs/promises'
-import { createHttpClient, decimal, type AuditBundleResponse } from '@evoting/api'
+import { ApiError, createHttpClient, decimal, fetchAuditBundleStream, type AuditBundleResponse } from '@evoting/api'
 import { sequentialWork, verifyElection, type BallotWork, type StepId } from '@evoting/crypto'
 import { createNodeWork, defaultThreads } from '@evoting/crypto/node'
 import { CliExit, die, GREEN, RED, statusIcon } from '../output.js'
@@ -39,7 +39,14 @@ export function parseHead(value: string | undefined) {
 async function loadBundle(options: VerifyOptions): Promise<AuditBundleResponse> {
   if (options.bundle) return JSON.parse(await readFile(options.bundle, 'utf8'))
   const id = options.election ?? die('lipsește --election (sau --bundle)')
-  const bundle = await createHttpClient(options.api).getAuditBundle(id)
+  // în flux (NDJSON), ca serverul să nu construiască tot board-ul în memorie; un server mai vechi, fără ruta
+  // de flux (404), primește cererea obișnuită
+  const progress = !options.json && process.stdout.isTTY ? (n: number) => n % 500 === 0 && process.stdout.write(`\r  … descărcat ${n} buletine   `) : undefined
+  const bundle = await fetchAuditBundleStream(options.api, id, progress || undefined).catch((err: unknown) => {
+    if (err instanceof ApiError && err.status === 404 && !/Scrutinul nu există/.test(err.message)) return createHttpClient(options.api).getAuditBundle(id)
+    throw err
+  })
+  if (progress) process.stdout.write('\r' + ' '.repeat(40) + '\r')
   if (options.save) await writeFile(options.save, JSON.stringify(bundle))
   return bundle
 }

@@ -8,13 +8,16 @@ import { parseMrz } from '../identity/mrz.js'
 import { ROOT_ADMIN } from './contract-helpers.js'
 import { clone, randomToken } from './random.js'
 import {
+  cancelElection,
   cast,
   close,
+  confirmShares,
   deleteElection,
   importCsv,
   removeCsv,
   openElection,
   register,
+  submitDealing,
   submitKey,
   submitPartial,
   trusteeForToken,
@@ -56,7 +59,8 @@ export function createMockClient(ctx: MockContext, run: Run): ApiClient {
     findBallotByCredential: (id, pubkey) =>
       run(() => {
         const needle = pubkey.trim().toLowerCase()
-        const entry = ctx.get(id).board.find((b) => b.credentialPubkey === needle)
+        // ultimul vot al credentialului (cu revotul pot fi mai multe)
+        const entry = [...ctx.get(id).board].reverse().find((b) => b.credentialPubkey === needle)
         if (!entry) throw new ApiError(404, 'Acest credential nu a votat la acest scrutin')
         return clone(entry)
       }),
@@ -90,7 +94,6 @@ export function createMockClient(ctx: MockContext, run: Run): ApiClient {
     createElection: (input) =>
       run(() => {
         if (!input.title.trim()) throw new ApiError(400, 'Titlul este obligatoriu')
-        if (input.candidates.length < 2) throw new ApiError(400, 'Sunt necesari cel puțin doi candidați')
         if (input.trustees.length < 1) throw new ApiError(400, 'Este necesar cel puțin un trustee')
         validateInterval(input.opensAt, input.closesAt)
         const { state, tokens } = ctx.newState(input)
@@ -119,6 +122,12 @@ export function createMockClient(ctx: MockContext, run: Run): ApiClient {
         if (s.data.status !== 'open') throw new ApiError(409, 'Scrutinul nu este deschis')
         close(s)
         ctx.log(s, 'comisie', 'election.close', { ballots: s.board.length })
+        return ctx.snapshot(s)
+      }),
+    cancelElection: (id, reason) =>
+      run(() => {
+        const s = ctx.get(id)
+        cancelElection(ctx, s, reason)
         return ctx.snapshot(s)
       }),
     getAuditLog: (id) => run(() => clone(ctx.get(id).audit)),
@@ -153,6 +162,21 @@ export function createMockClient(ctx: MockContext, run: Run): ApiClient {
         const t = trusteeForToken(s, token)
         if (key.trusteeId !== t.id) throw new ApiError(403, 'Token-ul aparține altui trustee')
         submitKey(ctx, s, t.id, key.publicKeyShare, key.proof)
+        return ctx.snapshot(s)
+      }),
+    submitTrusteeDealing: (id, token, dealing) =>
+      run(() => {
+        const s = ctx.get(id)
+        const t = trusteeForToken(s, token)
+        if (dealing.trusteeId !== undefined && dealing.trusteeId !== t.id) throw new ApiError(403, 'Token-ul aparține altui trustee')
+        submitDealing(ctx, s, t.id, dealing)
+        return ctx.snapshot(s)
+      }),
+    confirmTrusteeShares: (id, token, input) =>
+      run(() => {
+        const s = ctx.get(id)
+        const t = trusteeForToken(s, token)
+        confirmShares(ctx, s, t.id, input)
         return ctx.snapshot(s)
       }),
     submitPartialDecryption: (id, token, partial) =>

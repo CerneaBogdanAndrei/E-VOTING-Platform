@@ -30,6 +30,12 @@
       "expo-status-bar",
       "expo-secure-store",
       [
+        "expo-notifications",
+        {
+          "color": "#2f5bea"
+        }
+      ],
+      [
         "expo-camera",
         {
           "cameraPermission": "Camera citește zona MRZ a buletinului. Imaginea se procesează doar pe telefon.",

@@ -5,14 +5,11 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { verifyElection, type VerificationReport } from '@evoting/crypto'
-import { api, type BoardHead, type ElectionResult, type PublicRegistration } from '../../api'
+import { api, contestGroups, quorumLabel, quorumState, thresholdLabel, type BoardHead, type ElectionResult, type PublicRegistration } from '../../api'
 import { ErrorBox, Loading } from '../../components/ui'
 import { candidateLabel, decimal, formatFullDateTime, percent, plural, statusLabel } from '../../lib/format'
 import { useAsync } from '../../lib/useAsync'
 import { browserThreads, createBrowserWork, workersAvailable } from '../../lib/verify-workers'
-
-/** Cvorumul afișat orientativ, ca în panoul comisiei: o treime din eligibili plus unu. */
-const quorumFor = (eligible: number) => Math.floor(eligible / 3) + 1
 
 interface Extra {
   registrations: PublicRegistration[]
@@ -66,8 +63,9 @@ export function ProcesVerbal() {
   // înregistrații și împărțirea lor pe metode vin din aceeași listă, deci se adună mereu corect
   const registered = registrations.length
   const nfc = registrations.filter((r) => r.method === 'nfc').length
-  const quorum = quorumFor(e.stats.eligible)
-  const rows = result ? e.candidates.map((c) => ({ c, votes: result.counts.find((x) => x.candidateId === c.id)?.votes ?? 0 })) : []
+  const quorum = quorumState(e)
+  const votesOf = (id: string) => result?.counts.find((x) => x.candidateId === id)?.votes ?? 0
+  const groups = contestGroups(e)
 
   return (
     <article className="pv">
@@ -99,6 +97,14 @@ export function ProcesVerbal() {
               <th>Starea</th>
               <td>{statusLabel[e.status]}</td>
             </tr>
+            {e.cancellation && (
+              <tr>
+                <th>Anularea</th>
+                <td>
+                  {formatFullDateTime(e.cancellation.at)}. Motivul: {e.cancellation.reason}
+                </td>
+              </tr>
+            )}
             <tr>
               <th>Intervalul de vot</th>
               <td>
@@ -109,15 +115,26 @@ export function ProcesVerbal() {
               <th>Înregistrarea alegătorilor</th>
               <td>{e.requireNfc ? 'doar cu cartea electronică (NFC)' : 'scanarea buletinului (OCR) sau cartea electronică (NFC)'}</td>
             </tr>
+            {groups.map((g) => (
+              <tr key={g.contest.id}>
+                <th>{groups.length > 1 ? `Opțiuni: ${g.contest.title}` : 'Opțiuni de vot'}</th>
+                <td>{g.candidates.map((c) => candidateLabel(c)).join(', ')}</td>
+              </tr>
+            ))}
             <tr>
-              <th>Opțiuni de vot</th>
-              <td>{e.candidates.map((c) => candidateLabel(c)).join(', ')}</td>
+              <th>Politica de vot</th>
+              <td>{e.allowRevote ? 'ultimul vot contează (revot permis)' : 'un singur vot per alegător'}</td>
             </tr>
             <tr>
               <th>Trustees</th>
               <td>
-                {e.trustees.map((t) => t.name).join(', ')} ({plural(e.trustees.length, 'parte', 'părți')} de cheie; decriptarea le cere pe toate)
+                {e.trustees.map((t) => t.name).join(', ')} ({plural(e.trustees.length, 'parte', 'părți')} de cheie; decriptarea cere{' '}
+                {thresholdLabel(e.threshold, e.trustees.length)})
               </td>
+            </tr>
+            <tr>
+              <th>Autoritatea de înregistrare</th>
+              <td className="mono wrap">{e.registrarPublicKey ?? 'fără autoritate separată'}</td>
             </tr>
             <tr>
               <th>Cheia publică a scrutinului</th>
@@ -146,14 +163,16 @@ export function ProcesVerbal() {
               <td className="num">{e.stats.ballots}</td>
             </tr>
             <tr>
-              <th>Participare</th>
-              <td className="num">{percent(e.stats.ballots, e.stats.eligible)}</td>
+              <th>Alegători care au votat</th>
+              <td className="num">{e.stats.voters}</td>
             </tr>
             <tr>
-              <th>Cvorum orientativ (1/3 + 1)</th>
-              <td className="num">
-                {quorum} · {e.stats.ballots >= quorum ? 'atins' : 'neatins'}
-              </td>
+              <th>Participare</th>
+              <td className="num">{percent(e.stats.voters, e.stats.eligible)}</td>
+            </tr>
+            <tr>
+              <th>Cvorum ({quorumLabel(e.quorum)})</th>
+              <td className="num">{e.quorum.numerator > 0 ? `${quorum.required} · ${quorum.reached ? 'atins' : 'neatins'}` : '—'}</td>
             </tr>
           </tbody>
         </table>
@@ -163,36 +182,45 @@ export function ProcesVerbal() {
         <h2>3. Rezultatul</h2>
         {result ? (
           <>
-            <table className="table pv-table">
-              <thead>
-                <tr>
-                  <th>Opțiunea</th>
-                  <th className="num">Voturi</th>
-                  <th className="num">Procent</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(({ c, votes }) => (
-                  <tr key={c.id}>
-                    <td>{candidateLabel(c)}</td>
-                    <td className="num">{votes}</td>
-                    <td className="num">{percent(votes, result.totalBallots)}</td>
+            {groups.map((g) => (
+              <table className="table pv-table" key={g.contest.id}>
+                <thead>
+                  <tr>
+                    <th>{groups.length > 1 ? g.contest.title : 'Opțiunea'}</th>
+                    <th className="num">Voturi</th>
+                    <th className="num">Procent</th>
                   </tr>
-                ))}
-                <tr>
-                  <th>Total buletine</th>
-                  <th className="num">{result.totalBallots}</th>
-                  <th />
-                </tr>
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {g.candidates.map((c) => (
+                    <tr key={c.id}>
+                      <td>{candidateLabel(c)}</td>
+                      <td className="num">{votesOf(c.id)}</td>
+                      <td className="num">{percent(votesOf(c.id), result.totalBallots)}</td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <th>Total buletine{e.allowRevote ? ' numărate' : ''}</th>
+                    <th className="num">{result.totalBallots}</th>
+                    <th />
+                  </tr>
+                </tbody>
+              </table>
+            ))}
             <p className="hint">
-              Publicat la {formatFullDateTime(result.publishedAt)}, din decriptarea agregatului homomorf de către toți trustees, fiecare cu dovezi
-              Chaum-Pedersen.
+              Publicat la {formatFullDateTime(result.publishedAt)}, din decriptarea agregatului homomorf de către{' '}
+              {e.threshold === null
+                ? 'toți trustees'
+                : `${plural(e.trustees.filter((t) => t.partialDecryptionSubmitted).length, 'trustee', 'trustees')} (pragul: ${e.threshold} din ${e.trustees.length}, combinate prin interpolare Lagrange)`}
+              , fiecare cu dovezi Chaum-Pedersen.
             </p>
           </>
         ) : (
-          <p className="hint">Rezultatul nu a fost publicat încă: apare după închiderea votului și decriptarea de către toți trustees.</p>
+          <p className="hint">
+            {e.status === 'cancelled'
+              ? 'Scrutinul a fost anulat: buletinele nu se decriptează și nu există rezultat.'
+              : `Rezultatul nu a fost publicat încă: apare după închiderea votului și decriptarea de către ${thresholdLabel(e.threshold, e.trustees.length)}.`}
+          </p>
         )}
       </section>
 

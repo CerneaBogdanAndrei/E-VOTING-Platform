@@ -5,7 +5,7 @@ import { colors } from '../../lib/theme'
 
 /** „Votul se închide peste 2 zile”, „începe pe … peste 3 ore”; nimic după închidere. */
 export function IntervalNote({ election: e }: { election: Election }) {
-  if (e.status === 'closed' || e.status === 'tallied') return null
+  if (e.status === 'closed' || e.status === 'tallied' || e.status === 'cancelled') return null
   const { phase, remainingMs } = intervalPhase(e.opensAt, e.closesAt)
   let text: string
   let warn = false

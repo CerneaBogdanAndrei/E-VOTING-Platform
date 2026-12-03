@@ -1,14 +1,14 @@
 import { router } from 'expo-router'
 import { RefreshControl, StyleSheet, Text, View } from 'react-native'
 import { api } from '../api'
-import { Card, H1, Loading, ModeBanner, Notice, P, Screen, StatusTag, Tag } from '../components/ui'
+import { Card, H1, LinkButton, Loading, ModeBanner, Notice, P, Screen, StatusTag, Tag } from '../components/ui'
 import { formatInterval } from '../lib/format'
 import { useAllSessions } from '../lib/session'
 import { colors } from '../lib/theme'
 import { useAsync } from '../lib/useAsync'
 
 // Scrutinele la care se poate face ceva apar primele.
-const ORDER = { open: 0, draft: 1, tallied: 2, closed: 3 }
+const ORDER = { open: 0, draft: 1, tallied: 2, closed: 3, cancelled: 4 }
 
 export default function ElectionsScreen() {
   const { data, error, loading, reload } = useAsync(() => api.listElections(), [])
@@ -39,6 +39,8 @@ export default function ElectionsScreen() {
           </Card>
         )
       })}
+
+      <LinkButton title="Măsurători pe acest telefon" onPress={() => router.push('/masuratori')} />
     </Screen>
   )
 }

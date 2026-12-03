@@ -2,8 +2,8 @@
 
 Sistem de vot online în care fiecare alegător își poate verifica votul, iar oricine poate verifica rezultatul, fără ca vreun vot individual să fie decriptat. Este proiectul de licență pentru UDJG (ACIEE); scenariul principal sunt alegerile studențești.
 
-- **Criptografie:** ElGamal exponențial pe ristretto255, dovezi zero-knowledge Chaum-Pedersen (0/1 și suma = 1), numărare homomorfă, decriptare n-din-n de către trustees, bulletin board cu lanț de hash-uri.
-- **Identitate:** înregistrare cu buletinul, prin OCR pe zona MRZ sau prin NFC pe CEI, cu Passive Authentication. Serverul păstrează doar `HMAC(k, CNP)`.
+- **Criptografie:** ElGamal exponențial pe ristretto255, dovezi zero-knowledge Chaum-Pedersen (0/1 și suma = 1, și pe mai multe scrutine pe același buletin), numărare homomorfă, decriptare de către trustees n-din-n sau **t-din-n** (generare distribuită a cheii, Pedersen/Feldman), bulletin board cu lanț de hash-uri, revot opțional („ultimul vot contează”).
+- **Identitate:** înregistrare cu buletinul, prin OCR pe zona MRZ sau prin NFC pe CEI, cu Passive Authentication până la certificatele CSCA ale României (incluse). O **autoritate de înregistrare separată de urnă** semnează fiecare credential. Serverul păstrează doar `HMAC(k, CNP)`.
 - **Verificare:** cod de urmărire pentru fiecare alegător, provocarea Benaloh și un verificator public (în browser și CLI) care reface toate dovezile.
 
 ## Documentația
@@ -13,6 +13,7 @@ Toată documentația e în [docs/](docs/README.md):
 | Document | Pentru ce |
 | --- | --- |
 | [docs/GHID-COMPLET.md](docs/GHID-COMPLET.md) | **Începe de aici.** Tot proiectul explicat de la zero, într-un singur fișier: ideile, tehnologiile și de ce, fiecare fișier, drumul unui vot prin cod, baza de date, rutele, securitatea, cum pornești totul, testele, întrebări pentru susținere. |
+| [docs/DIAGRAME.md](docs/DIAGRAME.md) | Diagramele (Mermaid): arhitectura, stările scrutinului, votul, cheia t-din-n, numărarea, schema bazei. |
 | [docs/DOCUMENTATIE.md](docs/DOCUMENTATIE.md) | Documentația completă, pas cu pas: teorie, pornire, securitate, evaluare. |
 | [docs/EXPLICATIE.md](docs/EXPLICATIE.md) | Ce s-a construit, în ordine, și ce face fiecare fișier. |
 | [docs/ANALIZA.md](docs/ANALIZA.md) | Ce e bun, ce lipsește, ce s-a rezolvat și planul de dezvoltare. |
@@ -26,11 +27,11 @@ Fiecare pachet și aplicație are un `README.md` cu harta fișierelor lui.
 packages/crypto/    criptografia, folosită de toate componentele
 packages/api/       contractul HTTP (contract/), clientul (client/), backend-ul simulat (mock/),
                     CNP, MRZ și DG1 (identity/), pașii alegătorului (voter.ts)
-apps/backend/       NestJS + PostgreSQL, un folder per modul:
+apps/backend/       NestJS + PostgreSQL (urna și autoritatea de înregistrare, EVOTING_ROLE), un folder per modul:
                     admin, elections, trustees, registration, auth, ballots, tally, nfc, audit, system
 apps/web/           panoul comisiei (scrutine, membri) și pagina publică (React): pages/commission, pages/election, components, styles
 apps/mobile/        aplicația alegătorului (Expo / React Native): app/ (ecranele), components/, lib/, module Kotlin NFC și OCR
-tools/trustee/      CLI-ul trustee-ului: keygen, decrypt, status
+tools/trustee/      CLI-ul trustee-ului: keygen, share, confirm (t-din-n), decrypt, status
 tools/verifier/     verificatorul public: verify, audit-ballot
 tools/simulator/    alegeri simulate cu alegători sintetici și metrici
 demos/attacks/      cele cinci demonstrații de atac
@@ -45,7 +46,7 @@ apk/                APK-ul construit de GitHub Actions
 ```bash
 npm install && npm run build
 npm run lint && npm run format:check
-npm test                                   # 56 + 29 de teste unitare, 47 pentru server (37 end-to-end pe PostgreSQL), 14 pentru site
+npm test                                   # 73 + 37 de teste unitare, 60 pentru server (45 end-to-end pe PostgreSQL), 16 pentru site
 
 npm run dev -w @evoting/web                # site-ul, cu backend simulat: http://localhost:5173
 cd apps/mobile && npm install && npx expo start   # aplicația mobilă (Expo Go)

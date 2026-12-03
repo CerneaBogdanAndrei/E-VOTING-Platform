@@ -157,6 +157,15 @@ Din punctele slabe găsite de analiză (`ANALIZA.md`) s-au rezolvat cele mai imp
 - **Reparații:** serverul se oprea dacă pica o conexiune la bază; migrările foloseau un lock nesigur prin pooler; „Modifică scrutinul” pierdea „doar NFC”; panoul comisiei reverifica token-ul la fiecare pagină și deloga la orice eroare de rețea; două goluri în verificator; procesul-verbal fără an; cardul verde pe mobil la o verificare picată; Compose fără `DATABASE_CA`.
 - **Adăugate:** migrarea `005_append_only.sql`, `/health` cu baza, recuperarea chitanței după credential, `DATABASE_PASSWORD` și `DATABASE_POOL_MAX`, mai puține drumuri până la bază cât timp scrutinul e blocat (pe Supabase: 1,53 → 2,71 buletine/s). Testele: 146. Detalii în `GHID-COMPLET.md`, 9.25–9.28.
 
+
+## Pasul 14. Runda din 3 decembrie: lista celor 16 îmbunătățiri
+
+- **Setări noi ale scrutinului:** cvorumul (fără, 1/3, 1/2, 2/3 din eligibili, plus unu), **mai multe scrutine pe același buletin** (tabela `contests`; dovada sumei per scrutin), **revotul** („ultimul vot contează”, ca în Estonia), **pragul t-din-n** al trustees (generare distribuită a cheii, cu angajamente Feldman, contestații verificabile public și interpolare Lagrange) și **anularea** unui scrutin, cu motiv public. Migrările `006`–`010`.
+- **Autoritatea de înregistrare separată de urnă:** semnează fiecare credential cu cheia ei; urna (cu doar cheia publică) refuză credentialele nesemnate, iar verificatorul public le cere semnătura. În Docker Compose rulează în container separat (`EVOTING_ROLE`), iar Caddy îi trimite rutele de înregistrare.
+- **Identitate și bază:** certificatele CSCA ale României, din lista publică BSI, cu semnătura verificată (`apps/backend/csca/`); certificatul Supabase verificat singur; copia de siguranță (`npm run backup`).
+- **Scalare:** validarea voturilor pe mai multe nuclee (`BALLOT_WORKERS`: 17,8 → 35 de buletine/s) și pachetul de audit în flux (NDJSON).
+- **Aplicația:** câte o alegere pe fiecare scrutin, „Votează din nou”, ecranul „Măsurători”, amintirile locale, primele 7 teste automate (jest-expo); `useAsync` comun cu site-ul.
+- **Documentație:** `docs/DIAGRAME.md` (diagramele Mermaid), `ANALIZA.md` §5 (25 de puncte rezolvate din 30), ghidul complet (9.29–9.40). Testele: de la 146 la 193.
 ---
 
 # Partea II: fiecare fișier, pe rând
@@ -190,7 +199,7 @@ Din punctele slabe găsite de analiză (`ANALIZA.md`) s-au rezolvat cele mai imp
 
 | Fișier | Ce face |
 | --- | --- |
-| `ci.yml` | La fiecare push, pe serverele GitHub: instalează tot, rulează linterul și verificarea formatării, cele 146 de teste (cu un PostgreSQL pornit ca serviciu; 14 dintre ele folosesc site-ul într-un browser simulat), construiește tot și rulează `npm audit`; separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
+| `ci.yml` | La fiecare push, pe serverele GitHub: instalează tot, rulează linterul și verificarea formatării, cele 186 de teste (cu un PostgreSQL pornit ca serviciu; 16 dintre ele folosesc site-ul într-un browser simulat), plus, separat, cele 7 teste ale aplicației mobile, construiește tot și rulează `npm audit`; separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
 | `android-apk.yml` | Construiește APK-ul. Pornește când se modifică aplicația mobilă sau pachetele comune, sau manual (Actions → Android APK → Run workflow). Pașii: Node 22 și Java 17, construirea pachetelor comune, `expo prebuild` (generează proiectul Android), `gradlew assembleRelease` (compilează; doar arm64, ca fișierul să fie mai mic), apoi copierea APK-ului în `apk/`, încărcarea lui ca artifact și commit-ul pe branch. Câmpul opțional `api_url` leagă APK-ul de un server real. |
 
 ## `packages/crypto/`: criptografia
@@ -480,7 +489,7 @@ Un folder per modul; `src/app.module.ts` le enumeră.
 | `src/pages/commission/parts/` | `Steps` (etapele), `TrusteeTokens` (comenzile afișate o dată), `EligibleImport` (CSV-ul, și cu votul deschis), `BoardHead` (hash-ul de publicat independent), `AuditLog` (jurnalul, cu închiderea automată marcată), `MockToolsPanel` (uneltele de test, doar în mod simulat). |
 | `src/pages/election/ElectionPublic.tsx` | Pagina publică: statisticile, ceasul și cele cinci tab-uri. |
 | `src/pages/election/tabs/` | `BoardTab` (căutarea codului verifică local hash-urile; board-ul pe pagini de câte 50), `ResultTab` (votul alb separat), `VerificationTab` (verificatorul cu bară de progres și raport), `BenalohTab` (auditul unui buletin), `ParametersTab` (și felul înregistrării: OCR și NFC sau doar NFC). |
-| `vitest.config.ts`, `tsconfig.test.json`, `test/` | Cele 14 teste automate ale site-ului (Vitest, jsdom, Testing Library), pe backend-ul simulat: paginile publice și panoul comisiei. |
+| `vitest.config.ts`, `tsconfig.test.json`, `test/` | Cele 16 teste automate ale site-ului (Vitest, jsdom, Testing Library), pe backend-ul simulat: paginile publice și panoul comisiei. |
 | `src/lib/format.ts`, `src/lib/useAsync.ts` | Formatările (re-exportate din `@evoting/api`) și încărcarea asincronă a datelor în pagini. |
 | `src/lib/verify-workers.ts`, `src/lib/verify.worker.ts` | Verificarea publică în paralel, pe Web Workers (câte unul pe nucleu, cel mult 16). |
 | `src/lib/trusteeTokens.ts` | Token-urile trustees păstrate în `sessionStorage` până când comisia confirmă că le-a transmis; fișierul `.txt` cu comenzile. |

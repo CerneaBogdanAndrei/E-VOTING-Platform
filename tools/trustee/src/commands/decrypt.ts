@@ -1,11 +1,12 @@
 // decrypt: după închiderea votului, verifică board-ul și agregatul, apoi trimite decriptarea parțială.
 
 import { createHttpClient, plural } from '@evoting/api'
-import { partialDecrypt, verifyElection } from '@evoting/crypto'
+import { partialDecrypt, thresholdKey, verifyElection } from '@evoting/crypto'
 import { createNodeWork } from '@evoting/crypto/node'
 import { isEncrypted, readStoredKeyFile, unlockKeyFile } from '../key-file.js'
 import { bad, die, ok } from '../output.js'
 import { passwordForExistingKey, type PasswordSource } from '../password.js'
+import { dealingsOf, participantsOf } from './dkg.js'
 
 export interface DecryptOptions extends PasswordSource {
   key?: string
@@ -43,15 +44,22 @@ export async function decrypt(options: DecryptOptions) {
   }
   if (!report.ok) die('verificarea a picat; nu trimit decriptarea parțială')
 
-  const partial = partialDecrypt(key, bundle.tally.aggregate!)
+  // t-din-n: se decriptează cu partea x'ⱼ = Σᵢ sᵢⱼ (din părțile primite), verificată față de Y'ⱼ
+  const share = e.threshold === null ? key : { ...key, ...thresholdKey(e.id, key, participantsOf(e), dealingsOf(e)) }
+  if (e.threshold !== null) ok(`partea x'ⱼ refăcută din părțile primite corespunde cheii de verificare Y'ⱼ publice`)
+  const partial = partialDecrypt(
+    e.threshold === null ? key : { ...key, secretKey: share.secretKey, publicKeyShare: me.verificationKey! },
+    bundle.tally.aggregate!,
+  )
   const updated = await client.submitPartialDecryption(key.electionId, token, partial)
   ok(`decriptarea parțială (${partial.shares.length} valori Dᵢⱼ cu dovezi Chaum-Pedersen) a fost trimisă`)
   if (updated.status === 'tallied') {
     const result = await client.getResult(key.electionId)
-    ok('toți trustees au decriptat; rezultatul e publicat:')
+    ok(e.threshold === null ? 'toți trustees au decriptat; rezultatul e publicat:' : `pragul de ${e.threshold} decriptări a fost atins; rezultatul e publicat:`)
     for (const c of updated.candidates) console.log(`      ${c.name}: ${result.counts.find((x) => x.candidateId === c.id)?.votes ?? 0}`)
   } else {
-    const left = updated.trustees.filter((t) => !t.partialDecryptionSubmitted).length
+    const done = updated.trustees.filter((t) => t.partialDecryptionSubmitted).length
+    const left = (updated.threshold ?? updated.trustees.length) - done
     console.log(left === 1 ? '  Mai lipsește o decriptare.' : `  Mai lipsesc ${plural(left, 'decriptare', 'decriptări')}.`)
   }
 }

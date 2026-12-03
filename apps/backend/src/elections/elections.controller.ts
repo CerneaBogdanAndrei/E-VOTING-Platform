@@ -1,7 +1,7 @@
 // Rutele /elections: citirile publice, acțiunile comisiei, trustees și alegătorul.
 // Controller-ul doar leagă rutele de servicii și pune protecțiile (token, rol, limită de rată).
 
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, Res, UseGuards } from '@nestjs/common'
 import { Throttle } from '@nestjs/throttler'
 import type { AdminIdentity } from '@evoting/api'
 import { Admin, AdminGuard, CommissionGuard, adminActor } from '../admin/admin.guard.js'
@@ -14,6 +14,15 @@ import { TallyService } from '../tally/tally.service.js'
 import { TrusteesService } from '../trustees/trustees.service.js'
 import { ElectionsRepository } from './elections.repository.js'
 import { ElectionsService } from './elections.service.js'
+
+/** Ce folosește fluxul NDJSON din răspunsul Express (fără dependența de tipurile lui Express). */
+interface StreamResponse {
+  setHeader(name: string, value: string): void
+  write(chunk: string): boolean
+  once(event: 'drain', listener: () => void): void
+  end(): void
+  destroy(error?: Error): void
+}
 
 const MAX_PAGE_SIZE = 500
 
@@ -85,6 +94,21 @@ export class ElectionsController {
     return this.elections.result(id)
   }
 
+  /** Același pachet, în flux (NDJSON): prima linie antetul, apoi câte o linie per buletin. Pentru board-uri mari. */
+  @Get(':id/audit-bundle/stream')
+  async auditBundleStream(@Param('id') id: string, @Res() res: StreamResponse) {
+    await this.elections.exists(id)
+    res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      await this.elections.streamAuditBundle(id, (line) => new Promise<void>((resolve) => (res.write(`${line}\n`) ? resolve() : res.once('drain', resolve))))
+      res.end()
+    } catch (err) {
+      // antetele au plecat deja: conexiunea se închide, iar clientul vede un pachet incomplet, nu unul greșit
+      res.destroy(err instanceof Error ? err : new Error(String(err)))
+    }
+  }
+
   @Get(':id/audit-bundle')
   auditBundle(@Param('id') id: string) {
     return this.elections.auditBundle(id)
@@ -140,6 +164,14 @@ export class ElectionsController {
     return this.commission.close(id, adminActor(admin))
   }
 
+  /** Anularea, cu motivul în corp: { reason }. */
+  @Post(':id/cancel')
+  @HttpCode(200)
+  @UseGuards(CommissionGuard)
+  cancel(@Param('id') id: string, @Body() body: unknown, @Admin() admin: AdminIdentity) {
+    return this.commission.cancel(id, body, admin)
+  }
+
   @Get(':id/audit-log')
   @UseGuards(AdminGuard)
   auditLog(@Param('id') id: string) {
@@ -153,6 +185,22 @@ export class ElectionsController {
   @Throttle(SENSITIVE)
   submitTrusteeKey(@Param('id') id: string, @Headers('authorization') auth: string | undefined, @Body() body: unknown) {
     return this.trustees.submitKey(id, bearer(auth), body)
+  }
+
+  /** t-din-n, runda a doua: angajamentele și părțile criptate. */
+  @Post(':id/trustees/dealing')
+  @HttpCode(200)
+  @Throttle(SENSITIVE)
+  submitTrusteeDealing(@Param('id') id: string, @Headers('authorization') auth: string | undefined, @Body() body: unknown) {
+    return this.trustees.submitDealing(id, bearer(auth), body)
+  }
+
+  /** t-din-n, runda a treia: { ok: true } sau { complaint }. */
+  @Post(':id/trustees/confirm')
+  @HttpCode(200)
+  @Throttle(SENSITIVE)
+  confirmTrusteeShares(@Param('id') id: string, @Headers('authorization') auth: string | undefined, @Body() body: unknown) {
+    return this.trustees.confirmShares(id, bearer(auth), body)
   }
 
   @Post(':id/tally/partial')

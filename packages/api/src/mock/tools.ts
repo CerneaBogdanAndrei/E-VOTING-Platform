@@ -8,8 +8,7 @@ import { bytesToBase64, dg1FromMrz } from '../identity/dg1.js'
 import { buildTd1, buildTd2 } from '../identity/mrz-build.js'
 import { authenticate, prepareBallot } from '../voter.js'
 import type { Run } from './client.js'
-import { pickWeighted } from './random.js'
-import { freshCnp, simulateKeys, simulateTallyNow } from './rules.js'
+import { freshCnp, randomChoice, simulateKeys, simulateTallyNow } from './rules.js'
 import type { MockContext } from './state.js'
 
 export interface MockTools {
@@ -77,14 +76,7 @@ export function createMockTools(ctx: MockContext, client: ApiClient, run: Run): 
             await client.registerNfc(id, { dg1: bytesToBase64(dg1FromMrz(mrz)), sod: '', credentialPubkey: cred.publicKey })
           } else await client.registerOcr(id, { cnp, credentialPubkey: cred.publicKey })
           const election = ctx.snapshot(s)
-          const { ballot } = prepareBallot(
-            election,
-            cred,
-            pickWeighted(
-              ctx.rand,
-              election.candidates.map(() => 1),
-            ),
-          )
+          const { ballot } = prepareBallot(election, cred, randomChoice(ctx.rand, election))
           const token = await authenticate(client, id, cred)
           await client.castBallot(id, ballot, token)
           done++

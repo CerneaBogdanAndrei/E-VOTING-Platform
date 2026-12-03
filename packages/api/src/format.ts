@@ -7,6 +7,7 @@ export const statusLabel: Record<ElectionStatus, string> = {
   open: 'Vot deschis',
   closed: 'Vot închis',
   tallied: 'Rezultat publicat',
+  cancelled: 'Anulat',
 }
 
 export const methodLabel: Record<RegistrationMethod, string> = {

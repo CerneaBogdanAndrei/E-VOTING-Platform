@@ -66,6 +66,7 @@ export function createHttpClient(baseUrl: string, options: HttpClientOptions = {
     removeEligible: (id, csv) => request('POST', `${e(id)}/eligible/remove`, { body: csv, contentType: 'text/csv', token: admin() }),
     openElection: (id) => request('POST', `${e(id)}/open`, { token: admin() }),
     closeElection: (id) => request('POST', `${e(id)}/close`, { token: admin() }),
+    cancelElection: (id, reason) => request('POST', `${e(id)}/cancel`, { token: admin(), body: { reason } }),
     getAuditLog: (id) => request('GET', `${e(id)}/audit-log`, { token: admin() }),
     checkAdmin: () => request('GET', '/admin/check', { token: admin() }),
     listMembers: () => request('GET', '/admin/members', { token: admin() }),
@@ -73,6 +74,8 @@ export function createHttpClient(baseUrl: string, options: HttpClientOptions = {
     revokeMember: (id) => request('DELETE', `/admin/members/${encodeURIComponent(id)}`, { token: admin() }),
 
     submitTrusteeKey: (id, token, key) => request('POST', `${e(id)}/trustees`, { body: key, token }),
+    submitTrusteeDealing: (id, token, dealing) => request('POST', `${e(id)}/trustees/dealing`, { body: dealing, token }),
+    confirmTrusteeShares: (id, token, input) => request('POST', `${e(id)}/trustees/confirm`, { body: input, token }),
     submitPartialDecryption: (id, token, partial) => request('POST', `${e(id)}/tally/partial`, { body: partial, token }),
 
     registerOcr: (id, input) => request('POST', `${e(id)}/register/ocr`, { body: input }),

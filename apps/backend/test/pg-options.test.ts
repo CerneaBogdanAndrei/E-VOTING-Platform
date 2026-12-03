@@ -2,8 +2,9 @@
 // Test fără bază de date: rulează mereu, și fără TEST_DATABASE_URL.
 
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
-import { pgOptions, poolSize, sslWarning } from '../src/db/pg-options.js'
+import { isSupabaseHost, pgOptions, poolSize, SUPABASE_CA_FILE, sslWarning } from '../src/db/pg-options.js'
 
 const REMOTE = 'postgresql://u:p@db.example.com:5432/postgres'
 const LOCAL = 'postgres://evoting:evoting@localhost:5432/evoting'
@@ -62,5 +63,23 @@ describe('backend: opțiunile de conexiune la baza de date', () => {
     const ca = '-----BEGIN CERTIFICATE-----\\nAAAA\\n-----END CERTIFICATE-----'
     assert.deepEqual(pgOptions(REMOTE, { DATABASE_CA: ca }).ssl, { ca: ca.replace(/\\n/g, '\n'), rejectUnauthorized: true })
     assert.equal(sslWarning(REMOTE, { DATABASE_CA: ca }), null)
+  })
+
+  it('Supabase: certificatul se verifică implicit cu CA-ul lui din certs/; DATABASE_CA poate fi și calea unui fișier', () => {
+    const pem = readFileSync(SUPABASE_CA_FILE, 'utf8')
+    assert.match(pem, /^-----BEGIN CERTIFICATE-----/)
+    for (const host of ['aws-1-eu-west-1.pooler.supabase.com', 'db.abcdefghijklmnopqrst.supabase.co']) {
+      const url = `postgresql://postgres.abc:x@${host}:5432/postgres`
+      assert.deepEqual(pgOptions(url, {}).ssl, { ca: pem, rejectUnauthorized: true }, host)
+      assert.equal(sslWarning(url, {}), null)
+    }
+    // un nume care doar seamănă nu primește CA-ul Supabase
+    assert.ok(!isSupabaseHost('supabase.com.example.org') && !isSupabaseHost('notsupabase.com') && isSupabaseHost('x.pooler.supabase.com'))
+    assert.deepEqual(pgOptions(REMOTE, { DATABASE_CA: SUPABASE_CA_FILE }).ssl, { ca: pem, rejectUnauthorized: true })
+    assert.throws(() => pgOptions(REMOTE, { DATABASE_CA: 'nu-exista.crt' }), /nici un certificat PEM, nici calea unui fișier/)
+    // oprirea verificării, doar explicit, cu avertisment
+    const supabase = 'postgresql://postgres.abc:x@h.pooler.supabase.com:5432/postgres'
+    assert.deepEqual(pgOptions(supabase, { DATABASE_CA: 'off' }).ssl, { rejectUnauthorized: false })
+    assert.match(sslWarning(supabase, { DATABASE_CA: 'off' }) ?? '', /nu e verificat/)
   })
 })

@@ -1,0 +1,96 @@
+{
+  "descriere": "Validarea buletinelor pe server în firul principal (BALLOT_WORKERS=0) față de worker_threads (BALLOT_WORKERS=auto = nuclee − 1). Simulatorul (tools/simulator) și serverul pe același calculator, PostgreSQL local în Docker, 400 de alegători, concurență 16.",
+  "data": "2026-12-03T15:46:49.331Z",
+  "masina": {
+    "nuclee": 16,
+    "procesor": "Intel(R) Core(TM) i7-10700F CPU @ 2.90GHz"
+  },
+  "fara_fire": {
+    "voters": 400,
+    "candidates": 3,
+    "trustees": 3,
+    "concurrency": 16,
+    "nfcShare": 0,
+    "encryptAndProveMs": {
+      "avg": 19.19,
+      "p50": 18.62,
+      "p95": 21.93,
+      "max": 87.39
+    },
+    "castRoundtripMs": {
+      "avg": 483.17,
+      "p50": 486.62,
+      "p95": 572.36,
+      "max": 633.8
+    },
+    "registerRoundtripMs": {
+      "avg": 183.67,
+      "p50": 189.18,
+      "p95": 298.95,
+      "max": 392.95
+    },
+    "ballotsPerSecond": 17.82,
+    "closeAggregateMs": 363.7,
+    "partialDecryptMs": {
+      "avg": 14.8,
+      "p50": 13.73,
+      "p95": 17.02,
+      "max": 17.02
+    },
+    "verifyTotalMs": 11517,
+    "verifyPerBallotMs": 28.79,
+    "verifyThreads": 16,
+    "verifyParallelMs": 1965,
+    "verifySpeedup": 5.86,
+    "verifyParallelSameReport": true,
+    "auditBundleBytes": 883760,
+    "resultCorrect": true,
+    "verifierOk": true,
+    "totalSeconds": 36.8,
+    "electionId": "simulare-400-alegatori-2026-12-03-15-45-1f6e75"
+  },
+  "cu_fire": {
+    "voters": 400,
+    "candidates": 3,
+    "trustees": 3,
+    "concurrency": 16,
+    "nfcShare": 0,
+    "encryptAndProveMs": {
+      "avg": 19.49,
+      "p50": 18.5,
+      "p95": 25.36,
+      "max": 80.42
+    },
+    "castRoundtripMs": {
+      "avg": 126.28,
+      "p50": 98.42,
+      "p95": 289.89,
+      "max": 592.16
+    },
+    "registerRoundtripMs": {
+      "avg": 134.77,
+      "p50": 135.17,
+      "p95": 241.79,
+      "max": 380.77
+    },
+    "ballotsPerSecond": 34.97,
+    "closeAggregateMs": 354,
+    "partialDecryptMs": {
+      "avg": 14,
+      "p50": 13.55,
+      "p95": 15.52,
+      "max": 15.52
+    },
+    "verifyTotalMs": 11158,
+    "verifyPerBallotMs": 27.89,
+    "verifyThreads": 16,
+    "verifyParallelMs": 1943,
+    "verifySpeedup": 5.74,
+    "verifyParallelSameReport": true,
+    "auditBundleBytes": 883760,
+    "resultCorrect": true,
+    "verifierOk": true,
+    "totalSeconds": 25.4,
+    "electionId": "simulare-400-alegatori-2026-12-03-15-46-98d096"
+  }
+}

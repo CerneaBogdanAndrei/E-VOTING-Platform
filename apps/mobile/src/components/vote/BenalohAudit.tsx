@@ -15,7 +15,8 @@ export function BenalohAudit({ election, audited, onDone }: { election: Election
   const [copied, setCopied] = useState(false)
   const params = electionParams(election)
   const local = auditBallot(params, audited.ballot.ciphertexts, audited.secrets)
-  const declared = election.candidates.find((c) => c.position === audited.secrets.choice)
+  // cu mai multe scrutine pe buletin, câte o opțiune declarată în fiecare
+  const declared = (audited.secrets.choices ?? [audited.secrets.choice]).map((p) => election.candidates.find((c) => c.position === p))
   const data = JSON.stringify({ electionId: election.id, ciphertexts: audited.ballot.ciphertexts, secrets: audited.secrets })
 
   const copy = async () => {
@@ -32,7 +33,9 @@ export function BenalohAudit({ election, audited, onDone }: { election: Election
       </P>
       <Card style={{ borderColor: local.ok ? colors.okLine : colors.badLine }}>
         <H2>Verificare locală</H2>
-        <Text style={styles.meta}>Opțiune declarată: {declared ? candidateLabel(declared) : '?'}</Text>
+        <Text style={styles.meta}>
+          {declared.length > 1 ? 'Opțiuni declarate' : 'Opțiune declarată'}: {declared.map((c) => (c ? candidateLabel(c) : '?')).join(', ')}
+        </Text>
         <Text style={[styles.name, { color: local.ok ? colors.ok : colors.bad }]}>{local.ok ? '✓ Criptotextele corespund opțiunii' : `✗ ${local.reason}`}</Text>
       </Card>
       <Button title={copied ? 'Copiat' : 'Copiază datele de audit'} variant="secondary" onPress={copy} />

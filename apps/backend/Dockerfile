@@ -18,6 +18,8 @@ COPY --from=build /repo/packages/api/dist /repo/packages/api/dist
 COPY --from=build /repo/apps/backend/package.json /repo/apps/backend/
 COPY --from=build /repo/apps/backend/dist /repo/apps/backend/dist
 COPY --from=build /repo/apps/backend/migrations /repo/apps/backend/migrations
+COPY --from=build /repo/apps/backend/certs /repo/apps/backend/certs
+COPY --from=build /repo/apps/backend/csca /repo/apps/backend/csca
 COPY apps/backend/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN mkdir -p /pki && chown node:node /pki
 WORKDIR /repo/apps/backend

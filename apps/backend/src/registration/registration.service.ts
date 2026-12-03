@@ -2,11 +2,12 @@
 // prin NFC (DG1 + SOD verificate cu Passive Authentication, nivel „criptografic”).
 // În bază intră doar HMAC(CNP) și cheia publică a credentialului. O persoană deja
 // înregistrată care n-a votat își poate înlocui credentialul (alt telefon), dar nu
-// cu un nivel de încredere mai mic.
+// cu un nivel de încredere mai mic. Autoritatea de înregistrare semnează fiecare credential
+// cu cheia ei (REGISTRAR_SECRET_KEY), iar urna și verificatorul public acceptă doar credentiale semnate.
 
-import { ConflictException, ForbiddenException, Inject, Injectable } from '@nestjs/common'
+import { ConflictException, ForbiddenException, Inject, Injectable, ServiceUnavailableException } from '@nestjs/common'
 import { base64ToBytes, isValidCnp, mrzFromDg1, parseMrz, type Registration, type RegistrationMethod, type TrustLevel } from '@evoting/api'
-import { cnpHmac, isCredentialPubkey } from '@evoting/crypto'
+import { cnpHmac, isCredentialPubkey, signRegistration } from '@evoting/crypto'
 import { AuditService } from '../audit/audit.service.js'
 import { bad, obj, str } from '../common/validate.js'
 import { CONFIG, type AppConfig } from '../config.js'
@@ -81,6 +82,15 @@ export class RegistrationService {
       if (e.status !== 'draft' && e.status !== 'open') throw new ConflictException('Înregistrarea s-a închis pentru acest scrutin')
       // scrutin „doar NFC”: un MRZ citit optic (care poate fi și printat) nu ajunge
       if (e.require_nfc && method !== 'nfc') throw new ForbiddenException('Acest scrutin acceptă doar înregistrarea cu cartea electronică (NFC)')
+      // semnătura autorității: cheia ei trebuie să fie chiar cea publicată pe scrutin
+      let registrarSignature: string | null = null
+      if (e.registrar_pubkey) {
+        if (!this.config.registrarSecretKey) throw new ServiceUnavailableException('Autoritatea de înregistrare nu e configurată pe acest server')
+        if (this.config.registrarPublicKey !== e.registrar_pubkey) {
+          throw new ConflictException('Cheia autorității de înregistrare diferă de cea publicată pe scrutin; înregistrarea nu se poate semna')
+        }
+        registrarSignature = signRegistration(this.config.registrarSecretKey, electionId, credentialPubkey)
+      }
       // eligibil? deja înregistrat (și cu ce credential)? a votat cu el? într-un singur drum până la bază
       const { rows: state } = await client.query<{ eligible: boolean; credential_pubkey: string | null; trust_level: TrustLevel | null; voted: boolean }>(
         `SELECT
@@ -111,8 +121,9 @@ export class RegistrationService {
 
       try {
         const { rows } = await client.query<{ registered_at: Date }>(
-          'INSERT INTO registrations (election_id, cnp_hmac, credential_pubkey, method, trust_level) VALUES ($1, $2, $3, $4, $5) RETURNING registered_at',
-          [electionId, hmac, credentialPubkey, method, trustLevel],
+          `INSERT INTO registrations (election_id, cnp_hmac, credential_pubkey, method, trust_level, registrar_signature)
+           VALUES ($1, $2, $3, $4, $5, $6) RETURNING registered_at`,
+          [electionId, hmac, credentialPubkey, method, trustLevel, registrarSignature],
         )
         // în jurnal intră doar credentialul și metoda, nu și HMAC-ul (care ar lega credentialul de persoană)
         await this.audit.log('alegător', replacedPrevious ? 'voter.reregister' : 'voter.register', electionId, { credentialPubkey, method, ...extra }, client)

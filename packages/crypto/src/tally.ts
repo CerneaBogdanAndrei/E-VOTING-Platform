@@ -3,7 +3,7 @@
 // baby-step giant-step, fiind cel mult numărul de buletine.
 
 import { addCiphertexts, decodeCiphertext, encodeCiphertext } from './elgamal.js'
-import { G, pointFromHex, pointToHex, ZERO, type Point } from './group.js'
+import { G, mulPublic, pointFromHex, pointToHex, ZERO, type Point } from './group.js'
 import type { Ciphertext, PartialDecryption } from './types.js'
 
 /**
@@ -51,11 +51,23 @@ export function babyStepGiantStep(target: Point, max: number): number | null {
   return null
 }
 
-/** TⱼG = Bⱼ − Σᵢ Dᵢⱼ, apoi Tⱼ prin baby-step giant-step. */
-export function combinePartialDecryptions(aggregate: readonly Ciphertext[], partials: readonly PartialDecryption[], maxVotes: number): number[] {
+/**
+ * TⱼG = Bⱼ − Σᵢ Dᵢⱼ, apoi Tⱼ prin baby-step giant-step. La trustees t-din-n, decriptările vin de la o parte
+ * din trustees și se combină cu coeficienții Lagrange (`coefficients`, în ordinea lui `partials`): Σ λᵢDᵢⱼ.
+ */
+export function combinePartialDecryptions(
+  aggregate: readonly Ciphertext[],
+  partials: readonly PartialDecryption[],
+  maxVotes: number,
+  coefficients?: readonly bigint[],
+): number[] {
+  if (coefficients && coefficients.length !== partials.length) throw new Error('Câte un coeficient Lagrange pentru fiecare decriptare parțială')
   return aggregate.map((ct, j) => {
     const { b } = decodeCiphertext(ct, `agregatul ${j + 1}`)
-    const sum = partials.reduce<Point>((acc, p) => acc.add(pointFromHex(p.shares[j], `D${j + 1}`)), ZERO)
+    const sum = partials.reduce<Point>((acc, p, i) => {
+      const d = pointFromHex(p.shares[j], `D${j + 1}`)
+      return acc.add(coefficients ? mulPublic(d, coefficients[i]) : d)
+    }, ZERO)
     const t = babyStepGiantStep(b.subtract(sum), maxVotes)
     if (t === null) throw new Error(`Totalul candidatului de pe poziția ${j + 1} nu e în intervalul [0, ${maxVotes}]`)
     return t

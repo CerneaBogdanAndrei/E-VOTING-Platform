@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import pg from 'pg'
 import { ApiError, createHttpClient, type ApiClient, type CreateElectionInput } from '@evoting/api'
+import { credentialPublicKey } from '@evoting/crypto'
 import { createApp } from '../src/app.js'
 import type { AppConfig } from '../src/config.js'
 import { createTestPki, type TestPki } from '../src/nfc/test-pki.js'
@@ -57,6 +58,10 @@ export interface TestServer {
 
 export const ADMIN_TOKEN = 'token-comisie-de-test-1234'
 
+/** Cheia autorității de înregistrare a testelor (aceeași pentru toate serverele pornite în teste). */
+export const REGISTRAR_SECRET = randomBytes(32).toString('hex')
+export const REGISTRAR_PUBLIC = credentialPublicKey(REGISTRAR_SECRET)
+
 export async function startServer(overrides: Partial<AppConfig> = {}): Promise<TestServer> {
   const pki = await createTestPki()
   const dir = await mkdtemp(join(tmpdir(), 'evoting-csca-'))
@@ -75,6 +80,10 @@ export async function startServer(overrides: Partial<AppConfig> = {}): Promise<T
     autoCloseIntervalMs: 0,
     trustProxy: 0,
     production: false,
+    role: 'all',
+    registrarSecretKey: REGISTRAR_SECRET,
+    registrarPublicKey: REGISTRAR_PUBLIC,
+    ballotWorkers: 0,
     ...overrides,
   }
   const app = await createApp(config, { logger: false })

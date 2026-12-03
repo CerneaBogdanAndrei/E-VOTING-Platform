@@ -7,8 +7,9 @@ const STEPS = [
   { key: 'tallied', label: 'Rezultat' },
 ] as const
 
-/** Etapele scrutinului, cu cea curentă evidențiată. */
+/** Etapele scrutinului, cu cea curentă evidențiată; la un scrutin anulat nu se mai arată (anularea e afișată deasupra). */
 export function Steps({ election }: { election: Election }) {
+  if (election.status === 'cancelled') return null
   const current = STEPS.findIndex((s) => s.key === election.status)
   return (
     <ol className="steps">

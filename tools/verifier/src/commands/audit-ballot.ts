@@ -2,7 +2,7 @@
 // (criptotextele, opțiunea declarată și r-urile).
 
 import { readFile } from 'node:fs/promises'
-import { createHttpClient } from '@evoting/api'
+import { candidateLabel, createHttpClient, electionParams } from '@evoting/api'
 import { auditBallot, type BallotSecrets, type Ciphertext } from '@evoting/crypto'
 import { CliExit, die, GREEN, RED, YELLOW } from '../output.js'
 
@@ -27,10 +27,14 @@ export async function auditBallotCommand(options: AuditBallotOptions) {
   }
   const e = await createHttpClient(options.api).getElection(options.election ?? data.electionId)
   if (!e.publicKey) die('scrutinul nu are încă o cheie publică')
-  const r = auditBallot({ electionId: e.id, publicKey: e.publicKey!, candidateCount: e.candidates.length }, data.ciphertexts, data.secrets)
+  const r = auditBallot(electionParams(e), data.ciphertexts, data.secrets)
   if (r.ok) {
-    const c = e.candidates.find((x) => x.position === r.choice)
-    console.log(`${GREEN('✓')} Buletinul criptează exact opțiunea declarată: ${c?.name ?? r.choice}`)
+    // cu mai multe scrutine pe buletin, câte o opțiune în fiecare
+    const names = r.choices.map((p) => {
+      const c = e.candidates.find((x) => x.position === p)
+      return c ? candidateLabel(c) : String(p)
+    })
+    console.log(`${GREEN('✓')} Buletinul criptează exact ${names.length > 1 ? 'opțiunile declarate' : 'opțiunea declarată'}: ${names.join(', ')}`)
     console.log('  Aplicația a criptat corect. Acest buletin a fost dezvăluit, deci nu se mai trimite; votul se recriptează.')
     return
   }

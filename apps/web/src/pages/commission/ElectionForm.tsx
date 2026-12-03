@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import type { CreateElectionInput, Election } from '../../api'
+import { contestGroups, DEFAULT_QUORUM, MAX_CONTESTS, QUORUM_PRESETS, sameQuorum, type CreateElectionInput, type Election } from '../../api'
 
 interface Row {
   key: number
@@ -10,8 +10,15 @@ interface Row {
   description: string
 }
 
+interface ContestRows {
+  key: number
+  title: string
+  candidates: Row[]
+}
+
 let nextKey = 1
 const row = (name = '', description = ''): Row => ({ key: nextKey++, name, description })
+const contestRows = (title = '', candidates: Row[] = [row(), row()]): ContestRows => ({ key: nextKey++, title, candidates })
 
 /** Valoare pentru <input type="datetime-local">, în ora locală. */
 function localInput(date: Date) {
@@ -41,37 +48,59 @@ export function ElectionForm({
   const [title, setTitle] = useState(initial?.title ?? '')
   const [opensAt, setOpensAt] = useState(() => (initial ? localInput(new Date(initial.opensAt)) : defaultInterval().opensAt))
   const [closesAt, setClosesAt] = useState(() => (initial ? localInput(new Date(initial.closesAt)) : defaultInterval().closesAt))
-  const [candidates, setCandidates] = useState<Row[]>(() =>
-    initial ? initial.candidates.filter((c) => c.kind === 'candidate').map((c) => row(c.name, c.description)) : [row(), row()],
+  // scrutinele de pe buletin; de obicei unul singur (titlul lui e titlul scrutinului)
+  const [contests, setContests] = useState<ContestRows[]>(() =>
+    initial
+      ? contestGroups(initial).map((g) =>
+          contestRows(
+            g.contest.title,
+            g.candidates.filter((c) => c.kind === 'candidate').map((c) => row(c.name, c.description)),
+          ),
+        )
+      : [contestRows()],
   )
+  const [allowRevote, setAllowRevote] = useState(() => initial?.allowRevote ?? false)
+  // 0 = toți trustees (n-din-n); altfel pragul t
+  const [threshold, setThreshold] = useState(0)
   const [allowBlank, setAllowBlank] = useState(() => initial?.candidates.some((c) => c.kind === 'blank') ?? false)
   const [requireNfc, setRequireNfc] = useState(() => initial?.requireNfc ?? false)
+  // indexul din QUORUM_PRESETS; un cvorum setat altfel (din API) rămâne neschimbat cât timp nu se alege altul
+  const [quorumIndex, setQuorumIndex] = useState(() => QUORUM_PRESETS.findIndex((p) => sameQuorum(p.quorum, initial?.quorum ?? DEFAULT_QUORUM)))
   const [trustees, setTrustees] = useState<Row[]>([row('Comisia electorală'), row('Observatori independenți'), row('Reprezentanții candidaților')])
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
 
   const update = (list: Row[], set: (r: Row[]) => void, key: number, patch: Partial<Row>) => set(list.map((r) => (r.key === key ? { ...r, ...patch } : r)))
+  const setContest = (key: number, patch: Partial<ContestRows>) => setContests((all) => all.map((c) => (c.key === key ? { ...c, ...patch } : c)))
 
-  const move = (index: number, delta: number) => {
-    const next = [...candidates]
+  const move = (contest: ContestRows, index: number, delta: number) => {
+    const next = [...contest.candidates]
     const [item] = next.splice(index, 1)
     next.splice(index + delta, 0, item)
-    setCandidates(next)
+    setContest(contest.key, { candidates: next })
   }
+  const many = contests.length > 1
+  const named = trustees.filter((t) => t.name.trim()).length
 
   const submit = async (ev: FormEvent) => {
     ev.preventDefault()
     setError(undefined)
     setBusy(true)
     try {
+      const clean = (rows: Row[]) => rows.filter((c) => c.name.trim()).map((c) => ({ name: c.name.trim(), description: c.description.trim() }))
       await onSubmit({
         title: title.trim(),
         opensAt: new Date(opensAt).toISOString(),
         closesAt: new Date(closesAt).toISOString(),
-        candidates: candidates.filter((c) => c.name.trim()).map((c) => ({ name: c.name.trim(), description: c.description.trim() })),
+        ...(many
+          ? { contests: contests.map((c) => ({ title: c.title.trim(), candidates: clean(c.candidates) })) }
+          : { candidates: clean(contests[0].candidates) }),
         trustees: trustees.filter((t) => t.name.trim()).map((t) => ({ name: t.name.trim() })),
         allowBlank,
         requireNfc,
+        allowRevote,
+        ...(!editing && threshold > 1 && threshold < named ? { threshold } : {}),
+        ...(quorumIndex >= 0 ? { quorum: QUORUM_PRESETS[quorumIndex].quorum } : {}),
       })
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -108,45 +137,89 @@ export function ElectionForm({
         </p>
       </div>
 
-      <div className="card">
-        <h3>Candidați</h3>
-        <p className="hint">Ordinea definește poziția în vectorul de vot și nu se mai schimbă după deschidere.</p>
-        {candidates.map((c, i) => (
-          <div key={c.key} className="row-edit">
-            <span className="row-index">{i + 1}</span>
-            <input className="input" placeholder="Nume" value={c.name} onChange={(e) => update(candidates, setCandidates, c.key, { name: e.target.value })} />
-            <input
-              className="input"
-              placeholder="Descriere (ex. Calculatoare, anul III)"
-              value={c.description}
-              onChange={(e) => update(candidates, setCandidates, c.key, { description: e.target.value })}
-            />
-            <button type="button" className="btn btn-icon" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Mută în sus">
-              ↑
-            </button>
-            <button type="button" className="btn btn-icon" onClick={() => move(i, 1)} disabled={i === candidates.length - 1} aria-label="Mută în jos">
-              ↓
-            </button>
-            <button
-              type="button"
-              className="btn btn-icon"
-              onClick={() => setCandidates(candidates.filter((x) => x.key !== c.key))}
-              disabled={candidates.length <= 2}
-              aria-label="Șterge"
-            >
-              ×
-            </button>
+      {contests.map((contest, k) => {
+        const rows = contest.candidates
+        const setRows = (next: Row[]) => setContest(contest.key, { candidates: next })
+        return (
+          <div className="card" key={contest.key}>
+            {many ? (
+              <div className="row-edit row-edit-short">
+                <span className="row-index">{k + 1}</span>
+                <input
+                  className="input"
+                  aria-label={`Titlul scrutinului ${k + 1} de pe buletin`}
+                  placeholder="Titlul acestui scrutin (ex. Senatul universitar)"
+                  value={contest.title}
+                  onChange={(e) => setContest(contest.key, { title: e.target.value })}
+                  required
+                />
+                <button
+                  type="button"
+                  className="btn btn-icon"
+                  onClick={() => setContests(contests.filter((x) => x.key !== contest.key))}
+                  aria-label="Scoate scrutinul"
+                >
+                  ×
+                </button>
+              </div>
+            ) : (
+              <h3>Candidați</h3>
+            )}
+            <p className="hint">
+              Ordinea definește poziția în vectorul de vot și nu se mai schimbă după deschidere.
+              {many ? ' Alegătorul alege câte o opțiune în fiecare scrutin.' : ''}
+            </p>
+            {rows.map((c, i) => (
+              <div key={c.key} className="row-edit">
+                <span className="row-index">{i + 1}</span>
+                <input className="input" placeholder="Nume" value={c.name} onChange={(e) => update(rows, setRows, c.key, { name: e.target.value })} />
+                <input
+                  className="input"
+                  placeholder="Descriere (ex. Calculatoare, anul III)"
+                  value={c.description}
+                  onChange={(e) => update(rows, setRows, c.key, { description: e.target.value })}
+                />
+                <button type="button" className="btn btn-icon" onClick={() => move(contest, i, -1)} disabled={i === 0} aria-label="Mută în sus">
+                  ↑
+                </button>
+                <button type="button" className="btn btn-icon" onClick={() => move(contest, i, 1)} disabled={i === rows.length - 1} aria-label="Mută în jos">
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-icon"
+                  onClick={() => setRows(rows.filter((x) => x.key !== c.key))}
+                  disabled={rows.length <= 2}
+                  aria-label="Șterge"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+            <div className="row gap-s">
+              <button type="button" className="btn btn-small" onClick={() => setRows([...rows, row()])}>
+                + Candidat
+              </button>
+              {k === contests.length - 1 && (
+                <label className="check">
+                  <input type="checkbox" checked={allowBlank} onChange={(e) => setAllowBlank(e.target.checked)} />
+                  Permite votul alb (ultima opțiune{many ? ' a fiecărui scrutin' : ''}, numărat separat)
+                </label>
+              )}
+            </div>
           </div>
-        ))}
-        <div className="row gap-s">
-          <button type="button" className="btn btn-small" onClick={() => setCandidates([...candidates, row()])}>
-            + Candidat
-          </button>
-          <label className="check">
-            <input type="checkbox" checked={allowBlank} onChange={(e) => setAllowBlank(e.target.checked)} />
-            Permite votul alb (apare ca ultimă opțiune, numărat separat)
-          </label>
-        </div>
+        )
+      })}
+      <div className="row gap-s">
+        <button
+          type="button"
+          className="btn btn-small"
+          disabled={contests.length >= MAX_CONTESTS}
+          onClick={() => setContests([...contests.map((c, k) => (k === 0 && !many && !c.title ? { ...c, title: title.trim() } : c)), contestRows()])}
+        >
+          + Încă un scrutin pe același buletin
+        </button>
+        <span className="hint">De exemplu Consiliul Facultății și Senatul: o singură înregistrare și un singur vot, câte o alegere în fiecare.</span>
       </div>
 
       <div className="card">
@@ -161,10 +234,41 @@ export function ElectionForm({
         </p>
       </div>
 
+      <div className="card">
+        <h3>Revotul</h3>
+        <label className="check">
+          <input type="checkbox" checked={allowRevote} onChange={(e) => setAllowRevote(e.target.checked)} />
+          Ultimul vot contează: alegătorul poate vota din nou, iar la numărare intră doar ultimul lui buletin
+        </label>
+        <p className="hint">
+          Modelul din Estonia, împotriva constrângerii: cine a fost forțat să voteze într-un anume fel poate vota din nou mai târziu, singur. Toate buletinele
+          rămân pe board, iar verificatorul public numără la fel. Fără bifă, primul vot e definitiv.
+        </p>
+      </div>
+
+      <div className="card">
+        <h3>Cvorum</h3>
+        <label className="field">
+          <span>Câți alegători trebuie să voteze ca scrutinul să fie valid</span>
+          <select className="input" value={quorumIndex} onChange={(e) => setQuorumIndex(Number(e.target.value))}>
+            {quorumIndex < 0 && <option value={-1}>Setarea actuală ({initial ? `${initial.quorum.numerator}/${initial.quorum.denominator} + 1` : ''})</option>}
+            {QUORUM_PRESETS.map((p, i) => (
+              <option key={p.label} value={i}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="hint">
+          Se socotește din alegătorii eligibili și se compară cu numărul celor care au votat. Apare în panoul comisiei, pe pagina publică și în procesul-verbal
+          („atins” sau „neatins”); ce urmează dacă nu e atins decide comisia, după regulamentul ei.
+        </p>
+      </div>
+
       {!editing && (
         <div className="card">
           <h3>Trustees</h3>
-          <p className="hint">Fiecare generează local o parte din cheie cu CLI-ul de trustee. Decriptarea rezultatului cere toți trustees.</p>
+          <p className="hint">Fiecare generează local o parte din cheie cu CLI-ul de trustee.</p>
           {trustees.map((t, i) => (
             <div key={t.key} className="row-edit row-edit-short">
               <span className="row-index">{i + 1}</span>
@@ -183,6 +287,22 @@ export function ElectionForm({
           <button type="button" className="btn btn-small" onClick={() => setTrustees([...trustees, row()])}>
             + Trustee
           </button>
+          <label className="field mt-s">
+            <span>Decriptarea rezultatului cere</span>
+            <select className="input" value={threshold} onChange={(e) => setThreshold(Number(e.target.value))}>
+              <option value={0}>Toți trustees ({named})</option>
+              {Array.from({ length: Math.max(0, named - 2) }, (_, i) => i + 2).map((t) => (
+                <option key={t} value={t}>
+                  Oricare {t} din {named}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="hint">
+            {threshold > 0
+              ? `Cu ${threshold} din ${named}: dacă un trustee își pierde cheia sau lipsește, rezultatul se poate decripta fără el; ${threshold - 1 === 1 ? 'un singur trustee nu poate' : `${threshold - 1} trustees nu pot`} decripta nimic singuri. Cheia se generează distribuit, în trei runde (keygen, share, confirm).`
+              : 'Cu toți: un singur trustee cinstit ajunge ca nimeni să nu poată decripta voturi individuale, dar dacă unul își pierde cheia, rezultatul nu mai poate fi decriptat.'}
+          </p>
         </div>
       )}
       {editing && <p className="hint">Trustees nu se pot schimba după creare: au primit deja token-urile. Pentru alți trustees, creează un scrutin nou.</p>}

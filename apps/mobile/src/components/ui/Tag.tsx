@@ -12,7 +12,7 @@ export function Tag({ label, tone = 'neutral' }: { label: string; tone?: Tone })
   )
 }
 
-const statusTone: Record<ElectionStatus, Tone> = { draft: 'neutral', open: 'ok', closed: 'warn', tallied: 'accent' }
+const statusTone: Record<ElectionStatus, Tone> = { draft: 'neutral', open: 'ok', closed: 'warn', tallied: 'accent', cancelled: 'bad' }
 
 export function StatusTag({ status }: { status: ElectionStatus }) {
   return <Tag label={statusLabel[status]} tone={statusTone[status]} />

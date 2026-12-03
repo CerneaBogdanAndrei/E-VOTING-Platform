@@ -124,4 +124,42 @@ describe('backend: CLI-urile trustee și verificator contra serverului real', { 
     const bad = await cli(VERIFIER, [...api, '--head', `1:${'0'.repeat(64)}`], dir)
     assert.equal(bad.code, 1)
   })
+
+  it('t-din-n cu CLI-ul: keygen, share, confirm, apoi decrypt doar de doi din trei trustees', { timeout: 180_000 }, async () => {
+    const trustees = [{ name: 'A' }, { name: 'B' }, { name: 'C' }]
+    const { election, trusteeTokens } = await s.api.createElection(electionInput({ title: 'Prag prin CLI', trustees, threshold: 2 }))
+    const api = ['--api', s.url, '--election', election.id]
+    const keyOf = (i: number) => ['--key', `${trusteeTokens[i].trusteeId}.trustee-key.json`, '--token', trusteeTokens[i].token]
+    for (const t of trusteeTokens) assert.equal((await cli(TRUSTEE, ['keygen', ...api, '--trustee', t.trusteeId, '--token', t.token], dir)).code, 0)
+    // confirm înainte de share: refuzat, cu explicația
+    const early = await cli(TRUSTEE, ['confirm', ...keyOf(0)], dir)
+    assert.notEqual(early.code, 0)
+    assert.match(early.stdout, /mai lipsesc părțile/)
+    for (const i of [0, 1, 2]) {
+      const r = await cli(TRUSTEE, ['share', ...keyOf(i)], dir)
+      assert.equal(r.code, 0, r.stdout)
+    }
+    for (const i of [0, 1, 2]) {
+      const r = await cli(TRUSTEE, ['confirm', ...keyOf(i)], dir)
+      assert.equal(r.code, 0, r.stdout)
+      assert.match(r.stdout, /corespunde angajamentelor/)
+    }
+    await s.api.importEligible(election.id, '5040312170018\n6050101400015\n1960101400011')
+    const opened = await s.api.openElection(election.id)
+    for (const [i, cnp] of ['5040312170018', '6050101400015', '1960101400011'].entries()) {
+      const v = generateCredential()
+      await s.api.registerOcr(election.id, { cnp, credentialPubkey: v.publicKey })
+      await submitBallot(s.api, opened, v, prepareBallot(opened, v, i === 2 ? 0 : 1))
+    }
+    await s.api.closeElection(election.id)
+    const first = await cli(TRUSTEE, ['decrypt', ...keyOf(2)], dir)
+    assert.equal(first.code, 0, first.stdout)
+    assert.match(first.stdout, /Mai lipsește o decriptare/)
+    const second = await cli(TRUSTEE, ['decrypt', ...keyOf(0)], dir)
+    assert.equal(second.code, 0, second.stdout)
+    assert.match(second.stdout, /pragul de 2 decriptări/)
+    const verify = await cli(VERIFIER, api, dir)
+    assert.equal(verify.code, 0, verify.stdout)
+    assert.match(verify.stdout, /REZULTATUL ESTE VERIFICAT/)
+  })
 })

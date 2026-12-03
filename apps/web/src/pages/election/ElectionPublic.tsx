@@ -3,9 +3,9 @@
 
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { api } from '../../api'
-import { Countdown, ErrorBox, Loading, Stat, StatusBadge } from '../../components/ui'
-import { formatInterval, percent } from '../../lib/format'
+import { api, quorumLabel, quorumState } from '../../api'
+import { Countdown, ErrorBox, Loading, Message, Stat, StatusBadge } from '../../components/ui'
+import { formatFullDateTime, formatInterval, percent } from '../../lib/format'
 import { useAsync } from '../../lib/useAsync'
 import { BenalohTab } from './tabs/BenalohTab'
 import { BoardTab } from './tabs/BoardTab'
@@ -31,6 +31,7 @@ export function ElectionPublic() {
   if (election.loading && !election.data) return <Loading />
   if (election.error) return <ErrorBox error={election.error} onRetry={election.reload} />
   const e = election.data!
+  const quorum = quorumState(e)
 
   return (
     <>
@@ -56,11 +57,22 @@ export function ElectionPublic() {
         </div>
       </div>
 
+      {e.cancellation && (
+        <Message kind="bad">
+          Scrutinul a fost anulat de comisie pe {formatFullDateTime(e.cancellation.at)}. Motivul: {e.cancellation.reason}. Buletinele nu se decriptează și nu se
+          publică rezultat; board-ul rămâne public.
+        </Message>
+      )}
+
       <div className="stats">
         <Stat label="Eligibili" value={e.stats.eligible} />
         <Stat label="Înregistrați" value={e.stats.registered} />
         <Stat label="Buletine pe board" value={e.stats.ballots} />
-        <Stat label="Participare" value={percent(e.stats.ballots, e.stats.eligible)} />
+        <Stat
+          label="Participare"
+          value={percent(e.stats.voters, e.stats.eligible)}
+          hint={e.quorum.numerator > 0 ? `cvorum ${quorumLabel(e.quorum)}: ${quorum.reached ? 'atins' : `mai trebuie ${quorum.missing}`}` : 'fără cvorum'}
+        />
       </div>
 
       <div className="tabs" role="tablist">

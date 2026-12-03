@@ -39,7 +39,7 @@ jobs:
         continue-on-error: true
 
   mobile:
-    name: Aplicația mobilă (tipuri și bundle Android)
+    name: Aplicația mobilă (tipuri, teste și bundle Android)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -51,6 +51,9 @@ jobs:
       - run: npm ci
         working-directory: apps/mobile
       - run: npx tsc --noEmit
+        working-directory: apps/mobile
+      # componentele aplicației, cu React Native Testing Library pe backend-ul simulat (jest-expo)
+      - run: npm test
         working-directory: apps/mobile
       - run: npx expo export --platform android --output-dir /tmp/export
         working-directory: apps/mobile

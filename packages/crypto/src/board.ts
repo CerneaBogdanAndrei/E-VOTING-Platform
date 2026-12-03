@@ -48,6 +48,17 @@ export const entryToBallot = (electionId: string, e: BoardEntry): Ballot => ({
   signature: e.signature,
 })
 
+/**
+ * Buletinele care se numără. Implicit, toate (fiecare credential votează o singură dată). Cu revotul permis
+ * („ultimul vot contează”, ca în Estonia), doar ultimul buletin al fiecărui credential, în ordinea de pe board.
+ */
+export function countedEntries<T extends { credentialPubkey: string }>(entries: readonly T[], lastVoteCounts: boolean): T[] {
+  if (!lastVoteCounts) return [...entries]
+  const last = new Map<string, number>()
+  entries.forEach((e, k) => last.set(e.credentialPubkey, k))
+  return entries.filter((e, k) => last.get(e.credentialPubkey) === k)
+}
+
 export const normalizeTrackingCode = (code: string) => code.toLowerCase().replace(/[^0-9a-f]/g, '')
 
 export type EntryCheck = { ok: true } | { ok: false; reason: string }

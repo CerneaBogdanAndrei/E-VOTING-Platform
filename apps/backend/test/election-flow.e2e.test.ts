@@ -55,7 +55,7 @@ describe('backend: scrutin complet pe PostgreSQL', { skip: !available }, () => {
   it('comisia creează scrutinul; fără token de comisie, cererea e refuzată', async () => {
     const input = electionInput()
     await assert.rejects(s.anonymous.createElection(input), rejects(401))
-    await assert.rejects(s.api.createElection({ ...input, candidates: input.candidates.slice(0, 1) }), rejects(400))
+    await assert.rejects(s.api.createElection({ ...input, candidates: input.candidates!.slice(0, 1) }), rejects(400))
     const created = await s.api.createElection(input)
     election = created.election
     trusteeTokens = created.trusteeTokens

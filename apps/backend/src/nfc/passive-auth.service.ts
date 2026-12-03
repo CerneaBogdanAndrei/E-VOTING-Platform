@@ -2,8 +2,16 @@ import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common'
 import { X509Certificate } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { CONFIG, type AppConfig } from '../config.js'
 import { verifyPassiveAuth, type PassiveAuthResult } from './passive-auth.js'
+
+/**
+ * Certificatele CSCA ale României, incluse în proiect (apps/backend/csca/, vezi README-ul de acolo): luate
+ * din lista publică a Germaniei (BSI), după verificarea semnăturii ei. Cu ele, cardurile reale (CEI) trec
+ * Passive Authentication fără nicio configurare. Din dist/src/nfc/ se urcă trei niveluri.
+ */
+export const BUNDLED_CSCA_DIR = fileURLToPath(new URL('../../../csca/', import.meta.url))
 
 /** Încarcă certificatele CSCA (PEM sau DER) din directorul configurat. */
 export async function loadTrustStore(dir: string): Promise<X509Certificate[]> {
@@ -27,16 +35,18 @@ export class PassiveAuthService implements OnModuleInit {
   constructor(@Inject(CONFIG) private readonly config: AppConfig) {}
 
   async onModuleInit() {
-    if (!this.config.cscaDir) {
-      this.logger.warn('CSCA_DIR nu e setat: înregistrarea prin NFC va fi refuzată')
-      return
+    // CSCA-urile României, incluse în proiect, plus cele din CSCA_DIR (de exemplu PKI-ul de test)
+    for (const dir of [BUNDLED_CSCA_DIR, this.config.cscaDir]) {
+      if (!dir) continue
+      try {
+        const certs = await loadTrustStore(dir)
+        this.trustStore.push(...certs)
+        this.logger.log(`${certs.length} certificate CSCA încărcate din ${dir}`)
+      } catch (err) {
+        this.logger.warn(`Nu am putut citi ${dir}: ${(err as Error).message}`)
+      }
     }
-    try {
-      this.trustStore = await loadTrustStore(this.config.cscaDir)
-      this.logger.log(`${this.trustStore.length} certificate CSCA încărcate din ${this.config.cscaDir}`)
-    } catch (err) {
-      this.logger.warn(`Nu am putut citi ${this.config.cscaDir}: ${(err as Error).message}`)
-    }
+    if (this.trustStore.length === 0) this.logger.warn('Niciun certificat CSCA: înregistrarea prin NFC va fi refuzată')
   }
 
   async verify(dg1: Uint8Array, sod: Uint8Array): Promise<PassiveAuthResult> {

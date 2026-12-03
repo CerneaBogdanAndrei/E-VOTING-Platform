@@ -1,8 +1,24 @@
 // Scrutinul, așa cum îl publică serverul și cum îl creează sau îl modifică comisia.
 
-import type { ChaumPedersenProof } from '@evoting/crypto'
+import type { ChaumPedersenProof, DkgDealing } from '@evoting/crypto'
 
-export type ElectionStatus = 'draft' | 'open' | 'closed' | 'tallied'
+/** `cancelled`: anulat de comisie (deschis sau închis, înainte de rezultat); board-ul rămâne public, nu se numără. */
+export type ElectionStatus = 'draft' | 'open' | 'closed' | 'tallied' | 'cancelled'
+
+/**
+ * Cvorumul: cel puțin numerator/denominator din eligibili, plus unu, trebuie să voteze (de exemplu 1/3 + 1).
+ * `numerator` 0 înseamnă fără cvorum. E afișat (panoul comisiei, procesul-verbal); comisia decide ce urmează.
+ */
+export interface Quorum {
+  numerator: number
+  denominator: number
+}
+
+/** Anularea: când și de ce. */
+export interface Cancellation {
+  at: string
+  reason: string
+}
 
 /** `blank` e opțiunea „vot alb”: un candidat special, criptat la fel ca ceilalți, afișat separat. */
 export type CandidateKind = 'candidate' | 'blank'
@@ -11,9 +27,27 @@ export interface Candidate {
   id: string
   name: string
   description: string
-  /** Poziția în vectorul de vot (0, 1, 2, ...). */
+  /** Poziția în vectorul de vot (0, 1, 2, ...), pe tot buletinul. */
   position: number
   kind: CandidateKind
+  /** Poziția scrutinului de pe buletin căruia îi aparține (0 dacă e unul singur). */
+  contest: number
+}
+
+/**
+ * Un scrutin de pe buletin. De obicei e unul singur, cu titlul scrutinului; pot fi mai multe (Consiliu și
+ * Senat, de exemplu), votate cu o singură înregistrare și un singur buletin, câte o opțiune în fiecare.
+ */
+export interface Contest {
+  id: string
+  title: string
+  position: number
+}
+
+/** Opțiunile unui candidat la creare sau modificare. */
+export interface CandidateInput {
+  name: string
+  description: string
 }
 
 export interface Trustee {
@@ -24,12 +58,21 @@ export interface Trustee {
   /** Dovada Schnorr că trustee-ul cunoaște xᵢ. */
   keyProof: ChaumPedersenProof | null
   partialDecryptionSubmitted: boolean
+  /** Doar la t-din-n: angajamentele și părțile criptate (runda a doua), publice. */
+  dkg: Omit<DkgDealing, 'trusteeId'> | null
+  /** Doar la t-din-n: a verificat părțile primite (runda a treia). */
+  dkgConfirmed: boolean
+  /** Doar la t-din-n: Y'ⱼ = x'ⱼG, cu care se verifică decriptarea parțială a trustee-ului. */
+  verificationKey: string | null
 }
 
 export interface ElectionStats {
   eligible: number
   registered: number
+  /** Intrările de pe board. */
   ballots: number
+  /** Alegătorii care au votat (credentiale distincte pe board): participarea și cvorumul se socotesc după ei. */
+  voters: number
 }
 
 export interface Election {
@@ -43,6 +86,17 @@ export interface Election {
   publicKey: string | null
   /** Înregistrarea se face doar cu cartea electronică (NFC, verificare criptografică); scanarea optică e refuzată. */
   requireNfc: boolean
+  quorum: Quorum
+  /** Doar pentru scrutinele anulate. */
+  cancellation: Cancellation | null
+  /** „Ultimul vot contează”: un alegător poate vota din nou; se numără doar ultimul lui buletin. */
+  allowRevote: boolean
+  /** t: câți trustees ajung la decriptare (t-din-n); null = toți. */
+  threshold: number | null
+  /** Cheia publică Ed25519 a autorității de înregistrare; fiecare înregistrare e semnată cu ea. null la scrutinele vechi. */
+  registrarPublicKey: string | null
+  /** Scrutinele de pe buletin, în ordine (cel puțin unul). */
+  contests: Contest[]
   candidates: Candidate[]
   trustees: Trustee[]
   stats: ElectionStats
@@ -52,16 +106,27 @@ export interface CreateElectionInput {
   title: string
   opensAt: string
   closesAt: string
-  candidates: { name: string; description: string }[]
+  /** Un singur scrutin pe buletin. Pentru mai multe, `contests` (și fără `candidates`). */
+  candidates?: CandidateInput[]
+  /** Mai multe scrutine pe același buletin, fiecare cu titlul și candidații lui. */
+  contests?: { title: string; candidates: CandidateInput[] }[]
   trustees: { name: string }[]
-  /** Adaugă opțiunea „vot alb” la sfârșitul listei. */
+  /** Adaugă opțiunea „vot alb” la sfârșitul listei (a fiecărui scrutin de pe buletin). */
   allowBlank?: boolean
   /** Doar înregistrarea prin NFC (cartea electronică); OCR-ul e refuzat. Implicit, ambele. */
   requireNfc?: boolean
+  /** Implicit o treime + 1. */
+  quorum?: Quorum
+  /** „Ultimul vot contează”. Implicit nu: primul vot e definitiv. */
+  allowRevote?: boolean
+  /** t-din-n: câți trustees ajung la decriptare (implicit toți). Nu se mai schimbă după creare. */
+  threshold?: number
 }
 
-/** Ce se poate schimba cât timp scrutinul e în configurare (trustees nu: au token-uri deja emise). */
-export type UpdateElectionInput = Partial<Pick<CreateElectionInput, 'title' | 'opensAt' | 'closesAt' | 'candidates' | 'allowBlank' | 'requireNfc'>>
+/** Ce se poate schimba cât timp scrutinul e în configurare (trustees și pragul nu: au token-uri deja emise). */
+export type UpdateElectionInput = Partial<
+  Pick<CreateElectionInput, 'title' | 'opensAt' | 'closesAt' | 'candidates' | 'contests' | 'allowBlank' | 'requireNfc' | 'quorum' | 'allowRevote'>
+>
 
 /** Token-ul unui trustee se afișează o singură dată, la crearea scrutinului; serverul păstrează doar hash-ul lui. */
 export interface TrusteeToken {

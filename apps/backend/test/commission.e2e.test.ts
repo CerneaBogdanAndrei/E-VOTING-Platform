@@ -1,12 +1,12 @@
 // Comisia: membri cu roluri (comisie / observator), editarea și ștergerea scrutinelor
-// în configurare, votul alb, scoaterea din lista de eligibili, scrutinul „doar NFC”.
+// în configurare, votul alb, scoaterea din lista de eligibili, scrutinul „doar NFC”, cvorumul și anularea.
 
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
-import { buildTd1, prepareBallot, submitBallot, type ApiClient, type Election } from '@evoting/api'
+import { buildTd1, prepareBallot, quorumState, submitBallot, type ApiClient, type Election } from '@evoting/api'
 import { generateCredential, generateTrusteeKey, partialDecrypt, verifyElection } from '@evoting/crypto'
 import { createTestChip } from '../src/nfc/test-pki.js'
-import { databaseAvailable, electionInput, rejects, resetDatabase, startServer, type TestServer } from './helpers.js'
+import { databaseAvailable, electionInput, rejects, resetDatabase, sql, startServer, type TestServer } from './helpers.js'
 
 const available = await databaseAvailable()
 
@@ -141,7 +141,7 @@ describe('backend: comisia', { skip: !available }, () => {
     assert.equal(result.invalid[0].value, '…')
 
     const afterRemoval = await s.api.getElection(election.id)
-    assert.deepEqual(afterRemoval.stats, { eligible: 1, registered: 1, ballots: 1 })
+    assert.deepEqual(afterRemoval.stats, { eligible: 1, registered: 1, ballots: 1, voters: 1 })
     assert.deepEqual(
       (await s.api.getRegistrations(election.id)).map((r) => r.credentialPubkey),
       [voter.publicKey],
@@ -196,5 +196,58 @@ describe('backend: comisia', { skip: !available }, () => {
     await submitBallot(s.api, opened, v, prepareBallot(opened, v, 1))
     const created = (await s.api.getAuditLog(election.id)).find((x) => x.action === 'election.create')!
     assert.equal((created.payload as { requireNfc: boolean }).requireNfc, true)
+  })
+
+  it('cvorumul e o setare a scrutinului; anularea oprește votul și decriptarea, iar board-ul rămâne verificabil', async () => {
+    const { election: implicit } = await s.api.createElection(electionInput({ title: 'Cvorum implicit' }))
+    assert.deepEqual(implicit.quorum, { numerator: 1, denominator: 3 })
+    await assert.rejects(s.api.createElection(electionInput({ quorum: { numerator: 2, denominator: 2 } })), rejects(400, /subunitară/))
+    const { election, trusteeTokens } = await s.api.createElection(electionInput({ trustees: [{ name: 'T' }], quorum: { numerator: 1, denominator: 2 } }))
+    assert.deepEqual(election.quorum, { numerator: 1, denominator: 2 })
+    assert.deepEqual((await s.api.updateElection(election.id, { quorum: { numerator: 0, denominator: 1 } })).quorum, { numerator: 0, denominator: 1 })
+    assert.deepEqual((await s.api.updateElection(election.id, { title: 'Cvorum și anulare' })).quorum, { numerator: 0, denominator: 1 })
+    await s.api.updateElection(election.id, { quorum: { numerator: 1, denominator: 2 } })
+    // aceeași regulă și în baza de date
+    await assert.rejects(sql('UPDATE elections SET quorum_numerator = 5 WHERE id = $1', [election.id]), /elections_quorum/)
+
+    const key = generateTrusteeKey(election.id, trusteeTokens[0].trusteeId)
+    await s.api.submitTrusteeKey(election.id, trusteeTokens[0].token, key.publicKey)
+    await s.api.importEligible(election.id, '5040312170018\n6050101400015\n1960101400011\n6040312170011')
+    await assert.rejects(s.api.cancelElection(election.id, 'Motiv destul de lung'), rejects(409, /configurare/))
+    const opened = await s.api.openElection(election.id)
+    const v = generateCredential()
+    await s.api.registerOcr(election.id, { cnp: '5040312170018', credentialPubkey: v.publicKey })
+    await submitBallot(s.api, opened, v, prepareBallot(opened, v, 2))
+    const during = await s.api.getElection(election.id)
+    assert.deepEqual(during.stats, { eligible: 4, registered: 1, ballots: 1, voters: 1 })
+    assert.deepEqual(quorumState(during), { required: 3, voters: 1, reached: false, missing: 2 })
+
+    // doar comisia, cu motiv
+    const observer = await s.api.createMember({ name: 'Observator anulare', role: 'observator' })
+    await assert.rejects(s.as(observer.token).cancelElection(election.id, 'Nu am voie să anulez'), rejects(403))
+    await assert.rejects(s.api.cancelElection(election.id, 'nu'), rejects(400, /Motivul/))
+    const cancelled = await s.api.cancelElection(election.id, 'Lista de candidați avea o greșeală')
+    assert.equal(cancelled.status, 'cancelled')
+    assert.equal(cancelled.cancellation?.reason, 'Lista de candidați avea o greșeală')
+    assert.ok(cancelled.cancellation && Date.parse(cancelled.cancellation.at) > 0)
+
+    // nimic nu mai merge: vot, înregistrare, închidere, decriptare, altă anulare
+    await assert.rejects(submitBallot(s.api, opened, v, prepareBallot(opened, v, 0)), rejects(409))
+    await assert.rejects(s.api.registerOcr(election.id, { cnp: '6050101400015', credentialPubkey: generateCredential().publicKey }), rejects(409))
+    await assert.rejects(s.api.closeElection(election.id), rejects(409))
+    await assert.rejects(s.api.cancelElection(election.id, 'A doua anulare'), rejects(409))
+    // agregatul nu există (votul n-a fost închis), deci decriptarea parțială e refuzată oricum ar arăta
+    const anyCiphertext = opened.candidates.map(() => ({ a: opened.publicKey!, b: opened.publicKey! }))
+    await assert.rejects(s.api.submitPartialDecryption(election.id, trusteeTokens[0].token, partialDecrypt(key.keyPair, anyCiphertext)), rejects(409))
+    // starea finală nu se schimbă nici direct din SQL
+    await assert.rejects(sql("UPDATE elections SET status = 'closed' WHERE id = $1", [election.id]), /starea finală/)
+
+    const entry = (await s.api.getAuditLog(election.id)).find((x) => x.action === 'election.cancel')!
+    assert.deepEqual((entry.payload as { reason: string; from: string }).from, 'open')
+    const b = await s.api.getAuditBundle(election.id)
+    assert.equal(b.election.status, 'cancelled')
+    const report = await verifyElection({ election: b.election, registrations: b.registrations, board: b.board, tally: b.tally, result: b.result })
+    assert.equal(report.ok, true)
+    assert.match(report.steps.find((x) => x.id === 'aggregate')!.details.join(' '), /anulat/)
   })
 })

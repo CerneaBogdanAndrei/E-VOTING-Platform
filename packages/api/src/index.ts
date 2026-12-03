@@ -10,6 +10,7 @@
 
 export * from './contract/index.js'
 export { createHttpClient, type HttpClientOptions } from './client/http.js'
+export { fetchAuditBundleStream } from './client/stream.js'
 export { createMockBackend, type MockTools, type MockOptions } from './mock/index.js'
 export { checkCnp, isValidCnp, generateCnp, parseCnpList, type CnpCheck } from './identity/cnp.js'
 export { parseMrz, normalizeMrzLines, mrzCheckDigit, type MrzData, type MrzCheck, type MrzFormat } from './identity/mrz.js'
@@ -26,3 +27,8 @@ export {
   type OwnBallotCheck,
 } from './voter.js'
 export * from './format.js'
+export { buildBallot, contestGroups, contestSizes, contestsInput, MAX_CONTESTS, type ContestGroup } from './contests.js'
+export { parseThreshold, thresholdLabel } from './threshold.js'
+export { runBallotBenchmark, timingStats, type BenchmarkOptions, type BenchmarkResult, type TimingStats } from './benchmark.js'
+export { createUseAsync, type AsyncState, type ReactHooks } from './use-async.js'
+export { DEFAULT_QUORUM, QUORUM_PRESETS, parseQuorum, quorumLabel, quorumRequired, quorumState, sameQuorum } from './quorum.js'

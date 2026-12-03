@@ -1,16 +1,44 @@
 // Opțiunile de conexiune PostgreSQL, comune serverului și migrărilor.
 // SSL e pornit automat pentru orice server care nu e local (Supabase, Neon etc.);
-// DATABASE_SSL=off îl oprește, DATABASE_SSL=on îl forțează. Certificatul se verifică
-// doar dacă DATABASE_CA conține CA-ul (PEM), pentru că pooler-ul Supabase folosește
-// un CA propriu care nu e în lista implicită a lui Node.
+// DATABASE_SSL=off îl oprește, DATABASE_SSL=on îl forțează.
+// Certificatul serverului se verifică (lanțul și numele) când se știe CA-ul: pentru Supabase,
+// CA-ul lui public („Supabase Root 2021 CA”, din panoul Database → SSL) e în certs/ și se folosește
+// singur; pentru alți furnizori, DATABASE_CA (PEM sau calea unui fișier PEM). DATABASE_CA=off
+// oprește verificarea (doar pentru urgențe: serverul avertizează la pornire).
 // DATABASE_PASSWORD, dacă e dată, înlocuiește parola din URL: o parolă cu caractere speciale
 // (@ # / ? %) nu mai trebuie codificată în URL. DATABASE_POOL_MAX limitează conexiunile deschise
 // (Supabase gratuit: câteva zeci prin pooler, deci 10 e o valoare sigură).
 
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import type pg from 'pg'
 
 /** Numele serverului în lista conexiunilor bazei (pg_stat_activity, panoul Supabase). */
 export const APPLICATION_NAME = 'evoting-backend'
+
+/** CA-ul public al Supabase, păstrat în proiect (din dist/src/db/ se urcă la apps/backend/). */
+export const SUPABASE_CA_FILE = fileURLToPath(new URL('../../../certs/supabase-root-2021-ca.crt', import.meta.url))
+
+/** Serverele Supabase (pooler-ul *.pooler.supabase.com și adresele directe db.*.supabase.co). */
+export const isSupabaseHost = (hostname: string) => /(^|\.)supabase\.(com|co)$/i.test(hostname)
+
+let supabaseCa: string | undefined
+
+/** CA-ul de folosit: DATABASE_CA (PEM sau cale), altfel cel al Supabase pentru serverele lui; `null` = fără verificare. */
+function certificateAuthority(hostname: string, raw: string | undefined): string | null {
+  const value = raw?.trim()
+  if (value && ['off', 'false', 'none'].includes(value.toLowerCase())) return null
+  if (value) {
+    if (value.includes('BEGIN CERTIFICATE')) return value.replace(/\\n/g, '\n')
+    try {
+      return readFileSync(value, 'utf8')
+    } catch {
+      throw new Error(`DATABASE_CA nu e nici un certificat PEM, nici calea unui fișier care există: ${value}`)
+    }
+  }
+  if (isSupabaseHost(hostname)) return (supabaseCa ??= readFileSync(SUPABASE_CA_FILE, 'utf8'))
+  return null
+}
 
 const DEFAULT_POOL_MAX = 20
 
@@ -46,7 +74,7 @@ export function pgOptions(databaseUrl: string, env: NodeJS.ProcessEnv = process.
   const flag = env.DATABASE_SSL?.toLowerCase()
   // ordinea: DATABASE_SSL explicit, apoi sslmode din URL (disable îl oprește, orice altceva îl pornește), apoi „nu e local”
   const useSsl = flag === 'off' || flag === 'false' ? false : flag === 'on' || flag === 'true' ? true : sslmode === 'disable' ? false : sslmode ? true : !local
-  const ca = env.DATABASE_CA?.replace(/\\n/g, '\n')
+  const ca = useSsl ? certificateAuthority(url.hostname, env.DATABASE_CA) : null
   return {
     connectionString: url.toString(),
     ssl: useSsl ? (ca ? { ca, rejectUnauthorized: true } : { rejectUnauthorized: false }) : false,
@@ -67,7 +95,7 @@ export function poolSize(env: NodeJS.ProcessEnv = process.env): number {
 export function sslWarning(databaseUrl: string, env: NodeJS.ProcessEnv = process.env): string | null {
   const opts = pgOptions(databaseUrl, env)
   if (opts.ssl && typeof opts.ssl === 'object' && opts.ssl.rejectUnauthorized === false) {
-    return 'Conexiunea la baza de date e criptată, dar certificatul serverului nu e verificat (posibil man-in-the-middle). Pune CA-ul furnizorului în DATABASE_CA.'
+    return 'Conexiunea la baza de date e criptată, dar certificatul serverului nu e verificat (posibil man-in-the-middle). Pune CA-ul furnizorului în DATABASE_CA (PEM sau calea fișierului); pentru Supabase e deja în proiect.'
   }
   return null
 }

@@ -5,8 +5,11 @@
 	tls internal
 	encode gzip
 
-	# API-ul: /api/... → backend:3000/..., fără prefixul /api
+	# API-ul: /api/... fără prefixul /api. Înregistrarea merge la autoritatea de înregistrare (registrar),
+	# restul la urnă (backend); fiecare refuză rutele celeilalte.
 	handle_path /api/* {
+		@register path_regexp ^/elections/[^/]+/register/(ocr|nfc)/?$
+		reverse_proxy @register registrar:3000
 		reverse_proxy backend:3000
 	}
 
