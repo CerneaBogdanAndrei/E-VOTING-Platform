@@ -11,6 +11,7 @@ import { BallotReview } from '../../../components/vote/BallotReview'
 import { BenalohAudit } from '../../../components/vote/BenalohAudit'
 import { CandidateOption } from '../../../components/vote/CandidateOption'
 import { errorMessage } from '../../../lib/format'
+import { cancelReminders } from '../../../lib/notifications'
 import { useSession } from '../../../lib/session'
 import { useAsync } from '../../../lib/useAsync'
 
@@ -92,6 +93,8 @@ export default function VoteScreen() {
     setError(undefined)
     const done = (receipt: BallotReceipt) => {
       update({ receipt })
+      // a votat: amintirile acestui scrutin nu mai au rost
+      void cancelReminders(e.id).catch(() => undefined)
       router.replace({ pathname: '/scrutin/[id]/confirmare', params: { id } })
     }
     try {

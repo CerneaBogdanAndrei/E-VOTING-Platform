@@ -7,6 +7,7 @@ import { api } from '../../../api'
 import { CandidateList } from '../../../components/election/CandidateList'
 import { IntervalNote } from '../../../components/election/IntervalNote'
 import { PrimaryAction, type VoterRoute } from '../../../components/election/PrimaryAction'
+import { Reminders } from '../../../components/election/Reminders'
 import { ResultCard } from '../../../components/election/ResultCard'
 import { VoterSteps } from '../../../components/election/VoterSteps'
 import { H1, Loading, Notice, Screen, StatusTag } from '../../../components/ui'
@@ -52,6 +53,7 @@ export default function ElectionScreen() {
       <VoterSteps session={session} />
 
       <PrimaryAction election={e} session={session} go={go} />
+      <Reminders election={e} voted={!!session.receipt} />
 
       {e.status === 'tallied' ? <ResultCard election={e} /> : <CandidateList election={e} />}
 

@@ -1,10 +1,14 @@
 import '../lib/polyfills'
-import { Stack } from 'expo-router'
+import { router, Stack } from 'expo-router'
+import { useEffect } from 'react'
 import { StatusBar } from 'expo-status-bar'
+import { onReminderOpened } from '../lib/notifications'
 import { SessionProvider } from '../lib/session'
 import { colors } from '../lib/theme'
 
 export default function RootLayout() {
+  // o amintire atinsă deschide scrutinul ei
+  useEffect(() => onReminderOpened((id) => router.push({ pathname: '/scrutin/[id]', params: { id } })), [])
   return (
     <SessionProvider>
       <StatusBar style="dark" />
@@ -26,6 +30,7 @@ export default function RootLayout() {
         <Stack.Screen name="scrutin/[id]/vot" options={{ title: 'Vot' }} />
         <Stack.Screen name="scrutin/[id]/confirmare" options={{ title: 'Vot înregistrat', headerBackVisible: false, gestureEnabled: false }} />
         <Stack.Screen name="scrutin/[id]/verifica" options={{ title: 'Verifică votul' }} />
+        <Stack.Screen name="masuratori" options={{ title: 'Măsurători' }} />
       </Stack>
     </SessionProvider>
   )

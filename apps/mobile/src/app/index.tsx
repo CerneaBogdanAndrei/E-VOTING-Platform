@@ -1,7 +1,7 @@
 import { router } from 'expo-router'
 import { RefreshControl, StyleSheet, Text, View } from 'react-native'
 import { api } from '../api'
-import { Card, H1, Loading, ModeBanner, Notice, P, Screen, StatusTag, Tag } from '../components/ui'
+import { Card, H1, LinkButton, Loading, ModeBanner, Notice, P, Screen, StatusTag, Tag } from '../components/ui'
 import { formatInterval } from '../lib/format'
 import { useAllSessions } from '../lib/session'
 import { colors } from '../lib/theme'
@@ -39,6 +39,8 @@ export default function ElectionsScreen() {
           </Card>
         )
       })}
+
+      <LinkButton title="Măsurători pe acest telefon" onPress={() => router.push('/masuratori')} />
     </Screen>
   )
 }

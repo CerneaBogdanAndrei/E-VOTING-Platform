@@ -29,4 +29,6 @@ export {
 export * from './format.js'
 export { buildBallot, contestGroups, contestSizes, contestsInput, MAX_CONTESTS, type ContestGroup } from './contests.js'
 export { parseThreshold, thresholdLabel } from './threshold.js'
+export { runBallotBenchmark, timingStats, type BenchmarkOptions, type BenchmarkResult, type TimingStats } from './benchmark.js'
+export { createUseAsync, type AsyncState, type ReactHooks } from './use-async.js'
 export { DEFAULT_QUORUM, QUORUM_PRESETS, parseQuorum, quorumLabel, quorumRequired, quorumState, sameQuorum } from './quorum.js'
