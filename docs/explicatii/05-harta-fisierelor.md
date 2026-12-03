@@ -46,11 +46,13 @@ E-VOTING-Platform
 | `README.md` | Indexul documentației: ce să citești și în ce ordine. |
 | `GHID-COMPLET.md` | Tot proiectul explicat de la zero, într-un singur fișier (inclusiv întrebări pentru susținere). |
 | `DOCUMENTATIE.md` | Documentația tehnică pentru licență: teorie, pași, securitate, evaluare. |
+| `DIAGRAME.md` | Diagramele Mermaid: arhitectura, stările scrutinului, votul, cheia t-din-n, numărarea, schema bazei. |
 | `EXPLICATIE.md` | Istoria construcției și descrierea tehnică a fiecărui fișier. |
 | `ANALIZA.md` | Ce e bun, ce lipsește, ce s-a rezolvat și planul de dezvoltare. |
 | `explicatii/01…07` | Acest ghid, în șapte capitole. |
 | `evaluare/simulare-100.json`, `-1000.json`, `-10000.json` | Măsurătorile de performanță (vezi capitolul 6). |
 | `evaluare/simulare-1000-18-nov.json` | Remăsurarea cu 1.000 de alegători pe codul final. |
+| `evaluare/scalare-validare-03-dec.json` | Validarea voturilor pe server într-un fir și pe mai multe nuclee (`BALLOT_WORKERS`). |
 
 ## `.github/workflows/`
 
@@ -73,7 +75,8 @@ E-VOTING-Platform
 | `src/ballot.ts` | Construiește buletinul (criptotexte, dovezi, semnătură), îl verifică și face auditul Benaloh. |
 | `src/board.ts` | Registrul public: lanțul de hash-uri și verificarea propriului vot. |
 | `src/trustee.ts` | Cheile trustees și decriptarea parțială. |
-| `src/tally.ts` | Calculul totalurilor criptate (și pe bucăți, pentru verificarea în paralel) și aflarea numerelor (baby-step giant-step). |
+| `src/dkg.ts` | Trustees t-din-n: generarea distribuită a cheii, părțile criptate, contestațiile, coeficienții Lagrange. |
+| `src/tally.ts` | Calculul totalurilor criptate (și pe bucăți, pentru verificarea în paralel) și aflarea numerelor (baby-step giant-step); la t-din-n, combinarea cu coeficienții Lagrange. |
 | `src/verify.ts` | Verificatorul public, cu cei șase pași. |
 | `src/parallel.ts` | Verificarea în paralel: împarte board-ul în bucăți, le dă mai multor fire și pune rezultatele la loc, în ordine. |
 | `src/node/parallel.ts`, `src/node/worker.ts` | Firele din Node (`worker_threads`), pentru verificatorul din terminal, CLI-ul trustee și simulator. |
@@ -110,6 +113,9 @@ E-VOTING-Platform
 | `src/identity/mrz-build.ts` | Construiește MRZ-uri de test (buletin vechi, CEI). |
 | `src/identity/dg1.ts` | Scoate MRZ-ul din DG1-ul citit de pe cip. |
 | `src/voter.ts` | Pașii alegătorului: autentificare, criptare, trimitere, chitanța recuperată după credential, verificare. |
+| `src/contests.ts`, `src/quorum.ts`, `src/threshold.ts` | Scrutinele de pe același buletin, cvorumul și pragul t-din-n, comune serverului, simulatorului și interfețelor. |
+| `src/benchmark.ts`, `src/use-async.ts` | Măsurătorile de pe telefon și hook-ul comun de încărcare a datelor. |
+| `src/client/stream.ts` | Pachetul de audit descărcat în flux (NDJSON). |
 | `src/format.ts` | Etichetele și formatările comune site-ului și aplicației (stări, date, durate, „Vot alb”, cât mai e din interval). |
 | `src/index.ts` | Exportă tot. |
 | `test/cnp.test.ts`, `mrz.test.ts`, `dg1.test.ts`, `mock.test.ts`, `format.test.ts` | 29 de teste (și chitanța recuperată, data cu anul): CNP (și lista CSV), MRZ, DG1, formatările în română și scrutine complete pe serverul simulat (inclusiv re-înregistrare, vot alb, interval, membri, scoaterea din lista de eligibili, „doar NFC”). |
@@ -135,6 +141,11 @@ E-VOTING-Platform
 | `src/config.ts` | Citește și verifică variabilele de mediu. |
 | `src/db/database.service.ts` | Conexiunea la bază și tranzacțiile; o conexiune căzută nu oprește serverul. |
 | `src/db/pg-options.ts` | Pornește SSL pentru bazele online (Supabase) și avertizează dacă certificatul nu se verifică; parola separat (`DATABASE_PASSWORD`), mărimea bazinului (`DATABASE_POOL_MAX`). |
+| `src/db/backup.ts`, `src/db/backup-cli.ts` | Copia de siguranță a bazei (`npm run backup`, `pg_dump` din Docker). |
+| `src/nfc/master-list.ts`, `master-list-cli.ts` | Citirea și verificarea unei CSCA Master List (`npm run csca`). |
+| `src/registrar-key-cli.ts` | Cheile autorității de înregistrare (`npm run registrar-key`). |
+| `certs/`, `csca/` | CA-ul Supabase și certificatele CSCA ale României (cu `csca/README.md`). |
+| `migrations/006`–`010` | Cvorumul și anularea, scrutinele de pe buletin, revotul, t-din-n, autoritatea de înregistrare. |
 | `src/db/migrate.ts` | Aplică migrările o singură dată, în ordine, cu un lock de tranzacție. |
 | `src/db/schema-sql.ts`, `schema-sql-cli.ts` | Fac `sql/schema.sql` din migrări (`npm run sql`). |
 | `src/db/migrate-cli.ts` | Același lucru, din linia de comandă (`npm run migrate`). |
@@ -153,7 +164,7 @@ E-VOTING-Platform
 | `src/trustees/trustees.service.ts` | Token-urile trustees și primirea cheilor Yᵢ. |
 | `src/registration/registration.service.ts` | Înregistrarea prin OCR sau NFC și re-înregistrarea înainte de vot. |
 | `src/auth/auth.service.ts`, `auth.controller.ts` | Provocarea semnată (păstrată în bază) și sesiunea alegătorului; rutele `/auth/...`. |
-| `src/ballots/ballots.service.ts` | Primirea buletinului pe board, doar în intervalul scrutinului. |
+| `src/ballots/ballots.service.ts` | Primirea buletinului pe board, doar în intervalul scrutinului: semnătura și dovezile pe mai multe nuclee (`BALLOT_WORKERS`), credentialul semnat de autoritatea de înregistrare, revotul. |
 | `src/tally/tally.service.ts` | Decriptările parțiale și publicarea rezultatului. |
 | `src/system/system.controller.ts` | Ruta `/health`. |
 | `src/nfc/passive-auth.ts` | Verifică semnătura statului pe datele cipului. |
@@ -165,7 +176,9 @@ E-VOTING-Platform
 | `test/commission.e2e.test.ts` | 3 teste pentru membrii comisiei, modificare/ștergere și votul alb. |
 | `test/rate-limit.e2e.test.ts` | 3 teste pentru limitarea de rată și `/health`. |
 | `test/cli.e2e.test.ts` | 1 test care rulează CLI-urile reale (trustee și verificator, pe unul și pe două fire). |
-| `test/pg-options.test.ts` | 3 teste, fără bază de date: când se folosește SSL la conexiunea cu baza. |
+| `test/pg-options.test.ts` | 7 teste, fără bază de date: SSL, certificatul verificat (și cel al Supabase), parola separată, adresele greșite. |
+| `test/advanced.e2e.test.ts` | 6 teste: scrutinele multiple, revotul, t-din-n cu o contestație, autoritatea de înregistrare, urna și autoritatea separate, validarea pe fire și pachetul în flux. |
+| `test/backup.test.ts`, `test/master-list.test.ts` | Copia de siguranță și lista CSCA, fără bază de date. |
 | `test/helpers.ts` | Pregătește baza de test (o golește!) și pornește serverul pentru teste. |
 | `README.md` | Harta serverului și comenzile. |
 
@@ -211,7 +224,8 @@ E-VOTING-Platform
 | `src/pages/election/tabs/BenalohTab.tsx` | Auditul unui buletin (Benaloh). |
 | `src/pages/election/tabs/ParametersTab.tsx` | Parametrii publici. |
 | `src/lib/format.ts` | Formatările (re-exportate din `@evoting/api`). |
-| `src/lib/useAsync.ts` | Încărcarea datelor în pagini. |
+| `src/lib/useAsync.ts` | Încărcarea datelor în pagini (hook-ul comun din `@evoting/api`). |
+| `src/components/ui/ContestList.tsx` | Opțiunile de pe buletin, grupate pe scrutine. |
 | `src/lib/verify-workers.ts`, `src/lib/verify.worker.ts` | Verificarea publică în paralel, în browser (Web Workers). |
 | `src/lib/trusteeTokens.ts` | Token-urile trustees păstrate în tab până la confirmare și descărcarea lor ca `.txt`. |
 | `src/pages/election/ProcesVerbal.tsx`, `src/styles/print.css` | Procesul-verbal de tipărit (sau salvat ca PDF) și stilurile de tipărire. |
@@ -251,7 +265,10 @@ E-VOTING-Platform
 | `src/app/scrutin/[id]/inregistrare.tsx` | Alegerea între scanare și NFC; explică re-înregistrarea de pe alt telefon. |
 | `src/app/scrutin/[id]/ocr.tsx` | Scanarea MRZ-ului cu camera, text MRZ sau doar CNP. |
 | `src/app/scrutin/[id]/nfc.tsx` | Citirea cipului cu CAN-ul. |
-| `src/app/scrutin/[id]/vot.tsx` | Alegerea, criptarea, auditul Benaloh și trimiterea votului. |
+| `src/app/scrutin/[id]/vot.tsx` | Alegerea (câte una în fiecare scrutin de pe buletin), criptarea, auditul Benaloh și trimiterea votului; revotul. |
+| `src/app/masuratori.tsx` | Măsurătorile pe telefon (criptare, verificare, audit). |
+| `src/lib/notifications.ts`, `src/components/election/Reminders.tsx` | Amintirile locale (la deschidere și cu o oră înainte de închidere). |
+| `test/components.test.tsx` | 7 teste ale componentelor (jest-expo). |
 | `src/app/scrutin/[id]/confirmare.tsx` | Codul de urmărire după vot. |
 | `src/app/scrutin/[id]/verifica.tsx` | Verificarea votului după cod. |
 | `modules/evoting-nfc/` | Modulul Kotlin pentru cip (PACE, DG1, SOD), cu JMRTD. |
@@ -265,6 +282,7 @@ E-VOTING-Platform
 | --- | --- |
 | `trustee/src/cli.ts` | `evoting-trustee`: citește argumentele și alege comanda. |
 | `trustee/src/commands/keygen.ts` | Generează și trimite cheia. |
+| `trustee/src/commands/dkg.ts` | `share` și `confirm`: rundele 2 și 3 ale cheii t-din-n. |
 | `trustee/src/commands/decrypt.ts` | Verifică totul, apoi trimite decriptarea parțială. |
 | `trustee/src/commands/status.ts` | Starea trustees. |
 | `trustee/src/key-file.ts`, `output.ts` | Fișierul de cheie (permisiuni 600, opțional criptat cu parolă) și afișarea. |

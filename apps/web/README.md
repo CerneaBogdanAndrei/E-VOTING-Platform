@@ -6,7 +6,7 @@ Panoul comisiei (creare, modificare și ștergere de scrutine, membri cu roluri,
 npm run dev -w @evoting/web                                  # backend simulat în memorie, http://localhost:5173
 VITE_API_URL=http://localhost:3000 npm run dev -w @evoting/web   # backend real (sau pune VITE_API_URL în .env.local)
 npm run build -w @evoting/web && npm run lint -w @evoting/web
-npm test -w @evoting/web                                     # 14 teste, pe backend-ul simulat (după npm run build:packages)
+npm test -w @evoting/web                                     # 16 teste, pe backend-ul simulat (după npm run build:packages)
 ```
 
 ## Structura

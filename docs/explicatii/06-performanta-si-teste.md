@@ -87,11 +87,12 @@ assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1)
 
 | Suită | Câte teste | Ce verifică |
 | --- | --- | --- |
-| `packages/crypto` | 56 | JSON canonic, HMAC (cu vectorul oficial RFC 4231), ElGamal, adunarea criptotextelor, baby-step giant-step, buletine valide, toate tipurile de buletine invalide (vot 2, vot −1, două voturi, niciun vot, dovezi copiate din alt scrutin, buletin copiat de alt alegător), Benaloh (inclusiv datele incomplete), trustees care trișează, verificatorul pe 15 tipuri de manipulare (inclusiv ore greșite, opțiuni inventate în rezultat, scrutin fără trustees), verificarea în paralel pe fire reale (raport identic), intrările malformate, cheile Ed25519 de ordin mic. |
-| `packages/api` | 29 | Acordul numeralelor, duratele și data cu anul, în română; chitanța recuperată după credential; CNP (și lista CSV), MRZ (exemplele oficiale ICAO, buletinul vechi, CEI, zgomot de OCR), DG1 și, pe serverul simulat, un scrutin complet, re-înregistrarea, votul alb, modificarea și ștergerea, intervalul, uneltele de test și membrii comisiei. |
-| `apps/backend` | 47 | Fără bază (10): opțiunile conexiunii (SSL, `DATABASE_PASSWORD`, adresa copiată greșit, mărimea bazinului), scriptul `sql/schema.sql` la zi, `/health` cu baza căzută. Pe un PostgreSQL real (37): scriptul SQL creează exact schema migrărilor, migrări simultane, conexiuni tăiate din bază (libere și în plină tranzacție), înregistrări simultane, o parolă cu caractere speciale; apoi Pe un PostgreSQL real: tot fluxul, token-uri greșite, import și după deschidere, re-înregistrare, NFC (cip valid, DG1 modificat, CSCA străin, semnătură alterată), autentificare, buletine invalide, două voturi simultane, board-ul append-only (și `TRUNCATE`, rezultatul, decriptările) și paginat, chitanța recuperată după credential, trustee care trișează, verificatorul, căutarea CNP-urilor în toată baza (nu trebuie să existe niciunul), un administrator care modifică board-ul direct în bază, jurnalul de audit; intervalul (vot înainte de deschidere, 16 voturi simultane cu ore crescătoare, închiderea automată); membrii comisiei și rolurile, modificare/ștergere, votul alb, scoaterea din lista de eligibili, scrutinul „doar NFC”; limitarea de rată; CLI-urile reale, ca procese separate (și verificarea pe două fire). |
-| `apps/web` | 14 | Site-ul întreg, într-un browser simulat (jsdom), pe backend-ul simulat: lista scrutinelor, căutarea pe board (fără alarma falsă), Benaloh, verificatorul public, procesul-verbal (cu anul), închiderea cu confirmare, token-urile trustees, scoaterea din listă, „doar NFC” (și la modificare), token-ul comisiei verificat o dată, eroarea de rețea care nu deloghează. |
-| **Total** | **146** | |
+| `packages/crypto` | 73 | JSON canonic, HMAC (cu vectorul oficial RFC 4231), ElGamal, adunarea criptotextelor, baby-step giant-step, buletine valide și toate tipurile de buletine invalide, Benaloh, verificatorul public cu toate manipulările, verificarea pe fire reale (și `checkBallot`), **trustees t-din-n** (părți, contestații, oricare t din n), **scrutinele multiple pe buletin, revotul și autoritatea de înregistrare** |
+| `packages/api` | 37 | Acordul numeralelor, duratele, data cu anul; CNP, MRZ, DG1; backend-ul simulat (și cvorumul, anularea, scrutinele multiple, revotul, t-din-n, autoritatea); măsurătorile de pe telefon |
+| `apps/backend` | 60 | Fără bază (15): opțiunile conexiunii (și certificatul Supabase), `sql/schema.sql`, `/health`, copia de siguranță, lista CSCA. Pe un PostgreSQL real (45): tot fluxul, fraudele, intervalul, comisia (și cvorumul, anularea), baza „ca în producție”, limitarea de rată, CLI-urile (și t-din-n), scrutinele multiple, revotul, contestația t-din-n, autoritatea de înregistrare, urna și autoritatea separate, validarea pe fire și pachetul în flux |
+| `apps/web` | 16 | Site-ul întreg, într-un browser simulat (jsdom), pe backend-ul simulat: lista, board-ul, Benaloh, verificatorul, procesul-verbal, panoul comisiei (și formularul cu scrutine multiple, revot și prag, anularea) |
+| `apps/mobile` | 7 | Componentele aplicației (jest-expo, React Native Testing Library): acțiunea principală, scrutinele multiple, confirmarea, rezultatul, `useAsync`, amintirile |
+| **Total** | **193** | |
 
 ### Cum rulezi testele pe PC
 
@@ -113,7 +114,7 @@ Fără `TEST_DATABASE_URL`, testele de server apar ca „sărite” (`SKIP`), nu
 
 ### Pe GitHub
 
-La fiecare `git push`, `ci.yml` rulează linterul, verificarea formatării și aceleași 146 de teste pe serverele GitHub, cu un PostgreSQL pornit ca serviciu. Pe pagina proiectului, la **Actions**, vezi ✓ sau ✗ pentru fiecare push.
+La fiecare `git push`, `ci.yml` rulează linterul, verificarea formatării și aceleași teste pe serverele GitHub (186, plus cele 7 ale aplicației mobile), cu un PostgreSQL pornit ca serviciu. Pe pagina proiectului, la **Actions**, vezi ✓ sau ✗ pentru fiecare push.
 
 ### Testul reparat recent
 

@@ -107,7 +107,8 @@ Tehnologiile, conform planului:
 npm install                 # instalează toate pachetele monorepo-ului (fără aplicația mobilă)
 npm run build               # construiește pachetele, backend-ul, CLI-urile și site-ul
 npm run lint && npm run format:check
-npm test                    # 56 + 29 de teste unitare, 47 pentru server (37 end-to-end pe PostgreSQL), 14 pentru site (Vitest)
+npm test                    # 73 + 37 de teste unitare, 60 pentru server (45 end-to-end pe PostgreSQL), 16 pentru site (Vitest)
+(cd apps/mobile && npm test)  # 7 pentru aplicația mobilă (jest-expo)
 ```
 
 Testele end-to-end folosesc baza `postgres://evoting:evoting@localhost:5432/evoting_test`, sau variabila `TEST_DATABASE_URL`. Dacă baza nu e disponibilă, sunt sărite cu un mesaj. Testele **golesc** baza la fiecare rulare. Cel mai simplu, cu Docker:
@@ -333,6 +334,14 @@ verificare: T' = sG − cYᵢ și c == H(context, G, Yᵢ, T')
 
 Contextul e (ID-ul scrutinului, ID-ul trustee-ului), deci dovada nu se poate refolosi. Fișiere: `trustee.ts`, `proofs.ts`.
 
+**Varianta t-din-n** (opțională, din 3 dec.): cheia se generează distribuit (Pedersen, angajamente Feldman). Trustee-ul i alege fᵢ(z) = xᵢ + aᵢ₁z + … + aᵢ,ₜ₋₁zᵗ⁻¹, publică Cᵢₖ = aᵢₖG și, pentru fiecare j, fᵢ(j) + H(scrutin, i, j, xᵢYⱼ) (părțile criptate cu cheia Diffie-Hellman comună). Trustee-ul j verifică fᵢ(j)G = Σₖ Cᵢₖjᵏ și confirmă, sau publică xⱼYᵢ cu o dovadă Chaum-Pedersen (contestația, verificabilă de oricine). Rezultă x′ⱼ = Σᵢ fᵢ(j) și Y′ⱼ = x′ⱼG = Σᵢ Σₖ Cᵢₖjᵏ (public). Decriptarea: Dⱼ = x′ⱼA cu dovadă față de Y′ⱼ, iar din oricare t:
+
+```
+x·A = Σⱼ λⱼ·Dⱼ,     λⱼ = Πₘ≠ⱼ m / (m − j)  mod q
+```
+
+Cheia scrutinului rămâne Y = ΣYᵢ. Fișier: `dkg.ts`.
+
 ### 5.3 Criptarea votului (ElGamal exponențial)
 
 Pentru fiecare candidat j, cu mⱼ ∈ {0, 1} și un rⱼ aleator nou:
@@ -379,6 +388,10 @@ Ce prind dovezile, testat explicit:
 | Dovezi refolosite în alt scrutin | dovezile, chiar cu semnătura refăcută |
 | Buletin copiat și semnat de alt credential | dovezile, pentru că contextul conține credentialul |
 
+### 5.4.1 Mai multe scrutine pe același buletin
+
+Opțiunile stau scrutin după scrutin; dovezile 0/1 rămân per opțiune, iar dovada sumei se face pentru fiecare scrutin k separat, pe suma criptotextelor lui, cu contextul extins (`contests:<împărțirea>` și `contest:k`). Cu un singur scrutin, buletinul e identic cu cel vechi (`proofs.sum`); cu mai multe, `proofs.sums`. Fișier: `ballot.ts` (`contestLayout`).
+
 ### 5.5 Credentialul și autentificarea
 
 - Credentialul e o pereche **Ed25519**, generată pe telefon (`credential.ts`).
@@ -417,6 +430,12 @@ Tⱼ·G = Bⱼ − Σᵢ Dᵢⱼ
 ```
 
 Tⱼ ≤ numărul de buletine, deci se află prin **baby-step giant-step** în O(√T): ~250 ms pentru 1.000.000 (demonstrația 3). Fișier: `tally.ts`.
+
+### 5.7.1 Revotul și autoritatea de înregistrare
+
+**Revotul** (setare per scrutin): un credential poate vota de mai multe ori (cel mult 10), toate buletinele rămân pe board, iar agregatul se face din ultimul buletin al fiecărui credential (`countedEntries`, `board.ts`; pe server `DISTINCT ON (credential_pubkey) … ORDER BY seq DESC`).
+
+**Autoritatea de înregistrare**: semnează Ed25519 mesajul `evoting/v1/registration|<scrutin>|<credential>` pentru fiecare înregistrare (`signRegistration`, `credential.ts`). Urna are doar cheia publică (`REGISTRAR_PUBLIC_KEY`, publicată pe scrutin) și refuză credentialele nesemnate; verificatorul verifică toate semnăturile.
 
 ### 5.8 Verificatorul public
 
@@ -481,18 +500,19 @@ Fiecare eroare are un loc exact: „buletinul #42”, „trustee-ul t2, candidat
 
 ## 7. Backend-ul: tabele, rute, reguli
 
-### 7.1 Cele unsprezece tabele (`apps/backend/migrations/`)
+### 7.1 Cele douăsprezece tabele (`apps/backend/migrations/`)
 
-Migrarea `001_init.sql` creează primele nouă tabele și trigger-ul append-only, `002_rls.sql` pornește Row Level Security, `003_settings_members_challenges.sql` adaugă coloana `candidates.kind` și tabelele `commission_members` și `auth_challenges`, `004_require_nfc.sql` adaugă setarea „doar NFC”, iar `005_append_only.sql` oprește `TRUNCATE` pe board și face append-only și decriptările parțiale și rezultatul. Migrările se aplică automat la pornire, o singură dată fiecare (`schema_migrations`, cu un lock de tranzacție, deci merg și prin pooler-ul Supabase). Toată schema, într-un singur script de lipit în SQL Editor-ul Supabase, e `apps/backend/sql/schema.sql` (generat cu `npm run sql -w @evoting/backend`; un test verifică să fie identic cu migrările).
+Migrările `006`–`010` (3 dec.) adaugă cvorumul și anularea, tabela `contests`, revotul, pragul t-din-n și autoritatea de înregistrare. Migrarea `001_init.sql` creează primele nouă tabele și trigger-ul append-only, `002_rls.sql` pornește Row Level Security, `003_settings_members_challenges.sql` adaugă coloana `candidates.kind` și tabelele `commission_members` și `auth_challenges`, `004_require_nfc.sql` adaugă setarea „doar NFC”, iar `005_append_only.sql` oprește `TRUNCATE` pe board și face append-only și decriptările parțiale și rezultatul. Migrările se aplică automat la pornire, o singură dată fiecare (`schema_migrations`, cu un lock de tranzacție, deci merg și prin pooler-ul Supabase). Toată schema, într-un singur script de lipit în SQL Editor-ul Supabase, e `apps/backend/sql/schema.sql` (generat cu `npm run sql -w @evoting/backend`; un test verifică să fie identic cu migrările).
 
 | Tabelă | Conținut | Observații |
 | --- | --- | --- |
-| `elections` | titlu, stare, interval, cheia publică Y, `require_nfc` („doar NFC”), agregatul | stări: draft → open → closed → tallied |
-| `candidates` | nume, descriere, poziție, `kind` (`candidate` sau `blank`) | poziția = indicele în vectorul de vot; votul alb e ultimul |
-| `trustees` | nume, hash-ul token-ului, Yᵢ, dovada Schnorr | niciodată xᵢ |
+| `elections` | titlu, stare, interval, cheia publică Y, `require_nfc`, cvorumul, `allow_revote`, `threshold`, `registrar_pubkey`, anularea, agregatul | stări: draft → open → closed → tallied, plus `cancelled` (finală, trigger) |
+| `contests` | titlul și poziția scrutinelor de pe buletin | unul singur la un scrutin obișnuit |
+| `candidates` | nume, descriere, poziție, `kind` (`candidate` sau `blank`), `contest` | poziția = indicele în vectorul de vot; votul alb e ultimul în fiecare scrutin |
+| `trustees` | nume, hash-ul token-ului, Yᵢ, dovada Schnorr; la t-din-n angajamentele, părțile criptate, confirmarea, Y′ⱼ | niciodată xᵢ sau o parte în clar |
 | `eligible_voters` | `cnp_hmac` | populată la import |
-| `registrations` | `cnp_hmac` (unic), credential (unic), metodă, nivel de încredere | singura legătură cu identitatea e HMAC-ul |
-| `ballots` | criptotexte, dovezi, semnătură, ballot_hash, prev_hash, hash, received_at | append-only (trigger-e pentru `UPDATE`, `DELETE`, `TRUNCATE`), un vot per credential |
+| `registrations` | `cnp_hmac` (unic), credential (unic), metodă, nivel de încredere, semnătura autorității de înregistrare | singura legătură cu identitatea e HMAC-ul |
+| `ballots` | criptotexte, dovezi, semnătură, ballot_hash, prev_hash, hash, received_at, `round` | append-only (trigger-e pentru `UPDATE`, `DELETE`, `TRUNCATE`); runda 2+ doar cu revot (trigger) |
 | `partial_decryptions` | Dᵢⱼ și dovezile | un rând per trustee; append-only |
 | `results` | totaluri, număr de buletine | public; append-only |
 | `audit_log` | actor, acțiune, payload, oră | acțiunile comisiei (cu numele membrului), ale trustees și ale serverului |
@@ -505,16 +525,16 @@ Migrarea `001_init.sql` creează primele nouă tabele și trigger-ul append-only
 | --- | --- | --- | --- |
 | GET | `/elections`, `/elections/:id` | oricine | – |
 | GET | `/elections/:id/board`, `/board/page?page=&size=`, `/board/:hash`, `/board/credential/:cheie`, `/board-head` | oricine | – |
-| GET | `/elections/:id/registrations`, `/tally`, `/result`, `/audit-bundle` | oricine | – |
-| POST | `/elections` (cu `allowBlank`, `requireNfc`) | comisia | rolul `comisie` |
+| GET | `/elections/:id/registrations`, `/tally`, `/result`, `/audit-bundle`, `/audit-bundle/stream` (NDJSON) | oricine | – |
+| POST | `/elections` (cu `candidates` sau `contests`, `allowBlank`, `requireNfc`, `quorum`, `allowRevote`, `threshold`) | comisia | rolul `comisie` |
 | PATCH, DELETE | `/elections/:id` (doar în `draft`) | comisia | rolul `comisie` |
-| POST | `/elections/:id/eligible` (text/csv), `/eligible/remove` (text/csv), `/open`, `/close` | comisia | rolul `comisie` |
+| POST | `/elections/:id/eligible` (text/csv), `/eligible/remove` (text/csv), `/open`, `/close`, `/cancel` | comisia | rolul `comisie` |
 | GET | `/elections/:id/audit-log`, `/admin/members` | comisia | orice rol (și observatorii) |
 | GET | `/admin/check` | comisia | orice rol, limită strictă |
 | POST, DELETE | `/admin/members`, `/admin/members/:id` | comisia | rolul `comisie` (creare cu limită strictă) |
-| POST | `/elections/:id/trustees` | CLI trustee | token trustee, limită strictă |
+| POST | `/elections/:id/trustees`, `/trustees/dealing`, `/trustees/confirm` (t-din-n) | CLI trustee | token trustee, limită strictă |
 | POST | `/elections/:id/tally/partial` | CLI trustee | token trustee, limită strictă |
-| POST | `/elections/:id/register/ocr`, `/register/nfc` | aplicația | limită strictă |
+| POST | `/elections/:id/register/ocr`, `/register/nfc` | aplicația (la autoritatea de înregistrare, dacă rulează separat) | limită strictă |
 | POST | `/auth/challenge`, `/auth/verify` | aplicația | limită strictă |
 | POST | `/elections/:id/ballots` | aplicația | sesiune semnată |
 | GET | `/health` (verifică și baza; 503 dacă nu răspunde) | monitorizare | – |
@@ -531,14 +551,15 @@ Limitarea de rată:
 | --- | --- |
 | Modificarea și ștergerea scrutinului, trimiterea cheilor de trustee | `draft` |
 | Importul eligibililor | `draft` sau `open` |
-| Deschiderea | `draft`, cu toate cheile primite, lista nevidă și `closesAt` în viitor |
+| Deschiderea | `draft`, cu toate cheile primite (la t-din-n și părțile confirmate), lista nevidă și `closesAt` în viitor |
 | Înregistrarea | `draft` sau `open`; re-înregistrarea doar înainte de vot și fără a coborî nivelul de încredere |
-| Votul | `open` și ora curentă în `[opensAt, closesAt]` |
+| Votul | `open` și ora curentă în `[opensAt, closesAt]`; un vot nou doar la scrutinele cu revot |
 | Închiderea | `open`: manual, de comisie, sau automat, de server, la `closesAt` |
 | Decriptarea parțială | `closed`, după publicarea agregatului |
-| Rezultatul | publicat automat după ultima decriptare; starea devine `tallied` |
+| Anularea | `open` sau `closed`, cu motiv; finală |
+| Rezultatul | publicat automat după ultima decriptare necesară (toți sau t din n); starea devine `tallied` |
 
-Politica de revot (întrebare deschisă în plan) e implementată ca **un singur vot per credential**.
+Politica de revot e o setare a scrutinului: implicit **un singur vot per credential**, sau „ultimul vot contează” (§5.7.1).
 
 Serializarea: votul, deschiderea, închiderea și modificarea listei blochează exclusiv rândul scrutinului (`FOR UPDATE`); înregistrarea îl blochează partajat (`FOR SHARE`), deci înregistrările unor persoane diferite merg în paralel. Sub blocare, votul face 4 drumuri până la bază (blocarea, o singură citire pentru înregistrat / a votat / ultima intrare, inserarea, COMMIT), ceea ce contează cu o bază la distanță (Supabase, §10.2).
 
@@ -553,22 +574,24 @@ Răspunsurile au antetele de securitate puse de `helmet` (HSTS, `nosniff`, `X-Fr
 | Serverul modifică sau șterge buletine | lanț de hash-uri, trigger append-only, hash publicat independent, cod de urmărire | e2e „administrator rău-intenționat”, demonstrația 5 |
 | Vot invalid (2 voturi, vot negativ) | dovezi ZK verificate de server și de verificator | `ballot.test.ts`, e2e |
 | Rezultat falsificat | agregat recalculabil, dovezi de decriptare | `verifier.test.ts` („rezultat falsificat”) |
-| Un trustee decriptează un vot individual | cheie n-din-n; CLI-ul verifică agregatul înainte să decripteze | `trustee.ts`, `tools/trustee` |
+| Un trustee decriptează un vot individual | cheie n-din-n sau t-din-n; CLI-ul verifică agregatul înainte să decripteze | `trustee.ts`, `dkg.ts`, `tools/trustee` |
+| Un trustee își pierde cheia sau lipsește | pragul t-din-n (opțional) | `dkg.test.ts`, `advanced.e2e`, `cli.e2e` |
+| Un trustee trimite o parte greșită la generarea cheii | verificarea față de angajamentele Feldman, contestația publică | `dkg.test.ts`, `advanced.e2e` |
 | Un trustee trimite o decriptare falsă | dovadă Chaum-Pedersen per Dᵢⱼ | e2e, `trustee.test.ts` |
 | Furtul bazei expune CNP-uri | HMAC cu cheie în afara bazei | e2e „CNP-urile nu apar”, demonstrația 1 |
 | Buletin fals (MRZ printat) | nivel „optic” marcat separat; NFC cu Passive Authentication | e2e NFC (DG1 modificat, CSCA străin, semnătură alterată) |
-| Cip clonat | Chip Authentication | **neimplementat** (§11) |
+| Cip clonat | Chip Authentication | **neimplementat** (§11); certificatele CSCA ale României sunt incluse (`apps/backend/csca/`) |
 | Reutilizarea unei dovezi sau a unui buletin | Fiat-Shamir legat de scrutin și credential, semnătura credentialului | `ballot.test.ts`, e2e |
 | Brute force pe autentificare | limitare de rată, comparații în timp constant | e2e „limitarea de rată”, demonstrația 4 |
 | Aplicație compromisă criptează alt vot | provocarea Benaloh | `ballot.test.ts`, ecranul de audit |
-| Ballot stuffing de către server | buletine semnate de credentiale din lista publică, număr public de înregistrări | `verifier.test.ts` („ballot stuffing”); acoperire **parțială** |
+| Ballot stuffing de către server | autoritatea de înregistrare separată semnează fiecare credential; urna refuză credentialele nesemnate, verificatorul le prinde | `advanced.e2e` („inserat direct în bază”), `contests.test.ts` |
 | Buletin strecurat după închidere sau antedatat | serverul refuză votul în afara intervalului și închide singur la `closesAt`; verificatorul cere ore crescătoare și în interval | `interval.e2e`, `verifier.test.ts` („timpii primirii”) |
 | Acțiuni anonime în comisie, observator care modifică | membri cu token propriu și rol, numele în jurnal, revocare | `commission.e2e` |
 | Trafic interceptat | HTTPS prin Caddy, HSTS (`helmet`) | Compose verificat cap-coadă |
 | Fișierul de cheie al unui trustee furat | criptat cu parolă (scrypt + AES-256-GCM), opțional | `cli.e2e` |
 | Înlocuirea credentialului altcuiva prin re-înregistrare | doar înainte de vot, nu sub nivelul de încredere existent, vizibilă în jurnal; la nivelul optic, riscul rămâne pentru cine are datele MRZ ale persoanei | `election-flow.e2e`; acoperire **parțială** |
 | Toți trustees se înțeleg să decripteze un buletin | nicio măsură tehnică: trustees din tabere diferite | presupunere: cel puțin un trustee onest |
-| Constrângere, cumpărarea voturilor | nicio măsură | limitare asumată |
+| Constrângere, cumpărarea voturilor | revotul („ultimul vot contează”), opțional | limitare parțial asumată |
 
 ---
 
@@ -603,21 +626,25 @@ Rezultate obținute la rulare:
 
 | Suită | Teste | Ce acoperă |
 | --- | --- | --- |
-| `packages/crypto` | 56 | Pe fișiere: `encoding` (JSON canonic, HMAC cu vectorul RFC 4231, hex strict), `elgamal` (criptare, randomizare, homomorfism, BSGS), `ballot` (buletine valide, toate tipurile de buletine invalide, refolosirea dovezilor, forma, Benaloh), `trustee` (chei, decriptare, trustee care trișează), `verifier` (15 tipuri de manipulare, inclusiv ore în afara ordinii sau a intervalului, un rezultat cu opțiuni inventate sau dublate, un scrutin fără trustees, scrutin deschis, progres), `parallel` (raport identic pe `worker_threads` reale, inclusiv cu buletine trișate; ordinea rezultatelor; agregatul pe bucăți; fir căzut; intrare malformată; Benaloh cu date incomplete; chei Ed25519 de ordin mic) |
-| `packages/api` | 29 | `format` (și procentele cu virgulă, data completă cu anul), `mock` (și scrutinul „doar NFC”), (acordul numeralelor, duratele, faza intervalului), `cnp` (validare, format, generator), `mrz` (exemplele ICAO TD1 și TD2, buletin vechi, CEI, zgomot OCR, text fără MRZ), `dg1` (împachetare, DG1 invalid, base64), `mock` (chitanța recuperată după credential, scoaterea din lista de eligibili, scrutin complet, scrutinele de demonstrație, re-înregistrare, vot alb, modificare și ștergere, interval și închidere automată, uneltele de test și membrii) |
-| `apps/backend` | 47 | Fără bază (10): `pg-options` (6: SSL, `DATABASE_PASSWORD`, adresa copiată greșit, `DATABASE_POOL_MAX`), `schema-sql` (2: `sql/schema.sql` la zi), `health` (2: 503 fără detalii). Pe PostgreSQL real (37): `election-flow.e2e` (17: tot fluxul, token-uri, import și după deschidere, re-înregistrare, NFC cu PKI de test, autentificare, chitanța recuperată, buletine invalide, vot dublu simultan, trigger-ele append-only (și `TRUNCATE`, rezultatul, decriptările), paginare, agregat, trustee care trișează, verificatorul, CNP absent din bază, manipulare directă în bază, jurnal de audit), `database.e2e` (6: `schema.sql` = migrările, trei migrări deodată, conexiuni libere și o tranzacție tăiate din bază, înregistrări simultane, parolă cu caractere speciale), `interval.e2e` (5: vot înainte de deschidere, deschidere după închidere, 16 voturi simultane cu ore crescătoare, ceasuri diferite, închiderea automată), `commission.e2e` (5: membri și roluri, modificare și ștergere, vot alb, scoaterea din lista de eligibili, scrutinul „doar NFC” cu un cip de test), `rate-limit.e2e` (3) și `cli.e2e` (1: `evoting-trustee` cu cheie criptată și necriptată, `evoting-verify` online și offline, pe unul și pe două fire, un fișier Benaloh incomplet, ca procese separate) |
+| `packages/crypto` | 73 | `encoding`, `elgamal`, `ballot`, `trustee`, `verifier` (18), `parallel` (10, și `checkBallot`), `dkg` (7: părți, contestații, oricare t din n, Lagrange), `contests` (9: scrutine multiple, revot, autoritatea de înregistrare) |
+| `packages/api` | 37 | `format`, `mock` (15: și cvorumul, anularea, scrutinele multiple, revotul, t-din-n, autoritatea), `benchmark` (3), `cnp`, `mrz`, `dg1` |
+| `apps/backend` | 60 | Fără bază (15): `pg-options` (7, și certificatul Supabase), `schema-sql`, `health`, `backup` (2), `master-list` (2). Pe PostgreSQL real (45): fluxul complet, intervalul, comisia (și cvorumul, anularea), baza „ca în producție”, limitarea de rată, CLI-urile (și t-din-n), `advanced` (6: scrutine multiple, revot, t-din-n cu contestație, autoritatea de înregistrare, roluri separate, fire și flux NDJSON) |
 
-| `apps/web` | 14 | Vitest + jsdom + Testing Library, site-ul întreg pe backend-ul simulat: `public` (7: lista, căutarea pe board fără alarma falsă, cod inexistent, Benaloh în trei culori, verificatorul, hash-ul publicat greșit, procesul-verbal cu anul), `commission` (7: închiderea cu confirmare, token-urile trustees, scoaterea din listă, „doar NFC” la creare și la modificare, token-ul verificat o dată, eroarea de rețea care nu deloghează) |
+| `apps/web` | 16 | Vitest + jsdom + Testing Library: `public` (7), `commission` (9, și formularul cu scrutine multiple, revot și prag, anularea) |
+| `apps/mobile` | 7 | jest-expo + React Native Testing Library: componentele (acțiunea principală, scrutinele multiple, confirmarea, rezultatul, `useAsync`, amintirile) |
 
 Pe lângă acestea, verificări manuale:
 
 - **Site:** testat cu Playwright, contra backend-ului real și în mod simulat; pe 18 nov., din nou cap-coadă în Chrome (comisie, membri și roluri, import, trustees cu CLI-ul, vot, închidere cu confirmare, decriptare, verificare pe unul și pe 16 fire, Benaloh).
-- **Aplicația mobilă:**
+- **Aplicația mobilă** (pe lângă cele 7 teste automate):
   - verificarea de tipuri;
   - bundle-ul Android compilat în bytecode Hermes;
   - fluxul complet al alegătorului, testat cu Playwright pe build-ul web (scanare MRZ de test, înregistrare, criptare, Benaloh, trimitere, verificare, persistența sesiunii).
 
 ### 10.2 Performanță (simulatorul)
+
+**Validarea pe server pe mai multe nuclee** (3 dec., `BALLOT_WORKERS`, 400 de alegători, concurență 16, i7-10700F, `docs/evaluare/scalare-validare-03-dec.json`): 17,8 → 35,0 buletine/s; votul dus-întors, mediana 487 → 98 ms, p95 572 → 290 ms.
+
 
 Comanda pentru reproducere:
 
@@ -660,18 +687,18 @@ Spus deschis, ce **nu** a putut fi verificat sau implementat aici:
    - Verificat: semnăturile API-ului JMRTD 0.8.9 (cu `javap` pe jar-ul oficial) și detectarea modulelor de autolinking-ul Expo.
    - Rămâne de făcut: `npx expo run:android` pe un calculator cu Android Studio și un test cu o CEI reală.
 2. **Chip Authentication** (anti-clonare) nu e implementată. E marcată opțională în plan.
-3. **Certificatul CSCA al României** nu e inclus. Fără el, NFC-ul acceptă doar cipurile de test. Se adaugă punând certificatul în `CSCA_DIR`.
+3. **Certificatele CSCA ale României** sunt incluse din 3 dec. (`apps/backend/csca/`, luate din lista publică BSI, cu semnătura verificată); lista trebuie reîmprospătată când apare un CSCA nou.
 4. **Pozițiile CNP-ului în MRZ** urmează structura cunoscută a buletinului vechi; pentru CEI sunt o presupunere. Parserul acceptă doar CNP-uri valide și consistente cu data nașterii, dar trebuie confirmat pe documente reale.
 5. **Motorul OCR** e ML Kit (alternativa din plan), nu Tesseract.
 6. **Cheia de credential** stă în SecureStore, criptată cu o cheie din Android Keystore. Nu e o cheie Ed25519 nativă a Keystore-ului: Ed25519 e suportat în Keystore abia din Android 13, iar semnarea se face în JavaScript.
 7. **Docker Compose** a rulat cap-coadă pe 18 noiembrie 2026 (§3.5). Certificatul pentru `localhost` e unul local, emis de Caddy, deci browserul cere o confirmare.
-8. **Schema n-din-n:** dacă un trustee își pierde cheia, rezultatul nu se mai poate decripta. Varianta t-din-n (Pedersen DKG) rămâne extensie. În schimb, toți trustees împreună ar putea decripta orice buletin: secretul presupune cel puțin un trustee onest.
-9. **Ballot stuffing:** serverul controlează și înregistrarea. Soluția completă e o autoritate de înregistrare separată, ca în Belenios.
-10. **Constrângerea și cumpărarea voturilor** nu sunt tratate, la fel ca în Helios.
+8. **Pragul de decriptare:** implicit n-din-n; comisia poate alege t-din-n (Pedersen DKG, §5.2). Oricare t trustees împreună (la n-din-n, toți) ar putea decripta orice buletin: secretul presupune cel mult t − 1 trustees necinstiți.
+9. **Ballot stuffing:** autoritatea de înregistrare e separată de urnă (§5.7.1); separarea reală cere ca ea să fie administrată de altcineva decât urna.
+10. **Constrângerea și cumpărarea voturilor:** revotul („ultimul vot contează”) o îngreunează, ca în Estonia, dar nu o elimină.
 11. **Securitate de producție:** codul criptografic nu e auditat independent, iar implementarea folosește BigInt în JavaScript, nu cod în timp constant la nivel de procesor. E potrivit pentru o lucrare de licență și un demo, nu pentru alegeri cu miză mare.
 12. **Mai multe instanțe ale serverului:** provocările sunt în baza de date, iar sesiunile funcționează dacă toate instanțele au același `SESSION_SECRET`, dar contoarele limitării de rată sunt în memoria fiecărei instanțe.
-13. **Nivelul optic și re-înregistrarea:** cine are datele MRZ ale unei persoane îi poate înlocui credentialul înainte ca aceasta să voteze (vizibil în jurnal). O setare per scrutin „doar NFC” ar elimina riscul.
-14. **Pachetul de audit** se descarcă întreg (~22 MB la 10.000 de buletine); board-ul e paginat doar pentru afișare.
+13. **Nivelul optic și re-înregistrarea:** cine are datele MRZ ale unei persoane îi poate înlocui credentialul înainte ca aceasta să voteze (vizibil în jurnal); setarea „doar NFC” elimină riscul.
+14. **Pachetul de audit** se poate descărca și în flux (NDJSON, `audit-bundle/stream`), dar verificatorul îl ține tot în memorie (~22 MB la 10.000 de buletine).
 
 Starea fiecărui punct din analiza de pe 16 noiembrie (ce s-a rezolvat, ce rămâne) e în [ANALIZA.md, secțiunea 5](ANALIZA.md#5-ce-s-a-rezolvat-după-analiză-1718-noiembrie).
 
@@ -683,7 +710,9 @@ Starea fiecărui punct din analiza de pe 16 noiembrie (ce s-a rezolvat, ce răm�
 | --- | --- | --- | --- |
 | Numărare homomorfă | Da | Da | Da |
 | Dovezi ZK de validitate | Da | Da | Da |
-| Protecție împotriva ballot stuffing de către server | Nu | Da (credentiale separate) | Parțial |
+| Protecție împotriva ballot stuffing de către server | Nu | Da (credentiale separate) | Da (autoritate de înregistrare separată) |
+| Trustees t-din-n | Nu (n-din-n) | Da | Da (opțional) |
+| Revot („ultimul vot contează”) | Da | Da | Da (opțional) |
 | Verificarea identității cu act național | Nu | Nu | Da (OCR + NFC) |
 | Protecția CNP-ului | Nu se aplică | Nu se aplică | HMAC |
 

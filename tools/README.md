@@ -8,11 +8,13 @@ Programul trustee-ului. Cheia secretă xᵢ rămâne pe calculatorul lui, într-
 
 ```bash
 npx evoting-trustee keygen  --api http://localhost:3000 --election <ID> --trustee <ID>-t1 --token <TOKEN> [--encrypt]
+npx evoting-trustee share   --key <ID>-t1.trustee-key.json --token <TOKEN>   # doar t-din-n, după ce toți au rulat keygen
+npx evoting-trustee confirm --key <ID>-t1.trustee-key.json --token <TOKEN>   # doar t-din-n, după ce toți au rulat share
 npx evoting-trustee decrypt --key <ID>-t1.trustee-key.json --token <TOKEN> [--password <PAROLA>]   # sau TRUSTEE_KEY_PASSWORD
 npx evoting-trustee status  --api http://localhost:3000 --election <ID>
 ```
 
-`src/cli.ts` citește argumentele; comenzile sunt în `src/commands/` (`keygen.ts`, `decrypt.ts`, `status.ts`); `src/key-file.ts` scrie și citește fișierul de cheie (și îl criptează); `src/password.ts` cere parola. `decrypt` verifică singur board-ul și agregatul înainte să trimită decriptarea parțială.
+`src/cli.ts` citește argumentele; comenzile sunt în `src/commands/` (`keygen.ts`, `dkg.ts` cu `share` și `confirm`, `decrypt.ts`, `status.ts`); `src/key-file.ts` scrie și citește fișierul de cheie (și îl criptează); `src/password.ts` cere parola. `decrypt` verifică singur board-ul și agregatul înainte să trimită decriptarea parțială.
 
 ## `verifier/` – `evoting-verify`
 
@@ -24,7 +26,7 @@ npx evoting-verify --bundle arhiva.json [--workers N]     # N fire; implicit toa
 npx evoting-verify audit-ballot --election <ID> --file audit.json
 ```
 
-`src/commands/verify.ts` și `src/commands/audit-ballot.ts`.
+`src/commands/verify.ts` (descarcă pachetul de audit în flux, NDJSON) și `src/commands/audit-ballot.ts` (și cu mai multe alegeri pe buletin).
 
 ## `simulator/` – `evoting-simulate`
 
