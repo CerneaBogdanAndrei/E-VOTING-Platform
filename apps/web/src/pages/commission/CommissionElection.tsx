@@ -4,10 +4,10 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { api, mockTools, quorumLabel, quorumState, type TrusteeToken } from '../../api'
+import { api, mockTools, quorumLabel, quorumState, thresholdLabel, type TrusteeToken } from '../../api'
 import { canEdit, useAdmin } from '../../api/admin'
-import { Countdown, ErrorBox, Hash, Loading, Message, Stat, StatusBadge, type MessageKind } from '../../components/ui'
-import { candidateLabel, formatFullDateTime, formatInterval, percent, plural } from '../../lib/format'
+import { ContestList, Countdown, ErrorBox, Hash, Loading, Message, Stat, StatusBadge, type MessageKind } from '../../components/ui'
+import { formatFullDateTime, formatInterval, percent, plural } from '../../lib/format'
 import { forgetTrusteeTokens, loadTrusteeTokens, saveTrusteeTokens } from '../../lib/trusteeTokens'
 import { useAsync } from '../../lib/useAsync'
 import { AuditLog } from './parts/AuditLog'
@@ -77,6 +77,9 @@ export function CommissionElection() {
   const e = election.data!
   const editable = canEdit(admin)
   const keysMissing = e.trustees.filter((t) => !t.publicKeyShare).length
+  // t-din-n: după chei, părțile (runda 2) și confirmările (runda 3) fiecărui trustee
+  const dealingsMissing = e.threshold === null ? 0 : e.trustees.filter((t) => !t.dkg).length
+  const confirmationsMissing = e.threshold === null ? 0 : e.trustees.filter((t) => !t.dkgConfirmed).length
   const quorum = quorumState(e)
   const cancellable = editable && (e.status === 'open' || e.status === 'closed')
 
@@ -234,11 +237,7 @@ export function CommissionElection() {
           hint={`participare ${percent(e.stats.voters, e.stats.eligible)}${e.stats.ballots > e.stats.voters ? ` · ${plural(e.stats.ballots, 'buletin', 'buletine')}` : ''}`}
         />
         {e.quorum.numerator > 0 ? (
-          <Stat
-            label={`Cvorum (${quorumLabel(e.quorum)})`}
-            value={quorum.required}
-            hint={quorum.reached ? 'atins' : `mai trebuie ${quorum.missing}`}
-          />
+          <Stat label={`Cvorum (${quorumLabel(e.quorum)})`} value={quorum.required} hint={quorum.reached ? 'atins' : `mai trebuie ${quorum.missing}`} />
         ) : (
           <Stat label="Cvorum" value="—" hint="fără cvorum" />
         )}
@@ -248,9 +247,14 @@ export function CommissionElection() {
         <div className="card">
           <h3>Trustees</h3>
           <p className="hint">
+            Decriptarea cere {thresholdLabel(e.threshold, e.trustees.length)}.{' '}
             {keysMissing > 0
               ? `${keysMissing === 1 ? 'Lipsește o cheie' : `Lipsesc ${plural(keysMissing, 'cheie', 'chei')}`}. Fiecare trustee rulează CLI-ul și trimite doar Yᵢ; cheia secretă rămâne la el.`
-              : 'Toate cheile au fost primite, iar cheia scrutinului e publicată.'}
+              : dealingsMissing > 0
+                ? `Cheile au sosit; urmează părțile criptate (evoting-trustee share): mai lipsesc de la ${plural(dealingsMissing, 'trustee', 'trustees')}.`
+                : confirmationsMissing > 0
+                  ? `Părțile au sosit; fiecare trustee le verifică (evoting-trustee confirm): mai lipsesc ${plural(confirmationsMissing, 'confirmare', 'confirmări')}.`
+                  : 'Toate cheile au fost primite, iar cheia scrutinului e publicată.'}
           </p>
           <ul className="list-plain">
             {e.trustees.map((t) => (
@@ -258,9 +262,21 @@ export function CommissionElection() {
                 <span>{t.name}</span>
                 <span className="row gap-s">
                   {t.publicKeyShare ? <Hash value={t.publicKeyShare} /> : <span className="badge badge-warn">așteaptă cheia</span>}
+                  {e.threshold !== null &&
+                    t.publicKeyShare &&
+                    e.status === 'draft' &&
+                    (t.dkgConfirmed ? (
+                      <span className="badge badge-ok">părți confirmate</span>
+                    ) : t.dkg ? (
+                      <span className="badge badge-warn">așteaptă confirmarea</span>
+                    ) : (
+                      <span className="badge badge-warn">așteaptă părțile</span>
+                    ))}
                   {(e.status === 'closed' || e.status === 'tallied') &&
                     (t.partialDecryptionSubmitted ? (
                       <span className="badge badge-ok">decriptare trimisă</span>
+                    ) : e.status === 'tallied' ? (
+                      <span className="badge badge-draft">nu a fost nevoie</span>
                     ) : (
                       <span className="badge badge-warn">așteaptă decriptarea</span>
                     ))}
@@ -278,15 +294,10 @@ export function CommissionElection() {
 
         <div className="card">
           <h3>Opțiuni de vot</h3>
-          <ol className="list">
-            {e.candidates.map((c) => (
-              <li key={c.id} className={c.kind === 'blank' ? 'muted' : undefined}>
-                <strong>{candidateLabel(c)}</strong> {c.description && <span className="muted">· {c.description}</span>}
-              </li>
-            ))}
-          </ol>
+          <ContestList election={e} />
           <p className="hint mt-s">
-            Înregistrare: {e.requireNfc ? 'doar cu cartea electronică (NFC), scanarea optică e refuzată.' : 'prin scanarea buletinului (OCR) sau prin NFC.'}
+            Înregistrare: {e.requireNfc ? 'doar cu cartea electronică (NFC), scanarea optică e refuzată.' : 'prin scanarea buletinului (OCR) sau prin NFC.'}{' '}
+            {e.allowRevote ? 'Revotul e permis: contează ultimul vot.' : 'Un singur vot per alegător.'}
           </p>
         </div>
       </div>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { auditBallot, type BallotSecrets, type Ciphertext } from '@evoting/crypto'
-import type { Election } from '../../../api'
+import { electionParams, type Election } from '../../../api'
 import { candidateLabel } from '../../../lib/format'
 
 /** Provocarea Benaloh: datele de audit exportate din aplicație se verifică independent în browser. */
@@ -17,14 +17,17 @@ export function BenalohTab({ election }: { election: Election }) {
       return setOutcome({ kind: 'warn', text: 'Textul lipit nu e JSON valid. Copiază din nou datele de audit exportate din aplicație, complet.' })
     }
     if (data?.electionId && data.electionId !== election.id) return setOutcome({ kind: 'warn', text: 'Datele de audit aparțin altui scrutin.' })
-    const r = auditBallot(
-      { electionId: election.id, publicKey: election.publicKey, candidateCount: election.candidates.length },
-      data?.ciphertexts as Ciphertext[],
-      data?.secrets as BallotSecrets,
-    )
+    const r = auditBallot(electionParams(election), data?.ciphertexts as Ciphertext[], data?.secrets as BallotSecrets)
     if (r.ok) {
-      const c = election.candidates.find((x) => x.position === r.choice)
-      setOutcome({ kind: 'ok', text: `Buletinul criptează exact opțiunea declarată: ${c ? candidateLabel(c) : r.choice}. Aplicația a criptat corect.` })
+      // cu mai multe scrutine pe buletin, câte o opțiune în fiecare
+      const names = r.choices.map((p) => {
+        const c = election.candidates.find((x) => x.position === p)
+        return c ? candidateLabel(c) : String(p)
+      })
+      setOutcome({
+        kind: 'ok',
+        text: `Buletinul criptează exact ${names.length > 1 ? 'opțiunile declarate' : 'opțiunea declarată'}: ${names.join(', ')}. Aplicația a criptat corect.`,
+      })
     } else if (r.malformed) {
       // fișier greșit sau tăiat: nu se poate verifica, dar nu e o dovadă împotriva aplicației
       setOutcome({ kind: 'warn', text: `${r.reason}. Verifică dacă ai copiat tot textul exportat de aplicație pentru acest scrutin.` })

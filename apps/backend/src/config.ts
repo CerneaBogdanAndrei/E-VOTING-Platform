@@ -56,14 +56,16 @@ export function registrarKeys(env: NodeJS.ProcessEnv, role: ServerRole): { regis
 export const CONFIG = Symbol('CONFIG')
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
-  const missing = ['DATABASE_URL', 'CNP_HMAC_KEY', 'ADMIN_TOKEN'].filter((k) => !env[k])
+  const role = (env.EVOTING_ROLE || 'all') as ServerRole
+  if (!['all', 'registrar', 'ballot-box'].includes(role)) throw new Error('EVOTING_ROLE e „all”, „registrar” sau „ballot-box”')
+  // autoritatea de înregistrare nu servește rutele comisiei, deci nu are nevoie de token-ul ei
+  const missing = ['DATABASE_URL', 'CNP_HMAC_KEY', ...(role === 'registrar' ? [] : ['ADMIN_TOKEN'])].filter((k) => !env[k])
   if (missing.length) throw new Error(`Lipsesc variabilele de mediu: ${missing.join(', ')} (vezi .env.example)`)
   const cnpHmacKey = env.CNP_HMAC_KEY!.toLowerCase()
   if (!/^[0-9a-f]{64,}$/.test(cnpHmacKey)) throw new Error('CNP_HMAC_KEY trebuie să aibă cel puțin 32 de octeți, în hex (openssl rand -hex 32)')
-  if (env.ADMIN_TOKEN!.length < 16) throw new Error('ADMIN_TOKEN trebuie să aibă cel puțin 16 caractere')
+  const adminToken = env.ADMIN_TOKEN || randomBytes(24).toString('hex')
+  if (adminToken.length < 16) throw new Error('ADMIN_TOKEN trebuie să aibă cel puțin 16 caractere')
   const production = env.NODE_ENV === 'production'
-  const role = (env.EVOTING_ROLE || 'all') as ServerRole
-  if (!['all', 'registrar', 'ballot-box'].includes(role)) throw new Error('EVOTING_ROLE e „all”, „registrar” sau „ballot-box”')
   const registrar = registrarKeys(env, role)
   if (production && !registrar.registrarPublicKey) {
     console.warn('REGISTRAR_SECRET_KEY lipsește: scrutinele noi nu au autoritate de înregistrare, deci nimic nu oprește serverul să adauge credentiale')
@@ -74,7 +76,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
     databaseUrl: env.DATABASE_URL!,
     cnpHmacKey,
-    adminToken: env.ADMIN_TOKEN!,
+    adminToken,
     sessionSecret: env.SESSION_SECRET || randomBytes(32).toString('hex'),
     cscaDir: env.CSCA_DIR || null,
     port: Number(env.PORT || 3000),

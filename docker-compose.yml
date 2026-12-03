@@ -1,7 +1,9 @@
 # Pornirea întregului sistem pentru demo: docker compose up --build
 # Apoi: https://localhost (site + API la /api, prin Caddy, certificat local)
-#       sau direct: web pe http://localhost:8080, API pe http://localhost:3000.
+#       sau direct: web pe http://localhost:8080, API pe http://localhost:3000 (fără înregistrare: e la autoritate).
 # Secretele vin din fișierul .env de lângă acest fișier (vezi .env.example).
+# Urna (backend) și autoritatea de înregistrare (registrar) rulează separat: doar autoritatea are cheia ei
+# secretă, iar urna acceptă numai credentiale semnate de ea. Caddy trimite /api/elections/*/register/* la autoritate.
 
 services:
   db:
@@ -46,12 +48,47 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-https://localhost,http://localhost:8080}
       # în spatele lui Caddy, adresa IP a clientului vine din X-Forwarded-For
       TRUST_PROXY: '1'
+      # urna: tot în afară de înregistrare; are doar cheia publică a autorității
+      EVOTING_ROLE: ballot-box
+      REGISTRAR_PUBLIC_KEY: ${REGISTRAR_PUBLIC_KEY:?setează REGISTRAR_PUBLIC_KEY în .env (npm run registrar-key -w @evoting/backend)}
     volumes:
       - pki:/pki
     ports:
       - '3000:3000'
     healthcheck:
       # 127.0.0.1, nu localhost: în container localhost e ::1 (IPv6), iar serverul ascultă pe IPv4
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/health || exit 1']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Autoritatea de înregistrare: aceeași imagine, doar rutele de înregistrare (OCR și NFC), cu cheia ei secretă.
+  # Are nevoie de aceeași bază și de aceeași cheie HMAC pentru CNP (caută persoana în lista importată de comisie).
+  registrar:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      EVOTING_ROLE: registrar
+      REGISTRAR_SECRET_KEY: ${REGISTRAR_SECRET_KEY:?setează REGISTRAR_SECRET_KEY în .env (openssl rand -hex 32)}
+      DATABASE_URL: ${DATABASE_URL:-postgres://evoting:${POSTGRES_PASSWORD:-evoting}@db:5432/evoting}
+      DATABASE_SSL: ${DATABASE_SSL:-off}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-}
+      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-}
+      DATABASE_CA: ${DATABASE_CA:-}
+      CNP_HMAC_KEY: ${CNP_HMAC_KEY:?setează CNP_HMAC_KEY în .env (openssl rand -hex 32)}
+      # certificatele CSCA (Passive Authentication) din volumul generat de urnă
+      CSCA_DIR: /pki/csca
+      RATE_LIMIT: ${RATE_LIMIT:-on}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://localhost,http://localhost:8080}
+      TRUST_PROXY: '1'
+    volumes:
+      - pki:/pki:ro
+    healthcheck:
       test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/health || exit 1']
       interval: 5s
       timeout: 3s
@@ -74,6 +111,7 @@ services:
     depends_on:
       - web
       - backend
+      - registrar
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
     volumes:

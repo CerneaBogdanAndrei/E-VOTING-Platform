@@ -16,6 +16,14 @@
 .card + .grid-2 {
   margin-top: 16px;
 }
+.contests {
+  display: grid;
+  gap: 12px;
+}
+.contest h4 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
 .card-danger {
   border-color: var(--bad-line);
   margin-bottom: 16px;

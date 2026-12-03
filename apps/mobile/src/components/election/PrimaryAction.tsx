@@ -16,6 +16,13 @@ export function PrimaryAction({ election: e, session, go }: { election: Election
         {session.receipt && <Button title="Verifică votul pe board" variant="secondary" onPress={() => go('/scrutin/[id]/verifica')} />}
       </View>
     )
+  if (session.receipt && e.allowRevote && e.status === 'open')
+    return (
+      <View style={{ gap: 10 }}>
+        <Button title="Verifică votul pe board" onPress={() => go('/scrutin/[id]/verifica')} />
+        <Button title="Votează din nou (contează ultimul vot)" variant="secondary" onPress={() => go('/scrutin/[id]/vot')} />
+      </View>
+    )
   if (session.receipt) return <Button title="Verifică votul pe board" onPress={() => go('/scrutin/[id]/verifica')} />
   if (!session.registration && canRegister) return <Button title="Înregistrează-te" onPress={() => go('/scrutin/[id]/inregistrare')} />
   if (session.registration && e.status === 'open') return <Button title="Votează" onPress={() => go('/scrutin/[id]/vot')} />

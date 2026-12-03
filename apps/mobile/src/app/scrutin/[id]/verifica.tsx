@@ -19,12 +19,15 @@ export default function VerifyScreen() {
   const [found, setFound] = useState<BoardEntry>()
   const [integrity, setIntegrity] = useState<{ ok: boolean; text: string }>()
   const [error, setError] = useState<{ text: string; notFound: boolean }>()
+  // cu revotul: poziția unui vot ulterior al aceluiași credential, care îl înlocuiește pe acesta la numărare
+  const [supersededBy, setSupersededBy] = useState<number>()
 
   const search = async () => {
     setBusy(true)
     setFound(undefined)
     setIntegrity(undefined)
     setError(undefined)
+    setSupersededBy(undefined)
     try {
       const trackingCode = normalizeTrackingCode(code)
       const entry = await api.findBallot(id, trackingCode)
@@ -42,6 +45,8 @@ export default function VerifyScreen() {
           : { ok: false, text: check.reason },
       )
       setFound(entry)
+      const latest = await api.findBallotByCredential(id, entry.credentialPubkey).catch(() => entry)
+      if (latest.seq > entry.seq) setSupersededBy(latest.seq)
     } catch (err) {
       setError({ text: errorMessage(err), notFound: err instanceof ApiError && err.status === 404 })
     } finally {
@@ -86,6 +91,12 @@ export default function VerifyScreen() {
             {integrity?.text} Codul depinde și de hash-ul anterior, deci o modificare a buletinelor dinaintea lui l-ar schimba.
           </Text>
         </Card>
+      )}
+      {found && supersededBy && (
+        <Notice
+          tone="accent"
+          text={`Același credential a votat din nou, la poziția #${supersededBy}. Scrutinul permite revotul, deci la numărare contează acel vot, nu acesta.`}
+        />
       )}
       {error && (
         <Notice

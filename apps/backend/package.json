@@ -17,6 +17,7 @@
     "dev": "tsc -p tsconfig.json && node --env-file-if-exists=.env dist/src/main.js",
     "migrate": "node --env-file-if-exists=.env dist/src/db/migrate-cli.js",
     "backup": "node --env-file-if-exists=.env dist/src/db/backup-cli.js",
+    "registrar-key": "node --env-file-if-exists=.env dist/src/registrar-key-cli.js",
     "sql": "tsc -p tsconfig.json && node dist/src/db/schema-sql-cli.js",
     "test-pki": "node dist/src/nfc/test-pki-cli.js",
     "test": "tsc -p tsconfig.json && node --test --test-concurrency=1 dist/test/*.test.js",
