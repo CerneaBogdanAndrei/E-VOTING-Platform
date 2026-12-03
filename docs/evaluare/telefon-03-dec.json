@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-03T20:46:06.384Z",
+  "device": {
+    "platform": "android",
+    "version": "37",
+    "model": "SM-S948B"
+  },
+  "scenario": "4 opțiuni (3 candidați + vot alb)",
+  "candidates": 4,
+  "contests": 1,
+  "iterations": 50,
+  "encryptMs": {
+    "avg": 200.15,
+    "p50": 200.05,
+    "p95": 216.41,
+    "min": 160.97,
+    "max": 409.63
+  },
+  "verifyMs": {
+    "avg": 283.6,
+    "p50": 290.59,
+    "p95": 314.06,
+    "min": 229.64,
+    "max": 314.22
+  },
+  "auditMs": {
+    "avg": 28.4,
+    "p50": 29.05,
+    "p95": 31.3,
+    "min": 23.27,
+    "max": 31.35
+  },
+  "ballotBytes": 2189,
+  "totalMs": 25889.53
+}

@@ -68,12 +68,12 @@ Toate cererile trec prin aceeași interfață, `ApiClient` (`packages/api/src/co
 | Implementare | Fișier | Ce face |
 | --- | --- | --- |
 | **Clientul HTTP** | `packages/api/src/client/http.ts` | Trimite cereri reale la server, cu `fetch`. |
-| **Backend-ul simulat** | `packages/api/src/mock/` (starea, regulile, scrutinele de demonstrație, clientul și uneltele de test, în fișiere separate) | Nu trimite nimic pe rețea; face aceleași verificări în memorie, cu criptografie reală. |
+| **Serverul integrat** | `packages/api/src/mock/` (starea, regulile, scrutinele de demonstrație, clientul și uneltele de test, în fișiere separate) | Nu trimite nimic pe rețea; face aceleași verificări, cu criptografie reală, și își păstrează datele pe dispozitiv. |
 
 Telefonul și site-ul aleg una dintre ele în `src/api/index.ts`:
 
 - dacă există o adresă de server (`VITE_API_URL` pe site, `EXPO_PUBLIC_API_URL` pe telefon), folosesc clientul HTTP;
-- altfel, folosesc backend-ul simulat.
+- altfel, folosesc serverul integrat.
 
 Ecranele nu știu și nu le pasă cu care vorbesc. Ele apelează doar `api.castBallot(...)`, `api.getElection(...)` și așa mai departe.
 
@@ -363,15 +363,16 @@ sau butonul „Verifică tot” de pe site. Verificatorul descarcă `audit-bundl
 | Cheile secrete ale trustees (`xᵢ`) | fișierul fiecărui trustee | Niciodată. |
 | Token-ul comisiei | `.env` pe server, `sessionStorage` în site | La fiecare cerere a comisiei, în antet. |
 
-## 3.6 Ce se întâmplă cu backend-ul simulat
+## 3.6 Ce se întâmplă cu serverul integrat
 
-Când telefonul sau site-ul n-au o adresă de server, `mock.ts` ține locul serverului **în memoria aplicației**:
+Când telefonul sau site-ul n-au o adresă de server, `packages/api/src/mock/` ține locul serverului **chiar în aplicație** (pe ecran: „Mod demonstrativ”):
 
 - face aceleași verificări (eligibilitate, un vot per credential, dovezi, semnături);
 - folosește aceeași criptografie;
 - creează la prima pornire trei scrutine de demonstrație;
 - nu trimite nimic pe rețea, deci telefonul și site-ul nu se văd între ele;
-- totul se pierde la închiderea aplicației;
+- își păstrează datele între porniri (pe telefon într-un fișier al aplicației, în browser în `localStorage`), până la „Reîncepe demonstrația”;
+- în aplicație, lasă orice buletin valid să se înscrie (pe serverul real, lista o importă comisia);
 - nu verifică semnătura statului pe cip, pentru că n-are certificate.
 
-De aceea APK-ul de acum, fără `api_url`, merge complet, dar doar local pe telefon.
+De aceea APK-ul merge complet și singur, pe telefon. Pentru un server real, adresa lui se pune în aplicație, la Profil → Server.
