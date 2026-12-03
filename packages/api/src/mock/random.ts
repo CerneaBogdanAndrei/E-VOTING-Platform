@@ -1,4 +1,4 @@
-// Utilitare ale backend-ului simulat: aleator reproductibil, latență, copiere.
+// Utilitare ale serverului integrat: aleator reproductibil, latență, copiere.
 
 import { bytesToHex } from '@evoting/crypto'
 

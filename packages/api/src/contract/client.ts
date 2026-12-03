@@ -1,4 +1,4 @@
-// Interfața comună a clientului API. Clientul HTTP și backend-ul simulat o
+// Interfața comună a clientului API. Clientul HTTP și serverul integrat o
 // implementează identic, deci ecranele nu știu cu care vorbesc.
 
 import type { Ballot, BoardEntry, DkgComplaint, DkgDealing, PartialDecryption, TrusteePublicKey } from '@evoting/crypto'

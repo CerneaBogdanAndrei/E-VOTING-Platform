@@ -41,10 +41,17 @@ export function isValidCnp(value: string): boolean {
   return checkCnp(value).ok
 }
 
+/** Data nașterii din CNP, AAAA-LL-ZZ (null pentru un CNP invalid). */
+export function cnpBirthDate(value: string): string | null {
+  if (!isValidCnp(value)) return null
+  const year = centuryFor(Number(value[0]))! + Number(value.slice(1, 3))
+  return `${year}-${value.slice(3, 5)}-${value.slice(5, 7)}`
+}
+
 /**
  * O listă de CNP-uri ca CSV: un CNP pe linie (prima coloană, separată prin virgulă sau punct și virgulă,
  * eventual între ghilimele); liniile goale și antetul „cnp” de pe prima linie se sar. Folosită la importul
- * și la scoaterea eligibililor, identic pe serverul real și pe cel simulat.
+ * și la scoaterea eligibililor, identic pe serverul real și pe cel integrat.
  */
 export function parseCnpList(csv: string): { valid: string[]; invalid: { line: number; value: string }[] } {
   const valid: string[] = []

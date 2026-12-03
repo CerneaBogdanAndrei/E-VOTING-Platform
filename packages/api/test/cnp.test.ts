@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { checkCnp, generateCnp, parseCnpList } from '../src/index.js'
+import { checkCnp, cnpBirthDate, generateCnp, parseCnpList } from '../src/index.js'
 
 describe('CNP', () => {
   it('validează cifra de control și data', () => {
     assert.deepEqual(checkCnp('1960101400011'), { ok: true })
     assert.equal(checkCnp('1960101400017').ok, false)
     assert.equal(checkCnp('1961301400011').ok, false)
+  })
+
+  it('data nașterii din CNP, cu secolul din prima cifră', () => {
+    assert.equal(cnpBirthDate('1960101400011'), '1996-01-01')
+    assert.equal(cnpBirthDate('5040312170018'), '2004-03-12')
+    assert.equal(cnpBirthDate('1960101400017'), null)
   })
 
   it('respinge formatul, prima cifră și județul greșite', () => {

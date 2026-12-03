@@ -77,6 +77,39 @@ export interface MockContext {
   snapshot(s: ElectionState): Election
   log(s: ElectionState, actor: string, action: string, payload?: unknown): void
   newState(input: CreateElectionInput, id?: string): { state: ElectionState; tokens: TrusteeToken[] }
+  /** Starea „din tabele”, ca JSON, pentru salvarea pe dispozitiv (fără provocările și sesiunile de vot, care expiră oricum). */
+  dump(): SavedState
+  /** Reia o stare salvată cu `dump()`, în locul celei curente. */
+  restore(saved: SavedState): void
+}
+
+/** Versiunea formatului salvat; o stare cu altă versiune se ignoră, iar datele de demonstrație se generează din nou. */
+export const SAVED_STATE_VERSION = 1
+
+type SavedElection = Omit<ElectionState, 'trusteeTokens' | 'trusteeSecrets' | 'eligible' | 'registeredHmacs' | 'registrations' | 'partials'> & {
+  trusteeTokens: [string, string][]
+  trusteeSecrets: [string, TrusteeKeyPair][]
+  eligible: string[]
+  registeredHmacs: [string, string][]
+  registrations: [string, Registration & { registrarSignature: string | null }][]
+  partials: [string, PartialDecryption][]
+}
+
+/** Starea serverului integrat, salvată ca JSON (pe telefon într-un fișier, în browser în localStorage). */
+export interface SavedState {
+  version: number
+  savedAt: string
+  hmacKey: string
+  registrar: CredentialKeyPair
+  auditId: number
+  members: MockMember[]
+  elections: SavedElection[]
+}
+
+/** O stare salvată se acceptă doar dacă are versiunea curentă și forma așteptată. */
+export function isSavedState(value: unknown): value is SavedState {
+  const v = value as Partial<SavedState> | null
+  return !!v && v.version === SAVED_STATE_VERSION && typeof v.hmacKey === 'string' && Array.isArray(v.elections) && Array.isArray(v.members) && !!v.registrar
 }
 
 /** Scrutinele de pe buletin ale unui scrutin existent, în forma de la comisie (fără votul alb). */
@@ -90,18 +123,67 @@ export const contestInputs = (data: Pick<Election, 'contests' | 'candidates'>) =
 
 export function createMockContext(): MockContext {
   const store = new Map<string, ElectionState>()
-  const hmacKey = randomToken() + randomToken().slice(0, 16)
-  const registrar = generateCredential()
+  const members = new Map<string, MockMember>()
+  const challenges = new Map<string, PendingChallenge>()
+  const sessions = new Map<string, MockSession>()
+  let hmacKey = randomToken() + randomToken().slice(0, 16)
+  let registrar = generateCredential()
   let auditId = 0
 
   return {
     store,
-    challenges: new Map(),
-    sessions: new Map(),
-    members: new Map(),
-    registrar,
+    challenges,
+    sessions,
+    members,
+    get registrar() {
+      return registrar
+    },
+    set registrar(value) {
+      registrar = value
+    },
     rand: mulberry32(2026),
     hmac: (cnp) => cnpHmac(hmacKey, cnp),
+    dump() {
+      return clone({
+        version: SAVED_STATE_VERSION,
+        savedAt: new Date().toISOString(),
+        hmacKey,
+        registrar,
+        auditId,
+        members: [...members.values()],
+        elections: [...store.values()].map((s) => ({
+          ...s,
+          trusteeTokens: [...s.trusteeTokens],
+          trusteeSecrets: [...s.trusteeSecrets],
+          eligible: [...s.eligible],
+          registeredHmacs: [...s.registeredHmacs],
+          registrations: [...s.registrations],
+          partials: [...s.partials],
+        })),
+      })
+    },
+    restore(saved) {
+      const copy = clone(saved)
+      hmacKey = copy.hmacKey
+      registrar = copy.registrar
+      auditId = copy.auditId
+      members.clear()
+      for (const m of copy.members) members.set(m.id, m)
+      challenges.clear()
+      sessions.clear()
+      store.clear()
+      for (const e of copy.elections) {
+        store.set(e.data.id, {
+          ...e,
+          trusteeTokens: new Map(e.trusteeTokens),
+          trusteeSecrets: new Map(e.trusteeSecrets),
+          eligible: new Set(e.eligible),
+          registeredHmacs: new Map(e.registeredHmacs),
+          registrations: new Map(e.registrations),
+          partials: new Map(e.partials),
+        })
+      }
+    },
     get(id) {
       const s = store.get(id)
       if (!s) throw new ApiError(404, 'Scrutinul nu există')

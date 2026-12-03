@@ -1,4 +1,4 @@
-// Re-exporturi și constante mici folosite de backend-ul simulat.
+// Re-exporturi și constante mici folosite de serverul integrat.
 export * from '../contract/index.js'
 
 /** Identitatea cu care lucrează comisia în simulator (nu există token). */
