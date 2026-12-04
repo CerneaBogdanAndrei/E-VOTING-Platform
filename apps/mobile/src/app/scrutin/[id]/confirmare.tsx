@@ -6,6 +6,8 @@ import { useEffect, useState } from 'react'
 import { ActivityIndicator, Share, StyleSheet, Text, View } from 'react-native'
 import { api, verifyOwnBallot, type OwnBallotCheck } from '../../../api'
 import { Button, Card, H1, LinkButton, Notice, P, Screen } from '../../../components/ui'
+import { VerifiedSteps } from '../../../components/vote/VerifiedSteps'
+import { VoteSuccess } from '../../../components/vote/VoteSuccess'
 import { formatDateTime, groupHash } from '../../../lib/format'
 import { useSession } from '../../../lib/session'
 import { colors, mono } from '../../../lib/theme'
@@ -58,15 +60,12 @@ export default function ConfirmationScreen() {
         </>
       }
     >
-      <View style={styles.hero}>
-        <View style={styles.check}>
-          <Text style={styles.checkMark}>✓</Text>
-        </View>
+      <VoteSuccess>
         <H1>Ai votat!</H1>
         <P muted>
           Buletinul #{receipt.seq}, primit la {formatDateTime(receipt.receivedAt)}.
         </P>
-      </View>
+      </VoteSuccess>
 
       <Card style={check && check !== 'error' && check.status === 'ok' ? styles.okCard : undefined}>
         {!check ? (
@@ -75,7 +74,10 @@ export default function ConfirmationScreen() {
             <Text style={styles.rowText}>Verificăm votul în registrul public…</Text>
           </View>
         ) : check !== 'error' && check.status === 'ok' ? (
-          <Text style={styles.okText}>✓ Votul tău e în registrul public, exact cum a plecat de pe telefon.</Text>
+          <>
+            <Text style={styles.okText}>Verificat automat în registrul public</Text>
+            <VerifiedSteps seq={check.seq} />
+          </>
         ) : (
           <Text style={styles.badText}>Nu am putut verifica acum. Încearcă din nou din „Voturile mele”.</Text>
         )}
@@ -100,16 +102,6 @@ export default function ConfirmationScreen() {
 }
 
 const styles = StyleSheet.create({
-  hero: { alignItems: 'center', gap: 8, paddingVertical: 16 },
-  check: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: colors.ok,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkMark: { fontSize: 40, color: '#fff', fontWeight: '800' },
   okCard: { borderColor: colors.okLine, backgroundColor: colors.okSoft },
   okText: { fontSize: 15, fontWeight: '600', color: colors.ok, lineHeight: 21 },
   badText: { fontSize: 15, color: colors.warn, lineHeight: 21 },

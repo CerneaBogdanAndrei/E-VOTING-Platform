@@ -1,5 +1,6 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native'
+import { ActivityIndicator, Animated, Pressable, StyleSheet, Text } from 'react-native'
 import { colors } from '../../lib/theme'
+import { usePressScale } from './Motion'
 
 type Variant = 'primary' | 'secondary' | 'danger'
 
@@ -17,20 +18,25 @@ export function Button({
   loading?: boolean
 }) {
   const inactive = disabled || loading
+  const press = usePressScale()
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={inactive}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: inactive, busy: loading }}
-      style={({ pressed }) => [styles.button, variants[variant], inactive && styles.disabled, pressed && styles.pressed]}
-    >
-      {loading ? (
-        <ActivityIndicator color={variant === 'secondary' ? colors.accent : '#fff'} />
-      ) : (
-        <Text style={[styles.buttonText, variant === 'secondary' && { color: colors.accent2 }]}>{title}</Text>
-      )}
-    </Pressable>
+    <Animated.View style={press.style}>
+      <Pressable
+        onPress={onPress}
+        onPressIn={press.onPressIn}
+        onPressOut={press.onPressOut}
+        disabled={inactive}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: inactive, busy: loading }}
+        style={({ pressed }) => [styles.button, variants[variant], inactive && styles.disabled, pressed && styles.pressed]}
+      >
+        {loading ? (
+          <ActivityIndicator color={variant === 'secondary' ? colors.accent : '#fff'} />
+        ) : (
+          <Text style={[styles.buttonText, variant === 'secondary' && { color: colors.accent2 }]}>{title}</Text>
+        )}
+      </Pressable>
+    </Animated.View>
   )
 }
 
@@ -60,6 +66,6 @@ const styles = StyleSheet.create({
   },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   disabled: { opacity: 0.45 },
-  pressed: { opacity: 0.75 },
+  pressed: { opacity: 0.88 },
   link: { color: colors.accent, fontSize: 15, fontWeight: '600', paddingVertical: 4 },
 })

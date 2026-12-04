@@ -1,11 +1,12 @@
 // Aplicația, pe serverul integrat (fără rețea): acțiunea principală după stare, profilul din buletin și
 // înscrierea dintr-o atingere, adresa serverului, gruparea scrutinelor, alegerea pe mai multe scrutine,
-// verificarea alegerii, rezultatul pe scrutine, hook-ul comun și amintirile.
+// verificarea alegerii (cu criptotextele care pleacă spre server), confirmarea votului, rezultatul pe
+// scrutine, participarea cu cvorumul, hook-ul comun și amintirile.
 
 import { describe, expect, it, jest } from '@jest/globals'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import type { ReactNode } from 'react'
-import { Text } from 'react-native'
+import { Text, Vibration } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { generateCredential } from '@evoting/crypto'
 import { api, buildTd1, bytesToBase64, contestGroups, demoTools, dg1FromMrz, parseMrz, prepareBallot, submitBallot, type Election } from '../src/api'
@@ -13,9 +14,12 @@ import { checkServerUrl, isPrivateHost } from '../src/api/config'
 import { CandidateList } from '../src/components/election/CandidateList'
 import { actionPlan } from '../src/components/election/PrimaryAction'
 import { ResultCard } from '../src/components/election/ResultCard'
+import { Turnout } from '../src/components/election/Turnout'
 import { IdentityCard } from '../src/components/identity/IdentityCard'
 import { BallotReview } from '../src/components/vote/BallotReview'
 import { CandidateOption } from '../src/components/vote/CandidateOption'
+import { CipherPreview } from '../src/components/vote/CipherPreview'
+import { VoteSuccess } from '../src/components/vote/VoteSuccess'
 import { groupElections, timingText } from '../src/lib/election-view'
 import { friendlyError } from '../src/lib/errors'
 import { reminderTimes } from '../src/lib/notifications'
@@ -187,6 +191,46 @@ describe('aplicația', () => {
     expect(screen.getByText(/câte o dovadă că suma e 1 în fiecare din cele 2 scrutine/)).toBeTruthy()
     await fireEvent.press(screen.getByText('Trimite votul'))
     expect(onSubmit).toHaveBeenCalled()
+  })
+
+  it('„Ce primește serverul”: începutul criptotextelor reale, nu numele ales; „Ai votat!” cu vibrație', async () => {
+    const e = await twoContests()
+    const [g1, g2] = contestGroups(e)
+    const { ballot } = prepareBallot(e, generateCredential(), [g1.candidates[0].position, g2.candidates[1].position])
+    jest.useFakeTimers()
+    try {
+      await render(<CipherPreview ballot={ballot} options={e.candidates.length} />)
+      // cifrele amestecate se așază pe valorile adevărate în mai puțin de o secundă
+      await act(async () => {
+        jest.advanceTimersByTime(2000)
+      })
+      expect(screen.getByText('CE PRIMEȘTE SERVERUL')).toBeTruthy()
+      for (const c of ballot.ciphertexts) expect(screen.getByText(new RegExp(`${c.a.slice(0, 12)} ${c.b.slice(0, 12)}`))).toBeTruthy()
+      expect(screen.queryByText(/Ana|Dan/)).toBeNull()
+    } finally {
+      jest.useRealTimers()
+    }
+
+    await render(
+      <VoteSuccess>
+        <Text>Ai votat!</Text>
+      </VoteSuccess>,
+    )
+    expect(screen.getByText('Ai votat!')).toBeTruthy()
+    expect(Vibration.vibrate).toHaveBeenCalled()
+  })
+
+  it('participarea: câți au votat din lista alegătorilor și cât mai lipsește pentru cvorum', async () => {
+    const e = await twoContests()
+    await demoTools!.simulateVoters(e.id, 1)
+    await render(<Turnout election={await api.getElection(e.id)} />)
+    expect(screen.getByText('Participare')).toBeTruthy()
+    // 3 pe listă, cvorumul implicit e o treime + 1, adică 2 alegători
+    expect(screen.getByText('1 din 3 alegători a votat · pentru cvorum mai trebuie 1')).toBeTruthy()
+
+    await demoTools!.simulateVoters(e.id, 1)
+    await render(<Turnout election={await api.getElection(e.id)} />)
+    expect(screen.getByText('2 din 3 alegători au votat · cvorum atins')).toBeTruthy()
   })
 
   it('rezultatul publicat, pe scrutine, după încheierea votului la cerere', async () => {

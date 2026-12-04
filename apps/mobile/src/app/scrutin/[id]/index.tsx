@@ -10,10 +10,10 @@ import { actionPlan, type VoterAction } from '../../../components/election/Prima
 import { ProgressSteps } from '../../../components/election/ProgressSteps'
 import { Reminders } from '../../../components/election/Reminders'
 import { ResultCard } from '../../../components/election/ResultCard'
+import { Turnout } from '../../../components/election/Turnout'
 import { Button, Card, H1, LinkButton, Loading, Notice, Screen, StatusTag, Tag } from '../../../components/ui'
 import { timingText } from '../../../lib/election-view'
 import { friendlyError } from '../../../lib/errors'
-import { percent } from '../../../lib/format'
 import { registerWithProfile, useProfile } from '../../../lib/profile'
 import { useSession } from '../../../lib/session'
 import { colors } from '../../../lib/theme'
@@ -104,9 +104,7 @@ export default function ElectionScreen() {
 
       {e.status === 'tallied' ? <ResultCard election={e} /> : <CandidateList election={e} />}
 
-      <Text style={styles.footer}>
-        Participare: {e.stats.voters} din {e.stats.eligible} alegători ({percent(e.stats.voters, e.stats.eligible)})
-      </Text>
+      <Turnout election={e} />
 
       {demoTools && (e.status === 'open' || e.status === 'closed') && <DemoFinish election={e} onDone={reload} />}
     </Screen>
@@ -165,7 +163,6 @@ function DemoFinish({ election: e, onDone }: { election: Election; onDone: () =>
 const styles = StyleSheet.create({
   timing: { fontSize: 14, color: colors.accent2, fontWeight: '600' },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  footer: { fontSize: 13, color: colors.muted, textAlign: 'center' },
   demo: { backgroundColor: colors.surface2, borderStyle: 'dashed', borderColor: colors.line2 },
   demoLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 1, color: colors.muted },
   demoText: { fontSize: 13, color: colors.ink2, lineHeight: 19 },

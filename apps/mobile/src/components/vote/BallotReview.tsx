@@ -4,6 +4,7 @@ import type { Candidate, Election } from '../../api'
 import { candidateLabel, decimal, groupHash } from '../../lib/format'
 import { colors, mono } from '../../lib/theme'
 import { Button, Card, Details, H1, LinkButton, Notice, P, Screen } from '../ui'
+import { CipherPreview } from './CipherPreview'
 
 /**
  * Verificarea alegerii înainte de trimitere: opțiunile alese (câte una per scrutin de pe buletin), starea
@@ -54,8 +55,17 @@ export function BallotReview({
 
       <Card style={prepared ? styles.sealed : undefined}>
         {prepared ? (
+          <Text style={styles.sealedTitle}>Votul e criptat și gata de trimis</Text>
+        ) : (
+          <View style={styles.working}>
+            <ActivityIndicator color={colors.accent} />
+            <Text style={styles.workingText}>Se criptează votul pe telefon…</Text>
+          </View>
+        )}
+        {/* în aceeași poziție în ambele stări: amestecarea continuă direct cu așezarea cifrelor */}
+        <CipherPreview ballot={prepared?.ballot.ballot ?? null} options={election.candidates.length} />
+        {prepared && (
           <>
-            <Text style={styles.sealedTitle}>Votul e criptat și gata de trimis</Text>
             <P>Alegerea ta a fost criptată pe telefon, în {decimal(prepared.ms / 1000, 2)} s. Nimeni nu o poate citi, nici serverul, nici comisia.</P>
             <Details>
               <P muted>
@@ -68,11 +78,6 @@ export function BallotReview({
               <LinkButton title="Verifică întâi criptarea (audit Benaloh)" onPress={onAudit} />
             </Details>
           </>
-        ) : (
-          <View style={styles.working}>
-            <ActivityIndicator color={colors.accent} />
-            <Text style={styles.workingText}>Se criptează votul pe telefon…</Text>
-          </View>
         )}
       </Card>
 
@@ -93,7 +98,7 @@ const styles = StyleSheet.create({
   meta: { fontSize: 14, color: colors.muted, lineHeight: 19 },
   sealed: { borderColor: colors.okLine, backgroundColor: colors.okSoft },
   sealedTitle: { fontSize: 16, fontWeight: '700', color: colors.ok },
-  working: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 6 },
+  working: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 2 },
   workingText: { fontSize: 15, color: colors.ink2 },
   code: { ...mono, fontSize: 14, color: colors.ink2 },
 })

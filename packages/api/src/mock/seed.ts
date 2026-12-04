@@ -70,6 +70,8 @@ export function seedDemoElections(ctx: MockContext, seedVoters: SeedVoters, now 
         { name: 'Burse de mobilitate', description: 'Cinci burse pentru conferințe' },
       ],
       trustees: TRUSTEES,
+      // o consultare: rezultatul contează oricâți participă
+      quorum: { numerator: 0, denominator: 1 },
     },
     'consultare-liga-2026',
   ).state

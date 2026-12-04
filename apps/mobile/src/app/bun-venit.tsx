@@ -1,9 +1,9 @@
 // Prima pornire: ce face aplicația, în trei idei, apoi crearea profilului cu buletinul.
 
 import { router } from 'expo-router'
-import { StyleSheet, Text, View } from 'react-native'
+import { Image, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Button, Screen } from '../components/ui'
+import { Button, FadeIn, Screen } from '../components/ui'
 import { colors } from '../lib/theme'
 
 const POINTS = [
@@ -29,15 +29,13 @@ export default function WelcomeScreen() {
   return (
     <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: colors.bg }}>
       <Screen footer={<Button title="Începe" onPress={() => router.push('/profil-nou')} />}>
-        <View style={styles.hero}>
-          <View style={styles.logo}>
-            <Text style={styles.logoMark}>✓</Text>
-          </View>
+        <FadeIn style={styles.hero}>
+          <Image source={require('../../assets/logo.png')} style={styles.logo} accessibilityIgnoresInvertColors />
           <Text style={styles.title}>Vot verificabil</Text>
           <Text style={styles.tagline}>Votezi de pe telefon, în siguranță, și poți dovedi oricând că votul tău a fost numărat corect.</Text>
-        </View>
-        {POINTS.map((p) => (
-          <View key={p.title} style={styles.point}>
+        </FadeIn>
+        {POINTS.map((p, i) => (
+          <FadeIn key={p.title} delay={180 + i * 120} style={styles.point}>
             <View style={styles.pointMark}>
               <Text style={styles.pointMarkText}>{p.mark}</Text>
             </View>
@@ -45,7 +43,7 @@ export default function WelcomeScreen() {
               <Text style={styles.pointTitle}>{p.title}</Text>
               <Text style={styles.pointText}>{p.text}</Text>
             </View>
-          </View>
+          </FadeIn>
         ))}
       </Screen>
     </View>
@@ -54,8 +52,7 @@ export default function WelcomeScreen() {
 
 const styles = StyleSheet.create({
   hero: { alignItems: 'center', gap: 10, paddingTop: 28, paddingBottom: 12 },
-  logo: { width: 84, height: 84, borderRadius: 26, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  logoMark: { color: '#fff', fontSize: 46, fontWeight: '800' },
+  logo: { width: 96, height: 96 },
   title: { fontSize: 28, fontWeight: '800', color: colors.ink },
   tagline: { fontSize: 16, lineHeight: 23, color: colors.ink2, textAlign: 'center', paddingHorizontal: 8 },
   point: { flexDirection: 'row', gap: 14, backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 16 },

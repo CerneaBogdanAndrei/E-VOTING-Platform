@@ -8,6 +8,7 @@ import { checkOwnEntry, normalizeTrackingCode } from '@evoting/crypto'
 import { api, ApiError, verifyOwnBallot, type BoardEntry, type OwnBallotCheck } from '../../../api'
 import { KeyValueRow } from '../../../components/identity/KeyValueRow'
 import { Button, Card, Details, Field, H2, Notice, P, Screen } from '../../../components/ui'
+import { VerifiedSteps } from '../../../components/vote/VerifiedSteps'
 import { errorMessage, formatDateTime, shortHash } from '../../../lib/format'
 import { useSession } from '../../../lib/session'
 import { colors, mono } from '../../../lib/theme'
@@ -68,7 +69,8 @@ function OwnVote({
       )}
       {check?.status === 'ok' && (
         <>
-          <Text style={styles.okText}>✓ E în registrul public, la poziția #{check.seq}, exact cum a plecat de pe telefon.</Text>
+          <Text style={styles.okText}>Votul tău e în registrul public, exact cum a plecat de pe telefon.</Text>
+          <VerifiedSteps seq={check.seq} />
           {check.supersededBy && <Notice tone="accent" text={`Ai votat din nou (poziția #${check.supersededBy}). La numărare contează ultimul tău vot.`} />}
         </>
       )}

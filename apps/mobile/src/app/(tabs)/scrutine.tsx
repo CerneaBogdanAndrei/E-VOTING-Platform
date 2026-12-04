@@ -5,7 +5,7 @@ import { useCallback, useRef } from 'react'
 import { RefreshControl, StyleSheet, Text, View } from 'react-native'
 import { api, server } from '../../api'
 import { ElectionCard, VoteNowCard } from '../../components/election/ElectionCard'
-import { Button, Loading, Notice, Screen } from '../../components/ui'
+import { Button, FadeIn, Loading, Notice, Screen } from '../../components/ui'
 import { groupElections } from '../../lib/election-view'
 import { plural } from '../../lib/format'
 import { firstName, useProfile } from '../../lib/profile'
@@ -51,8 +51,10 @@ export default function ElectionsScreen() {
         </>
       )}
 
-      {groups.toVote.map((e) => (
-        <VoteNowCard key={e.id} election={e} />
+      {groups.toVote.map((e, i) => (
+        <FadeIn key={e.id} delay={i * 100}>
+          <VoteNowCard election={e} />
+        </FadeIn>
       ))}
 
       <Group title="Ai votat" items={groups.voted} sessions={sessions} />

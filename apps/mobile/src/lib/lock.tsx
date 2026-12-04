@@ -4,7 +4,7 @@
 // facială deblochează doar ecranul, iar aplicațiile primesc amprenta și PIN-ul).
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { AppState, Platform, StyleSheet, Text, View } from 'react-native'
+import { AppState, Image, Platform, StyleSheet, Text, View } from 'react-native'
 import * as LocalAuthentication from 'expo-local-authentication'
 import { Button } from '../components/ui'
 import { colors } from './theme'
@@ -100,9 +100,7 @@ export function LockGate({ children }: { children: ReactNode }) {
       {children}
       {locked && lockEnabled && (
         <View style={styles.overlay} accessibilityViewIsModal>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>✓</Text>
-          </View>
+          <Image source={require('../../assets/logo.png')} style={styles.logo} accessibilityIgnoresInvertColors />
           <Text style={styles.title}>Vot verificabil</Text>
           <Text style={styles.text}>{identity ? `Bună, ${firstName(identity)}! Deblochează ca să continui.` : 'Aplicația e blocată.'}</Text>
           <View style={{ alignSelf: 'stretch', paddingHorizontal: 32 }}>
@@ -116,8 +114,7 @@ export function LockGate({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 14 },
-  badge: { width: 72, height: 72, borderRadius: 22, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { color: '#fff', fontSize: 38, fontWeight: '800' },
+  logo: { width: 80, height: 80 },
   title: { fontSize: 22, fontWeight: '700', color: colors.ink },
   text: { fontSize: 15, color: colors.muted, marginBottom: 12 },
 })
