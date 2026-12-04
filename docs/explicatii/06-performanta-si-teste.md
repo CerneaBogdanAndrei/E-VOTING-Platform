@@ -91,8 +91,8 @@ assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1)
 | `packages/api` | 41 | Acordul numeralelor, duratele, data cu anul; CNP, MRZ, DG1; serverul integrat (și datele păstrate între porniri, înscrierea deschisă, votul numărat la cerere, cvorumul, anularea, scrutinele multiple, revotul, t-din-n, autoritatea); măsurătorile de pe telefon |
 | `apps/backend` | 60 | Fără bază (15): opțiunile conexiunii (și certificatul Supabase), `sql/schema.sql`, `/health`, copia de siguranță, lista CSCA. Pe un PostgreSQL real (45): tot fluxul, fraudele, intervalul, comisia (și cvorumul, anularea), baza „ca în producție”, limitarea de rată, CLI-urile (și t-din-n), scrutinele multiple, revotul, contestația t-din-n, autoritatea de înregistrare, urna și autoritatea separate, validarea pe fire și pachetul în flux |
 | `apps/web` | 17 | Site-ul întreg, într-un browser simulat (jsdom), pe serverul integrat: lista, board-ul, Benaloh, verificatorul, procesul-verbal, panoul comisiei (și formularul cu scrutine multiple, revot și prag, anularea) |
-| `apps/mobile` | 12 | Aplicația (jest-expo, React Native Testing Library): acțiunea următoare după stare, profilul din buletin și înscrierea dintr-o atingere, adresa serverului, gruparea scrutinelor, erorile pe înțeles, scrutinele multiple, verificarea alegerii, rezultatul, `useAsync`, amintirile. |
-| **Total** | **203** | |
+| `apps/mobile` | 14 | Aplicația (jest-expo, React Native Testing Library): acțiunea următoare după stare, profilul din buletin și înscrierea dintr-o atingere, adresa serverului, gruparea scrutinelor, erorile pe înțeles, scrutinele multiple, verificarea alegerii, „Ce primește serverul” și „Ai votat!”, participarea cu cvorumul, rezultatul, `useAsync`, amintirile. |
+| **Total** | **205** | |
 
 ### Cum rulezi testele pe PC
 
@@ -114,7 +114,7 @@ Fără `TEST_DATABASE_URL`, testele de server apar ca „sărite” (`SKIP`), nu
 
 ### Pe GitHub
 
-La fiecare `git push`, `ci.yml` rulează linterul, verificarea formatării și aceleași teste pe serverele GitHub (191, plus cele 12 ale aplicației mobile), cu un PostgreSQL pornit ca serviciu. Pe pagina proiectului, la **Actions**, vezi ✓ sau ✗ pentru fiecare push.
+La fiecare `git push`, `ci.yml` rulează linterul, verificarea formatării și aceleași teste pe serverele GitHub (191, plus cele 14 ale aplicației mobile), cu un PostgreSQL pornit ca serviciu. Pe pagina proiectului, la **Actions**, vezi ✓ sau ✗ pentru fiecare push.
 
 ### Testul reparat recent
 
