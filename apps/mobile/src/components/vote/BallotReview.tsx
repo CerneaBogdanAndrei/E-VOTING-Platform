@@ -1,9 +1,12 @@
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, View } from 'react-native'
+import { Text } from '../ui/Text'
 import { ballotDigest, type EncryptedBallot } from '@evoting/crypto'
 import type { Candidate, Election } from '../../api'
-import { candidateLabel, decimal, groupHash } from '../../lib/format'
-import { colors, mono } from '../../lib/theme'
-import { Button, Card, Details, H1, LinkButton, Notice, P, Screen } from '../ui'
+import { decimal, groupHash } from '../../lib/format'
+import { makeStyles, mono, useTheme } from '../../lib/theme'
+import { Button, CheckBadge, Details, H1, LinkButton, Notice, P, Screen } from '../ui'
+import { BallotSheet, ChosenOption } from './CandidateOption'
+import { CipherPreview } from './CipherPreview'
 
 /**
  * Verificarea alegerii înainte de trimitere: opțiunile alese (câte una per scrutin de pe buletin), starea
@@ -31,6 +34,8 @@ export function BallotReview({
   onAudit: () => void
   onBack: () => void
 }) {
+  const styles = useStyles()
+  const { colors } = useTheme()
   const contestTitle = (c: Candidate) => election.contests.find((x) => x.position === c.contest)?.title
   return (
     <Screen
@@ -42,39 +47,35 @@ export function BallotReview({
       }
     >
       <H1>Verifică-ți alegerea</H1>
-      <Card style={styles.choice}>
+      <BallotSheet kicker={selected.length > 1 ? 'Alegerile tale' : 'Alegerea ta'} title={election.title}>
         {selected.map((c) => (
-          <View key={c.id} style={{ gap: 2 }}>
-            <Text style={styles.label}>{selected.length > 1 ? contestTitle(c) : 'Ai ales'}</Text>
-            <Text style={styles.chosen}>{candidateLabel(c)}</Text>
-            {(c.kind === 'blank' || c.description) && <Text style={styles.meta}>{c.kind === 'blank' ? 'Niciun candidat' : c.description}</Text>}
-          </View>
+          <ChosenOption key={c.id} candidate={c} note={selected.length > 1 ? contestTitle(c) : undefined} />
         ))}
-      </Card>
+      </BallotSheet>
 
-      <Card style={prepared ? styles.sealed : undefined}>
-        {prepared ? (
-          <>
-            <Text style={styles.sealedTitle}>Votul e criptat și gata de trimis</Text>
-            <P>Alegerea ta a fost criptată pe telefon, în {decimal(prepared.ms / 1000, 2)} s. Nimeni nu o poate citi, nici serverul, nici comisia.</P>
-            <Details>
-              <P muted>
-                {election.candidates.length} criptotexte ElGamal (câte unul pentru fiecare opțiune), câte o dovadă că fiecare e 0 sau 1 și{' '}
-                {selected.length > 1 ? `câte o dovadă că suma e 1 în fiecare din cele ${selected.length} scrutine` : 'o dovadă că suma e 1'}. Serverul verifică
-                dovezile fără să afle alegerea, iar buletinul e semnat cu cheia ta pentru acest scrutin.
-              </P>
-              <Text style={styles.label}>Amprenta buletinului</Text>
-              <Text style={styles.code}>{groupHash(ballotDigest(prepared.ballot.ballot)).slice(0, 35)}…</Text>
-              <LinkButton title="Verifică întâi criptarea (audit Benaloh)" onPress={onAudit} />
-            </Details>
-          </>
-        ) : (
-          <View style={styles.working}>
-            <ActivityIndicator color={colors.accent} />
-            <Text style={styles.workingText}>Se criptează votul pe telefon…</Text>
-          </View>
-        )}
-      </Card>
+      <View style={styles.status}>
+        {prepared ? <CheckBadge color={colors.ok} on={colors.surface} /> : <ActivityIndicator color={colors.accent2} />}
+        <Text style={[styles.statusText, prepared && { color: colors.ok }]}>
+          {prepared ? 'Votul e criptat și gata de trimis' : 'Se criptează votul pe telefon…'}
+        </Text>
+      </View>
+      {/* în aceeași poziție în ambele stări: amestecarea continuă direct cu așezarea cifrelor */}
+      <CipherPreview ballot={prepared?.ballot.ballot ?? null} options={election.candidates.length} />
+      {prepared && (
+        <>
+          <P>Alegerea ta a fost criptată pe telefon, în {decimal(prepared.ms / 1000, 2)} s. Nimeni nu o poate citi, nici serverul, nici comisia.</P>
+          <Details>
+            <P muted>
+              {election.candidates.length} criptotexte ElGamal (câte unul pentru fiecare opțiune), câte o dovadă că fiecare e 0 sau 1 și{' '}
+              {selected.length > 1 ? `câte o dovadă că suma e 1 în fiecare din cele ${selected.length} scrutine` : 'o dovadă că suma e 1'}. Serverul verifică
+              dovezile fără să afle alegerea, iar buletinul e semnat cu cheia ta pentru acest scrutin.
+            </P>
+            <Text style={styles.label}>Amprenta buletinului</Text>
+            <Text style={styles.code}>{groupHash(ballotDigest(prepared.ballot.ballot)).slice(0, 35)}…</Text>
+            <LinkButton title="Verifică întâi criptarea (audit Benaloh)" onPress={onAudit} />
+          </Details>
+        </>
+      )}
 
       {error && <Notice tone="bad" text={error} />}
       <P muted>
@@ -86,14 +87,9 @@ export function BallotReview({
   )
 }
 
-const styles = StyleSheet.create({
-  choice: { borderColor: colors.accent, borderWidth: 2, padding: 17, gap: 12 },
-  label: { fontSize: 13, color: colors.muted, fontWeight: '600' },
-  chosen: { fontSize: 24, fontWeight: '800', color: colors.ink },
-  meta: { fontSize: 14, color: colors.muted, lineHeight: 19 },
-  sealed: { borderColor: colors.okLine, backgroundColor: colors.okSoft },
-  sealedTitle: { fontSize: 16, fontWeight: '700', color: colors.ok },
-  working: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 6 },
-  workingText: { fontSize: 15, color: colors.ink2 },
+const useStyles = makeStyles((colors) => ({
+  label: { fontSize: 14, color: colors.muted, fontWeight: '600' },
+  status: { flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 4 },
+  statusText: { fontSize: 17, fontWeight: '700', color: colors.ink2 },
   code: { ...mono, fontSize: 14, color: colors.ink2 },
-})
+}))

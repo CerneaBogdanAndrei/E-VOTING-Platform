@@ -3,16 +3,18 @@
 
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { View } from 'react-native'
+import { Text } from '../../components/ui/Text'
 import { base64ToBytes, mrzFromDg1, parseMrz } from '../../api'
 import { Button, Details, Field, Notice, Screen, Step } from '../../components/ui'
 import { errorMessage } from '../../lib/format'
 import { nfcModule } from '../../lib/native'
 import { setPendingIdentity } from '../../lib/pending-identity'
 import { identityFromMrz } from '../../lib/profile'
-import { colors, mono } from '../../lib/theme'
+import { makeStyles, mono } from '../../lib/theme'
 
 export default function NfcProfileScreen() {
+  const styles = useStyles()
   const params = useLocalSearchParams<{ upgrade?: string; from?: string }>()
   const [can, setCan] = useState('')
   const [busy, setBusy] = useState(false)
@@ -102,7 +104,7 @@ function friendlyNfcError(message: string): string {
   return message
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   hero: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, paddingVertical: 18 },
   card: {
     width: 104,
@@ -119,4 +121,4 @@ const styles = StyleSheet.create({
   waves: { fontSize: 22, color: colors.accent, fontWeight: '700' },
   phone: { width: 42, height: 78, borderRadius: 10, borderWidth: 3, borderColor: colors.ink2 },
   heroText: { fontSize: 15, lineHeight: 22, color: colors.ink2, textAlign: 'center' },
-})
+}))

@@ -3,14 +3,16 @@
 
 import { useLocalSearchParams } from 'expo-router'
 import { useCallback, useEffect, useState } from 'react'
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, View } from 'react-native'
+import { Text } from '../../../components/ui/Text'
 import { checkOwnEntry, normalizeTrackingCode } from '@evoting/crypto'
 import { api, ApiError, verifyOwnBallot, type BoardEntry, type OwnBallotCheck } from '../../../api'
 import { KeyValueRow } from '../../../components/identity/KeyValueRow'
 import { Button, Card, Details, Field, H2, Notice, P, Screen } from '../../../components/ui'
+import { VerifiedSteps } from '../../../components/vote/VerifiedSteps'
 import { errorMessage, formatDateTime, shortHash } from '../../../lib/format'
 import { useSession } from '../../../lib/session'
-import { colors, mono } from '../../../lib/theme'
+import { makeStyles, mono, useTheme } from '../../../lib/theme'
 
 export default function VerifyScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -40,6 +42,8 @@ function OwnVote({
   onVerified: () => void
   onRetry: () => void
 }) {
+  const styles = useStyles()
+  const { colors } = useTheme()
   const [check, setCheck] = useState<OwnBallotCheck | { status: 'error'; reason: string }>()
 
   useEffect(() => {
@@ -68,7 +72,8 @@ function OwnVote({
       )}
       {check?.status === 'ok' && (
         <>
-          <Text style={styles.okText}>✓ E în registrul public, la poziția #{check.seq}, exact cum a plecat de pe telefon.</Text>
+          <Text style={styles.okText}>Votul tău e în registrul public, exact cum a plecat de pe telefon.</Text>
+          <VerifiedSteps seq={check.seq} />
           {check.supersededBy && <Notice tone="accent" text={`Ai votat din nou (poziția #${check.supersededBy}). La numărare contează ultimul tău vot.`} />}
         </>
       )}
@@ -98,6 +103,7 @@ function OwnVote({
 
 /** Căutarea oricărui cod de urmărire (al tău, de pe alt telefon, sau al altcuiva care ți l-a arătat). */
 function SearchCode({ electionId, ownCode, ownBallotHash }: { electionId: string; ownCode?: string; ownBallotHash?: string }) {
+  const styles = useStyles()
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [found, setFound] = useState<{ entry: BoardEntry; ok: boolean; text: string }>()
@@ -137,7 +143,7 @@ function SearchCode({ electionId, ownCode, ownBallotHash }: { electionId: string
       {found && (
         <Card style={found.ok ? styles.okCard : styles.badCard}>
           <Text style={found.ok ? styles.okText : styles.badText}>
-            {found.ok ? `✓ Votul #${found.entry.seq} e în registru` : '✗ Intrarea nu corespunde codului'}
+            {found.ok ? `Votul #${found.entry.seq} e în registru` : 'Intrarea nu corespunde codului'}
           </Text>
           <KeyValueRow label="Primit" value={formatDateTime(found.entry.receivedAt)} />
           <KeyValueRow label="Hash anterior" value={shortHash(found.entry.prevHash)} mono />
@@ -149,7 +155,7 @@ function SearchCode({ electionId, ownCode, ownBallotHash }: { electionId: string
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   okCard: { borderColor: colors.okLine, backgroundColor: colors.okSoft },
   badCard: { borderColor: colors.badLine, backgroundColor: colors.badSoft },
   okText: { fontSize: 15, fontWeight: '600', color: colors.ok, lineHeight: 21 },
@@ -157,4 +163,4 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   rowText: { fontSize: 15, color: colors.ink2 },
   note: { fontSize: 13, lineHeight: 19, color: colors.ink2 },
-})
+}))

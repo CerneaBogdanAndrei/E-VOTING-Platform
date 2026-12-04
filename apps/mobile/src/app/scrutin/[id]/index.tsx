@@ -3,23 +3,25 @@
 
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { useCallback, useRef, useState } from 'react'
-import { Alert, StyleSheet, Text, View } from 'react-native'
+import { Alert, View } from 'react-native'
+import { Text } from '../../../components/ui/Text'
 import { api, demoTools, plural, type Election } from '../../../api'
 import { CandidateList } from '../../../components/election/CandidateList'
 import { actionPlan, type VoterAction } from '../../../components/election/PrimaryAction'
 import { ProgressSteps } from '../../../components/election/ProgressSteps'
 import { Reminders } from '../../../components/election/Reminders'
 import { ResultCard } from '../../../components/election/ResultCard'
+import { Turnout } from '../../../components/election/Turnout'
 import { Button, Card, H1, LinkButton, Loading, Notice, Screen, StatusTag, Tag } from '../../../components/ui'
 import { timingText } from '../../../lib/election-view'
 import { friendlyError } from '../../../lib/errors'
-import { percent } from '../../../lib/format'
 import { registerWithProfile, useProfile } from '../../../lib/profile'
 import { useSession } from '../../../lib/session'
-import { colors } from '../../../lib/theme'
+import { makeStyles } from '../../../lib/theme'
 import { useAsync } from '../../../lib/useAsync'
 
 export default function ElectionScreen() {
+  const styles = useStyles()
   const { id } = useLocalSearchParams<{ id: string }>()
   const election = useAsync(() => api.getElection(id), [id])
   const { session, update } = useSession(id)
@@ -104,9 +106,7 @@ export default function ElectionScreen() {
 
       {e.status === 'tallied' ? <ResultCard election={e} /> : <CandidateList election={e} />}
 
-      <Text style={styles.footer}>
-        Participare: {e.stats.voters} din {e.stats.eligible} alegători ({percent(e.stats.voters, e.stats.eligible)})
-      </Text>
+      <Turnout election={e} />
 
       {demoTools && (e.status === 'open' || e.status === 'closed') && <DemoFinish election={e} onDone={reload} />}
     </Screen>
@@ -115,6 +115,7 @@ export default function ElectionScreen() {
 
 /** Ce trebuie știut dintr-o privire: câte opțiuni, votul alb, revotul, cartea electronică. */
 function Facts({ election: e }: { election: Election }) {
+  const styles = useStyles()
   const candidates = e.candidates.filter((c) => c.kind === 'candidate').length
   const facts = [
     e.contests.length > 1 ? `${e.contests.length} scrutine pe buletin` : plural(candidates, 'candidat', 'candidați'),
@@ -133,6 +134,7 @@ function Facts({ election: e }: { election: Election }) {
 
 /** Doar pe serverul integrat: încheierea votului la cerere, ca rezultatul (cu votul tău) să se vadă imediat. */
 function DemoFinish({ election: e, onDone }: { election: Election; onDone: () => void }) {
+  const styles = useStyles()
   const [busy, setBusy] = useState(false)
   const finish = () =>
     Alert.alert('Încheie votul acum?', 'Mod demonstrativ: votul se închide înainte de termen, iar trustees decriptează împreună totalul.', [
@@ -152,7 +154,7 @@ function DemoFinish({ election: e, onDone }: { election: Election; onDone: () =>
     ])
   return (
     <Card style={styles.demo}>
-      <Text style={styles.demoLabel}>MOD DEMONSTRATIV</Text>
+      <Text style={styles.demoLabel}>Mod demonstrativ</Text>
       <Text style={styles.demoText}>
         Pe serverul integrat poți vedea tot drumul unui vot fără să aștepți data de închidere: votul se închide, iar rezultatul se calculează din voturile
         criptate.
@@ -162,11 +164,10 @@ function DemoFinish({ election: e, onDone }: { election: Election; onDone: () =>
   )
 }
 
-const styles = StyleSheet.create({
-  timing: { fontSize: 14, color: colors.accent2, fontWeight: '600' },
+const useStyles = makeStyles((colors) => ({
+  timing: { fontSize: 16, color: colors.accent2, fontWeight: '600' },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  footer: { fontSize: 13, color: colors.muted, textAlign: 'center' },
   demo: { backgroundColor: colors.surface2, borderStyle: 'dashed', borderColor: colors.line2 },
-  demoLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 1, color: colors.muted },
-  demoText: { fontSize: 13, color: colors.ink2, lineHeight: 19 },
-})
+  demoLabel: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  demoText: { fontSize: 15, color: colors.ink2, lineHeight: 22 },
+}))

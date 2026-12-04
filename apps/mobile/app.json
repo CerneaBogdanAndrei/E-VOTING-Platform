@@ -5,21 +5,21 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "ro.udjg.evoting"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#2b59e8",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "ro.udjg.evoting",
-      "permissions": ["android.permission.CAMERA", "android.permission.NFC"]
+      "permissions": ["android.permission.CAMERA", "android.permission.NFC", "android.permission.VIBRATE"]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -49,7 +49,8 @@
         }
       ],
       "./plugins/with-packaging-excludes",
-      "./plugins/with-cleartext-lan"
+      "./plugins/with-cleartext-lan",
+      "expo-font"
     ],
     "scheme": "evote",
     "experiments": {

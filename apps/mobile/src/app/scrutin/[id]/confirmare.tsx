@@ -3,14 +3,28 @@
 import * as Clipboard from 'expo-clipboard'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Share, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Share, View } from 'react-native'
+import { Text } from '../../../components/ui/Text'
 import { api, verifyOwnBallot, type OwnBallotCheck } from '../../../api'
-import { Button, Card, H1, LinkButton, Notice, P, Screen } from '../../../components/ui'
+import { Button, Card, Display, LinkButton, Notice, P, Screen } from '../../../components/ui'
+import { Ticket } from '../../../components/vote/Ticket'
+import { VerifiedSteps } from '../../../components/vote/VerifiedSteps'
+import { VoteSuccess } from '../../../components/vote/VoteSuccess'
 import { formatDateTime, groupHash } from '../../../lib/format'
 import { useSession } from '../../../lib/session'
-import { colors, mono } from '../../../lib/theme'
+import { makeStyles, mono, useTheme } from '../../../lib/theme'
+
+const MONTHS = ['IAN.', 'FEB.', 'MAR.', 'APR.', 'MAI', 'IUN.', 'IUL.', 'AUG.', 'SEPT.', 'OCT.', 'NOV.', 'DEC.']
+
+/** Data de pe ștampilă, ca pe una adevărată: „4 DEC. 2026”. */
+const stampDate = (iso: string) => {
+  const d = new Date(iso)
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
+}
 
 export default function ConfirmationScreen() {
+  const styles = useStyles()
+  const { colors } = useTheme()
   const { id } = useLocalSearchParams<{ id: string }>()
   const { session, update } = useSession(id)
   const [copied, setCopied] = useState(false)
@@ -58,15 +72,12 @@ export default function ConfirmationScreen() {
         </>
       }
     >
-      <View style={styles.hero}>
-        <View style={styles.check}>
-          <Text style={styles.checkMark}>✓</Text>
-        </View>
-        <H1>Ai votat!</H1>
+      <VoteSuccess caption={stampDate(receipt.receivedAt)}>
+        <Display>Ai votat!</Display>
         <P muted>
           Buletinul #{receipt.seq}, primit la {formatDateTime(receipt.receivedAt)}.
         </P>
-      </View>
+      </VoteSuccess>
 
       <Card style={check && check !== 'error' && check.status === 'ok' ? styles.okCard : undefined}>
         {!check ? (
@@ -75,47 +86,51 @@ export default function ConfirmationScreen() {
             <Text style={styles.rowText}>Verificăm votul în registrul public…</Text>
           </View>
         ) : check !== 'error' && check.status === 'ok' ? (
-          <Text style={styles.okText}>✓ Votul tău e în registrul public, exact cum a plecat de pe telefon.</Text>
+          <>
+            <Text style={styles.okText}>Verificat automat în registrul public</Text>
+            <VerifiedSteps seq={check.seq} />
+          </>
         ) : (
           <Text style={styles.badText}>Nu am putut verifica acum. Încearcă din nou din „Voturile mele”.</Text>
         )}
       </Card>
 
-      <Card>
-        <Text style={styles.label}>Cod de urmărire</Text>
-        <Text style={styles.code} selectable>
-          {groupHash(receipt.trackingCode)}
-        </Text>
-        <View style={styles.actions}>
-          <LinkButton title={copied ? 'Copiat' : 'Copiază'} onPress={copy} />
-          <LinkButton title="Trimite" onPress={share} />
-        </View>
-      </Card>
+      <Ticket
+        top={
+          <>
+            <Text style={styles.ticketTitle}>Chitanța votului</Text>
+            <Text style={styles.ticketMeta}>Păstreaz-o: cu ea îți găsești votul oricând.</Text>
+          </>
+        }
+        bottom={
+          <>
+            <Text style={styles.label}>Cod de urmărire</Text>
+            <Text style={styles.code} selectable>
+              {groupHash(receipt.trackingCode)}
+            </Text>
+            <View style={styles.actions}>
+              <LinkButton title={copied ? 'Copiat' : 'Copiază'} onPress={copy} />
+              <LinkButton title="Trimite" onPress={share} />
+            </View>
+          </>
+        }
+      />
       <P muted>
-        Codul e chitanța ta: cu el îți găsești votul în registrul public, oricând, din aplicație sau de pe site. Nu dezvăluie pe cine ai votat, așa că îl poți
-        păstra sau arăta fără grijă.
+        Codul îți găsește votul în registrul public, din aplicație sau de pe site. Nu dezvăluie pe cine ai votat, așa că îl poți păstra sau arăta fără grijă.
       </P>
     </Screen>
   )
 }
 
-const styles = StyleSheet.create({
-  hero: { alignItems: 'center', gap: 8, paddingVertical: 16 },
-  check: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: colors.ok,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkMark: { fontSize: 40, color: '#fff', fontWeight: '800' },
+const useStyles = makeStyles((colors) => ({
   okCard: { borderColor: colors.okLine, backgroundColor: colors.okSoft },
-  okText: { fontSize: 15, fontWeight: '600', color: colors.ok, lineHeight: 21 },
+  okText: { fontSize: 16, fontWeight: '700', color: colors.ok, lineHeight: 22 },
   badText: { fontSize: 15, color: colors.warn, lineHeight: 21 },
   row: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  rowText: { fontSize: 15, color: colors.ink2 },
-  label: { fontSize: 13, color: colors.muted, fontWeight: '600' },
-  code: { ...mono, fontSize: 16, lineHeight: 26, color: colors.ink, letterSpacing: 0.5 },
-  actions: { flexDirection: 'row', gap: 24 },
-})
+  rowText: { fontSize: 16, color: colors.ink2 },
+  ticketTitle: { fontSize: 19, fontWeight: '700', color: colors.ink },
+  ticketMeta: { fontSize: 15, lineHeight: 21, color: colors.muted },
+  label: { fontSize: 14, color: colors.muted, fontWeight: '600' },
+  code: { ...mono, fontSize: 17, lineHeight: 27, color: colors.ink, letterSpacing: 0.5 },
+  actions: { flexDirection: 'row', gap: 28, marginTop: 4 },
+}))

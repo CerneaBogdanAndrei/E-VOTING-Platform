@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from 'react'
-import { ScrollView, StyleSheet, View, type RefreshControlProps } from 'react-native'
-import { colors } from '../../lib/theme'
+import { ScrollView, View, type RefreshControlProps } from 'react-native'
+import { makeStyles } from '../../lib/theme'
 import { Footer } from './Layout'
 
 /**
@@ -8,6 +8,7 @@ import { Footer } from './Layout'
  * fixate jos, ca acțiunea următoare să fie mereu la îndemâna degetului mare.
  */
 export function Screen({ children, refreshControl, footer }: { children: ReactNode; refreshControl?: ReactElement<RefreshControlProps>; footer?: ReactNode }) {
+  const styles = useStyles()
   const scroll = (
     <ScrollView style={styles.screen} contentContainerStyle={styles.screenContent} refreshControl={refreshControl} keyboardShouldPersistTaps="handled">
       {children}
@@ -22,7 +23,7 @@ export function Screen({ children, refreshControl, footer }: { children: ReactNo
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
-  screenContent: { padding: 16, gap: 14, paddingBottom: 32 },
-})
+  screenContent: { paddingHorizontal: 20, paddingTop: 18, gap: 18, paddingBottom: 36 },
+}))

@@ -3,14 +3,15 @@
 
 import { reloadAppAsync } from 'expo'
 import { useState } from 'react'
-import { Alert, StyleSheet, Text, View } from 'react-native'
+import { Alert, View } from 'react-native'
+import { Text } from '../../components/ui/Text'
 import { server } from '../../api'
 import { checkServerHealth, checkServerUrl, saveServerChoice, type ServerChoice } from '../../api/config'
 import { Button, Card, Field, Notice, P, Row, Screen, Section } from '../../components/ui'
 import { clearLocalServer } from '../../lib/local-server'
 import { cancelAllReminders } from '../../lib/notifications'
 import { useClearSessions } from '../../lib/session'
-import { colors } from '../../lib/theme'
+import { makeStyles } from '../../lib/theme'
 
 export default function ServerScreen() {
   const clearSessions = useClearSessions()
@@ -104,6 +105,7 @@ export default function ServerScreen() {
 }
 
 function Choice({ selected, onPress, title, text }: { selected: boolean; onPress: () => void; title: string; text: string }) {
+  const styles = useStyles()
   return (
     <Card onPress={onPress} selected={selected}>
       <View style={styles.head}>
@@ -115,11 +117,11 @@ function Choice({ selected, onPress, title, text }: { selected: boolean; onPress
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.line2, alignItems: 'center', justifyContent: 'center' },
   radioOn: { borderColor: colors.accent },
   radioDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: colors.accent },
   title: { fontSize: 17, fontWeight: '700', color: colors.ink },
   text: { fontSize: 14, lineHeight: 20, color: colors.ink2 },
-})
+}))

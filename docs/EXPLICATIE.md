@@ -176,6 +176,22 @@ Din punctele slabe găsite de analiză (`ANALIZA.md`) s-au rezolvat cele mai imp
 - **Serverul se alege din aplicație** (integrat sau al instituției), fără alt APK; HTTP doar în rețeaua locală.
 - **Site-ul:** „Mod demonstrativ”, intrarea în panoul comisiei cu „Intră în demonstrație”, caseta de demonstrație cu butoane pe înțeles.
 - **Măsurătorile pe telefonul real** (Samsung SM-S948B): criptarea unui buletin cu 4 opțiuni, mediana 200 ms. Testele: de la 193 la 203. Ghidul complet: 9.41–9.46.
+
+## Pasul 16. Aplicația, mai frumoasă (4 decembrie)
+
+- **Iconița proprie** (urna cu buletinul bifat), în locul celei implicite din Expo: pe ecranul telefonului, la pornire, în aplicație și pe site. O desenează `apps/mobile/scripts/iconite.py`.
+- **„Ce primește serverul”**: la verificarea alegerii se văd criptotextele reale ale buletinului, cu cifrele amestecate cât durează criptarea, apoi așezate pe valorile adevărate.
+- **„Ai votat!”** cu animație, confetti și o vibrație scurtă; verificarea automată apare pas cu pas, cu bifele pe rând.
+- **Participarea** ca bară, cu linia cvorumului; barele rezultatului se umplu pe rând; timpul rămas scade singur; butoanele și cardurile răspund la atingere. Cu „mai puține animații” cerut din setări, animațiile se opresc.
+- Fără biblioteci noi (`Animated` din React Native). Testele: de la 203 la 205. Ghidul complet: 9.47–9.48.
+
+## Pasul 17. Tema întunecată, ștampila și Expo Go (4 decembrie, seara)
+
+- **Tema întunecată**: Profil → Aspect (Automat, Luminos, Întunecat); toată aplicația, inclusiv navigarea, își ia culorile din paleta curentă (`src/lib/theme.tsx`).
+- **Fontul Atkinson Hyperlegible** (Braille Institute, pentru lizibilitate), cu varianta Mono pentru coduri; fișierele în `assets/fonts/`, încărcate cu `expo-font`.
+- **Buletinul ca pe hârtie**: atingerea unei căsuțe pune ștampila „VOTAT”; la „Ai votat!”, ștampila mare cu data, în locul confetti. Chitanța arată ca un bon.
+- **APK-ul doar la cerere**; în timpul lucrului, aplicația se încearcă pe telefon cu **Expo Go** (`npm run dev` în `apps/mobile`, apoi codul QR), cu modificările vizibile în câteva secunde.
+- Testele: de la 205 la 206. Ghidul complet: 9.49–9.51.
 ---
 
 # Partea II: fiecare fișier, pe rând
@@ -209,8 +225,8 @@ Din punctele slabe găsite de analiză (`ANALIZA.md`) s-au rezolvat cele mai imp
 
 | Fișier | Ce face |
 | --- | --- |
-| `ci.yml` | La fiecare push, pe serverele GitHub: instalează tot, rulează linterul și verificarea formatării, cele 191 de teste (cu un PostgreSQL pornit ca serviciu; 17 dintre ele folosesc site-ul într-un browser simulat), plus, separat, cele 12 teste ale aplicației mobile, construiește tot și rulează `npm audit`; separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
-| `android-apk.yml` | Construiește APK-ul. Pornește când se modifică aplicația mobilă sau pachetele comune, sau manual (Actions → Android APK → Run workflow). Pașii: Node 22 și Java 17, construirea pachetelor comune, `expo prebuild` (generează proiectul Android), `gradlew assembleRelease` (compilează; doar arm64, ca fișierul să fie mai mic), apoi copierea APK-ului în `apk/`, încărcarea lui ca artifact și commit-ul pe branch. Câmpul opțional `api_url` leagă APK-ul de un server real. |
+| `ci.yml` | La fiecare push, pe serverele GitHub: instalează tot, rulează linterul și verificarea formatării, cele 191 de teste (cu un PostgreSQL pornit ca serviciu; 17 dintre ele folosesc site-ul într-un browser simulat), plus, separat, cele 15 teste ale aplicației mobile, construiește tot și rulează `npm audit`; separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
+| `android-apk.yml` | Construiește APK-ul. Pornește doar manual (Actions → Android APK → Run workflow); în timpul lucrului, aplicația se încearcă pe telefon cu Expo Go. Pașii: Node 22 și Java 17, construirea pachetelor comune, `expo prebuild` (generează proiectul Android), `gradlew assembleRelease` (compilează; doar arm64, ca fișierul să fie mai mic), apoi copierea APK-ului în `apk/`, încărcarea lui ca artifact și commit-ul pe branch. Câmpul opțional `api_url` leagă APK-ul de un server real. |
 
 ## `packages/crypto/`: criptografia
 

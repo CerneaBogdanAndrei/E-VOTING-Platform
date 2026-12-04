@@ -1,12 +1,14 @@
 // Crearea profilului: cum citim buletinul. Cartea electronică (cip) e recomandată: datele sunt semnate de stat.
 
 import { router } from 'expo-router'
-import { StyleSheet, Text, View } from 'react-native'
-import { Card, H1, P, Screen, Tag } from '../../components/ui'
+import { View } from 'react-native'
+import { Text } from '../../components/ui/Text'
+import { Card, Chevron, H1, P, Screen, Tag } from '../../components/ui'
 import { nfcModule } from '../../lib/native'
-import { colors } from '../../lib/theme'
+import { makeStyles, useTheme } from '../../lib/theme'
 
 export default function NewProfileScreen() {
+  const styles = useStyles()
   return (
     <Screen>
       <View style={{ gap: 6 }}>
@@ -39,11 +41,13 @@ export default function NewProfileScreen() {
 }
 
 function Option({ title, text, tags = [], onPress }: { title: string; text: string; tags?: { label: string; tone: 'ok' | 'neutral' }[]; onPress: () => void }) {
+  const styles = useStyles()
+  const { colors } = useTheme()
   return (
     <Card onPress={onPress}>
       <View style={styles.optionHead}>
         <Text style={styles.optionTitle}>{title}</Text>
-        <Text style={styles.chevron}>›</Text>
+        <Chevron direction="right" color={colors.line2} />
       </View>
       <Text style={styles.optionText}>{text}</Text>
       {tags.length > 0 && (
@@ -57,11 +61,10 @@ function Option({ title, text, tags = [], onPress }: { title: string; text: stri
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   optionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  optionTitle: { fontSize: 17, fontWeight: '700', color: colors.ink },
-  optionText: { fontSize: 14, lineHeight: 20, color: colors.ink2 },
-  chevron: { fontSize: 26, color: colors.line2, marginTop: -4 },
+  optionTitle: { fontSize: 18, fontWeight: '700', color: colors.ink },
+  optionText: { fontSize: 15, lineHeight: 22, color: colors.ink2 },
   tags: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  privacy: { fontSize: 13, lineHeight: 19, color: colors.muted, paddingHorizontal: 4 },
-})
+  privacy: { fontSize: 14, lineHeight: 20, color: colors.muted, paddingHorizontal: 2 },
+}))

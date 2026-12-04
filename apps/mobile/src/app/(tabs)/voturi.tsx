@@ -3,15 +3,18 @@
 
 import { router, useFocusEffect } from 'expo-router'
 import { useCallback } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { View } from 'react-native'
 import { api, type Election } from '../../api'
-import { Card, H2, Loading, Notice, P, Screen, StatusTag } from '../../components/ui'
+import { Card, CheckMark, H2, Loading, Notice, P, Screen, StatusTag, Text } from '../../components/ui'
+import { Ticket } from '../../components/vote/Ticket'
 import { formatDateTime, shortHash } from '../../lib/format'
 import { useAllSessions, type VoterSession } from '../../lib/session'
-import { colors, mono } from '../../lib/theme'
+import { makeStyles, mono, useTheme } from '../../lib/theme'
 import { useAsync } from '../../lib/useAsync'
 
 export default function MyVotesScreen() {
+  const styles = useStyles()
+  const { colors } = useTheme()
   const sessions = useAllSessions()
   const { data, error, reload } = useAsync(() => api.listElections(), [])
   useFocusEffect(useCallback(() => reload(), [reload]))
@@ -31,7 +34,7 @@ export default function MyVotesScreen() {
       {voted.length === 0 && (
         <View style={styles.empty}>
           <View style={styles.emptyMark}>
-            <Text style={styles.emptyMarkText}>✓</Text>
+            <CheckMark size={26} color={colors.accent2} weight={4} />
           </View>
           <H2>Încă n-ai votat</H2>
           <P muted>După fiecare vot, aici găsești chitanța lui: codul cu care verifici oricând că votul tău e în registrul public și a fost numărat.</P>
@@ -58,35 +61,44 @@ export default function MyVotesScreen() {
 }
 
 function VoteReceipt({ election: e, session }: { election: Election; session: VoterSession }) {
+  const styles = useStyles()
   const r = session.receipt!
   return (
-    <Card onPress={() => router.push({ pathname: '/scrutin/[id]/verifica', params: { id: e.id } })}>
-      <View style={styles.row}>
-        <StatusTag status={e.status} />
-        <Text style={styles.when}>{formatDateTime(r.receivedAt)}</Text>
-      </View>
-      <Text style={styles.title}>{e.title}</Text>
-      <View style={styles.codeRow}>
-        <Text style={styles.codeLabel}>Cod de urmărire</Text>
-        <Text style={styles.code}>{shortHash(r.trackingCode, 10, 6)}</Text>
-      </View>
-      <Text style={styles.link}>
-        {e.status === 'tallied' ? 'Votul tău a intrat la numărare · Verifică  ›' : `Buletinul #${r.seq} în registrul public · Verifică  ›`}
-      </Text>
-    </Card>
+    <Ticket
+      onPress={() => router.push({ pathname: '/scrutin/[id]/verifica', params: { id: e.id } })}
+      label={`Chitanța votului la ${e.title}. Atinge ca să verifici votul.`}
+      top={
+        <>
+          <View style={styles.row}>
+            <StatusTag status={e.status} />
+            <Text style={styles.when}>{formatDateTime(r.receivedAt)}</Text>
+          </View>
+          <Text style={styles.title}>{e.title}</Text>
+        </>
+      }
+      bottom={
+        <>
+          <View style={styles.row}>
+            <Text style={styles.codeLabel}>Cod de urmărire</Text>
+            <Text style={styles.code}>{shortHash(r.trackingCode, 10, 6)}</Text>
+          </View>
+          <Text style={styles.link}>
+            {e.status === 'tallied' ? 'Votul tău a intrat la numărare. Verifică-l' : `Buletinul #${r.seq} din registrul public. Verifică-l`}
+          </Text>
+        </>
+      }
+    />
   )
 }
 
-const styles = StyleSheet.create({
-  empty: { alignItems: 'center', gap: 10, paddingVertical: 40, paddingHorizontal: 12 },
-  emptyMark: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
-  emptyMarkText: { fontSize: 30, fontWeight: '800', color: colors.accent2 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  when: { fontSize: 13, color: colors.muted },
-  title: { fontSize: 17, fontWeight: '600', color: colors.ink, lineHeight: 23 },
-  codeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.surface2, borderRadius: 10, padding: 10 },
-  codeLabel: { fontSize: 13, color: colors.muted },
-  code: { ...mono, fontSize: 14, color: colors.ink },
-  link: { fontSize: 14, fontWeight: '600', color: colors.accent2 },
-  group: { fontSize: 13, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 6, paddingHorizontal: 4 },
-})
+const useStyles = makeStyles((colors) => ({
+  empty: { alignItems: 'flex-start', gap: 10, paddingVertical: 24, paddingHorizontal: 4 },
+  emptyMark: { width: 56, height: 56, borderRadius: 16, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  when: { fontSize: 14, color: colors.muted },
+  title: { fontSize: 18, fontWeight: '700', color: colors.ink, lineHeight: 24 },
+  codeLabel: { fontSize: 14, color: colors.muted, fontWeight: '600' },
+  code: { ...mono, fontSize: 15, color: colors.ink },
+  link: { fontSize: 15, fontWeight: '600', color: colors.accent2 },
+  group: { fontSize: 17, fontWeight: '700', color: colors.ink, marginTop: 6, paddingHorizontal: 2 },
+}))

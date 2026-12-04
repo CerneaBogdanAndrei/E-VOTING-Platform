@@ -1,9 +1,12 @@
-import { StyleSheet, Text, View } from 'react-native'
+import { View } from 'react-native'
+import { CheckMark, Text } from '../ui'
 import type { VoterSession } from '../../lib/session'
-import { colors } from '../../lib/theme'
+import { makeStyles, useTheme } from '../../lib/theme'
 
 /** Cei trei pași ai alegătorului, pe un rând: înscriere, vot, verificare. */
 export function ProgressSteps({ session }: { session: VoterSession }) {
+  const styles = useStyles()
+  const { colors } = useTheme()
   const steps = [
     { label: 'Înscriere', done: !!session.registration },
     { label: 'Vot', done: !!session.receipt },
@@ -17,7 +20,11 @@ export function ProgressSteps({ session }: { session: VoterSession }) {
           <View style={styles.track}>
             <View style={[styles.line, i === 0 && styles.hidden, (s.done || i === current) && styles.lineOn]} />
             <View style={[styles.dot, s.done && styles.dotDone, i === current && styles.dotCurrent]}>
-              <Text style={[styles.dotText, s.done && { color: '#fff' }, i === current && { color: colors.accent2 }]}>{s.done ? '✓' : i + 1}</Text>
+              {s.done ? (
+                <CheckMark size={12} color={colors.surface} />
+              ) : (
+                <Text style={[styles.dotText, i === current && { color: colors.accent2 }]}>{i + 1}</Text>
+              )}
             </View>
             <View style={[styles.line, i === steps.length - 1 && styles.hidden, s.done && styles.lineOn]} />
           </View>
@@ -28,7 +35,7 @@ export function ProgressSteps({ session }: { session: VoterSession }) {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   row: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1, borderColor: colors.line, paddingVertical: 12 },
   step: { flex: 1, alignItems: 'center', gap: 6 },
   track: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
@@ -49,4 +56,4 @@ const styles = StyleSheet.create({
   dotCurrent: { borderColor: colors.accent },
   dotText: { fontSize: 13, fontWeight: '700', color: colors.muted },
   label: { fontSize: 13, fontWeight: '600', color: colors.muted },
-})
+}))

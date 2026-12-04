@@ -3,17 +3,15 @@ name: Android APK
 # Construiește aplicația mobilă (cu modulele native NFC și OCR) pe serverele GitHub,
 # care au Android SDK, și pune APK-ul în folderul apk/ din branch și ca artifact.
 #
+# Rulează doar la cerere: Actions → Android APK → Run workflow (de exemplu înainte de susținere).
+# În timpul lucrului, aplicația se încearcă direct pe telefon cu Expo Go, fără APK: modificările apar
+# în câteva secunde (apps/mobile/README.md, „Pe telefon, fără APK”).
+#
 # Fără EXPO_PUBLIC_API_URL, aplicația pornește cu serverul integrat (totul pe telefon, mod demonstrativ).
 # Serverul se poate schimba oricând din aplicație (Profil → Server); api_url doar alege serverul implicit:
 # Actions → Android APK → Run workflow → api_url.
 
 on:
-  push:
-    branches: [master, main]
-    paths:
-      - 'apps/mobile/**'
-      - 'packages/**'
-      - '.github/workflows/android-apk.yml'
   workflow_dispatch:
     inputs:
       api_url:

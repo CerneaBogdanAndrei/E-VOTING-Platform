@@ -1,19 +1,21 @@
 import { useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { View } from 'react-native'
+import { Text } from '../ui/Text'
 import { fullName, maskCnp, sourceLabel, type Identity } from '../../lib/profile'
-import { colors, mono } from '../../lib/theme'
+import { makeStyles, mono, useTheme } from '../../lib/theme'
 import { Tag } from '../ui'
 
 const dmy = (iso: string | null) => (iso ? iso.split('-').reverse().join('.') : '—')
 
 /** Buletinul din profil, desenat ca un card: numele, CNP-ul (ascuns implicit), documentul și cum a fost citit. */
 export function IdentityCard({ identity, revealCnp }: { identity: Identity; revealCnp?: boolean }) {
+  const styles = useStyles()
   const [now] = useState(Date.now)
   const expired = !!identity.expiryDate && Date.parse(identity.expiryDate) < now
   return (
     <View style={styles.card} accessible accessibilityLabel={`Buletinul lui ${fullName(identity)}`}>
       <View style={styles.head}>
-        <Text style={styles.country}>ROMÂNIA · CARTE DE IDENTITATE</Text>
+        <Text style={styles.country}>Carte de identitate</Text>
         {identity.chip && <View style={styles.chip} />}
       </View>
       <Text style={styles.name}>{fullName(identity)}</Text>
@@ -30,6 +32,8 @@ export function IdentityCard({ identity, revealCnp }: { identity: Identity; reve
 }
 
 function Field({ label, value, mono: isMono, bad }: { label: string; value: string; mono?: boolean; bad?: boolean }) {
+  const styles = useStyles()
+  const { colors } = useTheme()
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
@@ -38,9 +42,9 @@ function Field({ label, value, mono: isMono, bad }: { label: string; value: stri
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   card: {
-    backgroundColor: '#eef3ff',
+    backgroundColor: colors.accentSoft,
     borderRadius: 18,
     borderWidth: 1,
     borderColor: colors.accentLine,
@@ -48,12 +52,12 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  country: { fontSize: 11, fontWeight: '700', letterSpacing: 1, color: colors.accent2 },
+  country: { fontSize: 14, fontWeight: '700', color: colors.accent2 },
   chip: { width: 30, height: 22, borderRadius: 5, backgroundColor: '#d9b44a', borderWidth: 1, borderColor: '#b8932f' },
-  name: { fontSize: 22, fontWeight: '700', color: colors.ink },
+  name: { fontSize: 24, lineHeight: 29, fontWeight: '800', letterSpacing: -0.3, color: colors.ink },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
   field: { width: '50%', gap: 2, paddingRight: 8 },
-  label: { fontSize: 12, color: colors.muted },
-  value: { fontSize: 15, fontWeight: '600', color: colors.ink },
-  expired: { fontSize: 13, color: colors.bad },
-})
+  label: { fontSize: 13, color: colors.muted },
+  value: { fontSize: 16, fontWeight: '600', color: colors.ink },
+  expired: { fontSize: 14, color: colors.bad },
+}))

@@ -1,8 +1,9 @@
 // Cum funcționează și de ce e sigur: explicațiile pentru alegător, pe înțeles, cu detaliile tehnice la cerere.
 
-import { StyleSheet, Text, View } from 'react-native'
+import { View } from 'react-native'
+import { Text } from '../components/ui/Text'
 import { Card, Details, H1, P, Screen } from '../components/ui'
-import { colors } from '../lib/theme'
+import { makeStyles } from '../lib/theme'
 
 const TOPICS: { title: string; text: string; tech: string }[] = [
   {
@@ -33,6 +34,7 @@ const TOPICS: { title: string; text: string; tech: string }[] = [
 ]
 
 export default function AboutScreen() {
+  const styles = useStyles()
   return (
     <Screen>
       <View style={{ gap: 6 }}>
@@ -59,7 +61,7 @@ export default function AboutScreen() {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   head: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   num: {
     width: 26,
@@ -72,4 +74,4 @@ const styles = StyleSheet.create({
     lineHeight: 26,
   },
   title: { flex: 1, fontSize: 16, fontWeight: '700', color: colors.ink },
-})
+}))

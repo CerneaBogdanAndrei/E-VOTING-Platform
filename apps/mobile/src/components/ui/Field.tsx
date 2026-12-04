@@ -1,8 +1,11 @@
-import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
-import { colors } from '../../lib/theme'
+import { View, type TextInputProps } from 'react-native'
+import { Text, TextInput } from './Text'
+import { makeStyles, useTheme } from '../../lib/theme'
 
 /** Câmp de text cu etichetă și, dedesubt, o explicație sau o eroare. */
 export function Field({ label, hint, error, ...input }: TextInputProps & { label: string; hint?: string; error?: string }) {
+  const styles = useStyles()
+  const { colors } = useTheme()
   return (
     <View style={{ gap: 6 }}>
       <Text style={styles.label}>{label}</Text>
@@ -12,18 +15,18 @@ export function Field({ label, hint, error, ...input }: TextInputProps & { label
   )
 }
 
-const styles = StyleSheet.create({
-  label: { fontSize: 14, fontWeight: '600', color: colors.ink2 },
+const useStyles = makeStyles((colors) => ({
+  label: { fontSize: 15, fontWeight: '600', color: colors.ink },
   input: {
-    minHeight: 50,
-    borderWidth: 1,
+    minHeight: 54,
     borderColor: colors.line2,
     borderRadius: 12,
+    borderWidth: 1.5,
     paddingHorizontal: 14,
     fontSize: 18,
     color: colors.ink,
     backgroundColor: colors.surface,
   },
-  hint: { fontSize: 13, color: colors.muted },
-  fieldError: { fontSize: 13, color: colors.bad },
-})
+  hint: { fontSize: 14, lineHeight: 20, color: colors.muted },
+  fieldError: { fontSize: 14, lineHeight: 20, color: colors.bad },
+}))

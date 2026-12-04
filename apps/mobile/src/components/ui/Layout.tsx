@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react'
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native'
+import { Pressable, Switch, View } from 'react-native'
+import { Text } from './Text'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { colors, radius } from '../../lib/theme'
+import { makeStyles, radius, useTheme } from '../../lib/theme'
 
 /** Un grup de rânduri, ca în setările telefonului, cu titlu deasupra. */
 export function Section({ title, children, footer }: { title?: string; children: ReactNode; footer?: string }) {
+  const styles = useStyles()
   return (
     <View style={{ gap: 6 }}>
       {title && <Text style={styles.sectionTitle}>{title}</Text>}
@@ -30,6 +32,8 @@ export function Row({
   tone?: 'bad' | 'accent'
   last?: boolean
 }) {
+  const styles = useStyles()
+  const { colors } = useTheme()
   const content = (
     <>
       <View style={{ flex: 1, gap: 2 }}>
@@ -37,7 +41,7 @@ export function Row({
         {subtitle && <Text style={styles.rowSubtitle}>{subtitle}</Text>}
       </View>
       {value && <Text style={styles.rowValue}>{value}</Text>}
-      {onPress && <Text style={styles.chevron}>›</Text>}
+      {onPress && <Chevron direction="right" color={colors.line2} />}
     </>
   )
   if (!onPress) return <View style={[styles.row, !last && styles.rowBorder]}>{content}</View>
@@ -68,6 +72,8 @@ export function SwitchRow({
   disabled?: boolean
   last?: boolean
 }) {
+  const styles = useStyles()
+  const { colors } = useTheme()
   return (
     <View style={[styles.row, !last && styles.rowBorder]}>
       <View style={{ flex: 1, gap: 2 }}>
@@ -88,12 +94,14 @@ export function SwitchRow({
 
 /** „Detalii tehnice”: explicațiile pentru cine vrea să știe cum funcționează, ascunse implicit. */
 export function Details({ title = 'Detalii tehnice', children }: { title?: string; children: ReactNode }) {
+  const styles = useStyles()
+  const { colors } = useTheme()
   const [open, setOpen] = useState(false)
   return (
     <View style={styles.details}>
       <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.detailsHead} hitSlop={6}>
         <Text style={styles.detailsTitle}>{title}</Text>
-        <Text style={styles.detailsArrow}>{open ? '▴' : '▾'}</Text>
+        <Chevron direction={open ? 'up' : 'down'} color={colors.accent2} />
       </Pressable>
       {open && <View style={{ gap: 8, paddingTop: 4 }}>{children}</View>}
     </View>
@@ -102,12 +110,14 @@ export function Details({ title = 'Detalii tehnice', children }: { title?: strin
 
 /** Butoanele de jos ale unui ecran, mereu vizibile (deasupra barei de navigare a telefonului). */
 export function Footer({ children }: { children: ReactNode }) {
+  const styles = useStyles()
   const insets = useSafeAreaInsets()
   return <View style={[styles.footer, { paddingBottom: 12 + insets.bottom }]}>{children}</View>
 }
 
 /** Un pas numerotat dintr-o listă de explicații. */
 export function Step({ n, title, text }: { n: number | string; title: string; text?: string }) {
+  const styles = useStyles()
   return (
     <View style={styles.step}>
       <View style={styles.stepDot}>
@@ -121,24 +131,32 @@ export function Step({ n, title, text }: { n: number | string; title: string; te
   )
 }
 
-const styles = StyleSheet.create({
-  sectionTitle: { fontSize: 13, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6, paddingHorizontal: 4 },
-  sectionFooter: { fontSize: 13, color: colors.muted, lineHeight: 18, paddingHorizontal: 4 },
+/** Săgeata unui rând sau a unei secțiuni care se deschide, desenată din două linii. */
+export function Chevron({ direction, color, size = 8 }: { direction: 'right' | 'down' | 'up'; color: string; size?: number }) {
+  const rotate = { right: '-45deg', down: '45deg', up: '-135deg' }[direction]
+  return (
+    <View style={{ width: size * 1.6, height: size * 1.6, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size, height: size, borderRightWidth: 2, borderBottomWidth: 2, borderColor: color, transform: [{ rotate }] }} />
+    </View>
+  )
+}
+
+const useStyles = makeStyles((colors) => ({
+  sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.ink, paddingHorizontal: 2 },
+  sectionFooter: { fontSize: 14, color: colors.muted, lineHeight: 20, paddingHorizontal: 2 },
   group: { backgroundColor: colors.surface, borderRadius: radius, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, minHeight: 56 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 15, minHeight: 58 },
   rowBorder: { borderBottomWidth: 1, borderBottomColor: colors.line },
-  rowTitle: { fontSize: 16, fontWeight: '600', color: colors.ink },
-  rowSubtitle: { fontSize: 13, color: colors.muted, lineHeight: 18 },
-  rowValue: { fontSize: 14, color: colors.ink2, maxWidth: '45%', textAlign: 'right' },
-  chevron: { fontSize: 24, color: colors.line2, marginTop: -2 },
+  rowTitle: { fontSize: 17, fontWeight: '600', color: colors.ink },
+  rowSubtitle: { fontSize: 14, color: colors.muted, lineHeight: 20 },
+  rowValue: { fontSize: 15, color: colors.ink2, maxWidth: '45%', textAlign: 'right' },
   details: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10 },
   detailsHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  detailsTitle: { fontSize: 14, fontWeight: '600', color: colors.accent2 },
-  detailsArrow: { fontSize: 14, color: colors.accent2 },
-  footer: { paddingHorizontal: 16, paddingTop: 12, gap: 10, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line },
+  detailsTitle: { fontSize: 15, fontWeight: '600', color: colors.accent2 },
+  footer: { paddingHorizontal: 20, paddingTop: 12, gap: 10, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line },
   step: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 4 },
   stepDot: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
   stepNum: { fontSize: 13, fontWeight: '700', color: colors.accent2 },
-  stepTitle: { fontSize: 15, fontWeight: '600', color: colors.ink },
-  stepText: { fontSize: 14, color: colors.ink2, lineHeight: 20 },
-})
+  stepTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
+  stepText: { fontSize: 15, color: colors.ink2, lineHeight: 22 },
+}))

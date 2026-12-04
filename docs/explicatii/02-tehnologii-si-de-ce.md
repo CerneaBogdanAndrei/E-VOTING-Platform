@@ -250,6 +250,7 @@ Versiunea folosită e Expo SDK 57.
 | `expo-camera` | Fotografierea MRZ-ului. |
 | `expo-secure-store` | Păstrarea profilului (buletinul) și a cheii de credential, criptate cu o cheie din **Android Keystore** (zona protejată a telefonului). |
 | `expo-local-authentication` | Blocarea aplicației cu amprenta, fața sau PIN-ul telefonului (dialogul sistemului) și confirmarea votului. |
+| `expo-font` + Atkinson Hyperlegible | Fontul aplicației, desenat pentru cititorii cu vedere slabă (I, l, 1 și O, 0 nu se confundă), cu varianta Mono pentru coduri |
 | `expo-file-system` | Fișierul în care serverul integrat își păstrează datele pe telefon. |
 | `expo-crypto` | Numere aleatoare sigure. Hermes nu are `crypto.getRandomValues`, de care are nevoie criptografia, deci `src/lib/polyfills.ts` îl adaugă din `expo-crypto`. Un **polyfill** e cod care adaugă o funcție lipsă dintr-un mediu. |
 | `expo-clipboard` | Copierea codului de urmărire. |
@@ -327,8 +328,8 @@ Fișierele sunt în `.github/workflows/` și sunt scrise în **YAML** (un format
 
 | Workflow | Când rulează | Ce face |
 | --- | --- | --- |
-| `ci.yml` | La fiecare push | Pornește un PostgreSQL de test, instalează tot, rulează linterul, verificarea formatării, cele 191 de teste, build-ul și `npm audit`. Separat, verifică tipurile aplicației mobile, îi rulează cele 12 teste (jest-expo) și o împachetează pentru Android. |
-| `android-apk.yml` | Când se schimbă `apps/mobile` sau `packages`, sau manual | Instalează Java 17 (Android SDK există deja pe serverele GitHub), rulează `expo prebuild` și `gradlew assembleRelease`, apoi salvează APK-ul în `apk/` și îl face commit. |
+| `ci.yml` | La fiecare push | Pornește un PostgreSQL de test, instalează tot, rulează linterul, verificarea formatării, cele 191 de teste, build-ul și `npm audit`. Separat, verifică tipurile aplicației mobile, îi rulează cele 15 teste (jest-expo) și o împachetează pentru Android. |
+| `android-apk.yml` | Doar manual (Actions → Run workflow) | Instalează Java 17 (Android SDK există deja pe serverele GitHub), rulează `expo prebuild` și `gradlew assembleRelease`, apoi salvează APK-ul în `apk/` și îl face commit. |
 
 **De ce pe GitHub:** construirea unui APK cere Android SDK (câțiva GB). Pe serverele GitHub e gratuit și nu-ți ocupă PC-ul.
 

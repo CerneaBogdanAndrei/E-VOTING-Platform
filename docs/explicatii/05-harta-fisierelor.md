@@ -244,7 +244,8 @@ E-VOTING-Platform
 | `.env.example` | Modelul pentru `EXPO_PUBLIC_API_URL` (serverul implicit). |
 | `plugins/with-packaging-excludes.js` | Rezolvă conflictul de fișiere META-INF la construirea APK-ului. |
 | `plugins/with-cleartext-lan.js` | Permite HTTP spre un server din rețeaua locală (aplicația îl refuză pe internet). |
-| `assets/` | Iconițele aplicației. |
+| `assets/` | Iconițele aplicației (urna cu buletinul bifat), logo-ul din aplicație și fontul (`fonts/`: Atkinson Hyperlegible, licența OFL). |
+| `scripts/iconite.py` | Desenează iconițele din `assets/` (Python cu Pillow). |
 | `src/app/_layout.tsx` | Rama aplicației: profilul, sesiunile, blocarea și navigarea. |
 | `src/app/index.tsx` | Pornirea: fără profil spre „Bun venit”, altfel spre scrutine. |
 | `src/app/bun-venit.tsx` | Prima pornire: ce face aplicația, în trei idei. |
@@ -262,18 +263,19 @@ E-VOTING-Platform
 | `src/app/setari/server.tsx` | Alegerea serverului (integrat sau al instituției) și „Reîncepe demonstrația”. |
 | `src/app/despre.tsx` | „Cum funcționează”, pe înțeles. |
 | `src/app/masuratori.tsx` | Măsurătorile pe telefon (criptare, verificare, audit). |
-| `src/components/ui/` | Câte un fișier per componentă: `Screen`, `Card`, `Button`, `Tag`, `Notice`, `Field`, `Typography`, `Loading`, `Icon`; `Layout.tsx` (secțiuni, rânduri, comutatoare, „Detalii tehnice”, butoanele de jos); `tones.ts` are culorile semantice. |
-| `src/components/election/` | `ElectionCard` (un scrutin în listă), `ProgressSteps` (cei trei pași), `PrimaryAction` (ce poate face alegătorul acum), `CandidateList`, `ResultCard`, `Reminders` (amintirile). |
+| `src/components/ui/` | Câte un fișier per componentă: `Screen`, `Card`, `Button`, `Tag`, `Notice`, `Field`, `Typography`, `Loading`, `Icon`, `Text` (fontul aplicației), `CheckMark` (bifa desenată), `Segmented` (alegerea aspectului); `Layout.tsx` (secțiuni, rânduri, comutatoare, „Detalii tehnice”, butoanele de jos); `Motion.tsx` (animațiile: apariția lină, apăsarea, barele, punctul care pulsează); `tones.ts` are culorile semantice. |
+| `src/components/election/` | `ElectionCard` (un scrutin în listă), `ProgressSteps` (cei trei pași), `PrimaryAction` (ce poate face alegătorul acum), `CandidateList`, `ResultCard`, `Turnout` (participarea, cu cvorumul), `Reminders` (amintirile). |
 | `src/components/identity/` | `IdentityCard` (buletinul din profil), `MrzSummary` (datele citite și cifrele de control), `KeyValueRow`. |
-| `src/components/vote/` | `CandidateOption` (un candidat, cu buton radio), `BallotReview` (verificarea alegerii), `BenalohAudit` (auditul buletinului). |
+| `src/components/vote/` | `CandidateOption.tsx` (buletinul ca pe hârtie și căsuțele lui, cu ștampila pe cea aleasă), `Stamp` (ștampila „VOTAT”), `BallotReview` (verificarea alegerii), `CipherPreview` („Ce primește serverul”), `VoteSuccess` („Ai votat!”, cu ștampila mare), `VerifiedSteps` (verificarea pas cu pas), `Ticket` (chitanța ca un bon), `BenalohAudit` (auditul buletinului). |
 | `src/lib/profile.tsx` | Profilul din buletin și înscrierea la un scrutin cu el. |
 | `src/lib/lock.tsx` | Blocarea cu amprentă, față sau PIN (dialogul Android). |
 | `src/lib/session.tsx` | Ține credentialul, înregistrarea și chitanța în SecureStore, separat pentru fiecare server. |
 | `src/lib/storage.ts`, `local-server.ts` | SecureStore; fișierul cu datele serverului integrat. |
 | `src/lib/election-view.ts`, `errors.ts`, `pending-identity.ts` | Timpul spus pe înțeles; erorile pe înțeles; buletinul citit, până la confirmare. |
-| `src/lib/polyfills.ts`, `native.ts`, `notifications.ts`, `theme.ts`, `format.ts`, `useAsync.ts` | Numerele aleatoare sigure, modulele native NFC și OCR, amintirile, culorile, formatarea și încărcarea datelor. |
+| `src/lib/theme.tsx` | Aspectul: culorile de zi și de noapte, alegerea lor (automat, luminos, întunecat) și fontul. |
+| `src/lib/polyfills.ts`, `native.ts`, `notifications.ts`, `format.ts`, `useAsync.ts`, `useNow.ts` | Numerele aleatoare sigure, modulele native NFC și OCR, amintirile, formatarea, încărcarea datelor și ora curentă (timpul rămas scade singur). |
 | `src/api/config.ts`, `src/api/index.ts` | Serverul ales (din aplicație, din `EXPO_PUBLIC_API_URL` sau cel integrat) și clientul. |
-| `test/components.test.tsx` | 12 teste (jest-expo). |
+| `test/components.test.tsx` | 15 teste (jest-expo). |
 | `modules/evoting-nfc/` | Modulul Kotlin pentru cip (PACE, DG1, SOD), cu JMRTD. |
 | `modules/evoting-ocr/` | Modulul Kotlin pentru OCR, cu ML Kit. |
 | `AGENTS.md` | Îndrumări generice pentru unelte AI (venite cu șablonul Expo). |
