@@ -2,7 +2,7 @@
 
 Acest fișier explică **tot** proiectul, pas cu pas, pentru cineva care n-a mai văzut codul și nu știe nici criptografie, nici programare web. Explică ce face sistemul, ideile matematice din spate, fiecare tehnologie și de ce a fost aleasă, fiecare folder și fiecare fișier, drumul unui vot prin cod, baza de date, securitatea, testele, cum pornești totul și ce te pot întreba la susținere.
 
-> Starea descrisă: **4 decembrie 2026**, după reorganizarea codului (16 nov.), etapele de dezvoltare din noiembrie, mutarea bazei pe Supabase (2 dec.), runda din 3 decembrie (mai multe scrutine pe același buletin, revotul, trustees t-din-n, autoritatea de înregistrare separată, cvorumul, anularea, certificatele CSCA ale României, scalarea, notificările și testele aplicației; Partea 9, de la 9.29), aplicația refăcută ca produs (3 dec. seara, 9.41) și aspectul ei nou (4 dec., 9.47). Toate cifrele de aici (teste, tabele, rute) sunt numărate pe codul de acum. Diagramele sunt în `DIAGRAME.md`.
+> Starea descrisă: **4 decembrie 2026**, după reorganizarea codului (16 nov.), etapele de dezvoltare din noiembrie, mutarea bazei pe Supabase (2 dec.), runda din 3 decembrie (mai multe scrutine pe același buletin, revotul, trustees t-din-n, autoritatea de înregistrare separată, cvorumul, anularea, certificatele CSCA ale României, scalarea, notificările și testele aplicației; Partea 9, de la 9.29), aplicația refăcută ca produs (3 dec. seara, 9.41), aspectul ei nou (4 dec., 9.47) și tema întunecată, cu ștampila „VOTAT” și fontul Atkinson Hyperlegible (4 dec. seara, 9.49). Toate cifrele de aici (teste, tabele, rute) sunt numărate pe codul de acum. Diagramele sunt în `DIAGRAME.md`.
 
 ## Cum să folosești ghidul
 
@@ -488,6 +488,7 @@ Site-ul nu folosește nicio bibliotecă de componente (Material UI, Bootstrap): 
 | `expo-camera` | Camera, pentru fotografierea zonei MRZ. | Modulul oficial Expo. |
 | `expo-secure-store` | Stocare **criptată** pe telefon (cu o cheie din Android Keystore) pentru profil, credential și chitanța votului. | Cheia secretă a credentialului și datele de pe buletin nu trebuie să stea în clar. |
 | `expo-local-authentication` | Dialogul de deblocare al telefonului (amprentă, față sau PIN), pentru blocarea aplicației și confirmarea votului; adăugat pe 3 dec., cu acordul autorului. | Modulul oficial Expo; aplicația primește doar „da” sau „nu”, nu vede amprenta sau fața. |
+| `expo-font` și fontul Atkinson Hyperlegible | Fontul aplicației (Next pentru text, Mono pentru coduri), încărcat la pornire din `assets/fonts/`; adăugat pe 4 dec. | Desenat de Braille Institute pentru lizibilitate (I, l, 1 și O, 0 nu se confundă); `expo-font` vine deja cu Expo. |
 | `expo-file-system` | Fișierul în care serverul integrat își păstrează datele, în folderul privat al aplicației. | Venea deja cu `expo`; acum e declarat direct. SecureStore e făcut pentru valori mici, nu pentru tot registrul. |
 | `expo-crypto` | Numere aleatoare sigure. Motorul Hermes nu are `crypto.getRandomValues`, iar `src/lib/polyfills.ts` îl adaugă din acest modul. | Fără el, `@noble` n-ar avea de unde lua numere aleatoare. |
 | `expo-clipboard` | Copierea codului de urmărire și a datelor de audit. | Modulul oficial. |
@@ -529,7 +530,7 @@ Folosesc `pg` (demonstrația 5 modifică direct baza de date) și pachetele comu
 | **Docker Compose** | Pornește mai multe containere legate între ele, descrise în `docker-compose.yml`: PostgreSQL, serverul, site-ul și Caddy. | Tot sistemul pornește cu o comandă. |
 | **nginx** | Server web care livrează fișierele statice ale site-ului, în containerul `web`. | Mic, rapid, standard pentru site-uri statice. |
 | **Caddy** | **Reverse proxy** cu **HTTPS automat**: primește cererile pe portul 443, le criptează cu TLS și le trimite site-ului sau serverului (`/api`). | Obține și reînnoiește singur certificatele (Let's Encrypt pentru un domeniu real, un certificat local pentru `localhost`). Configurarea are 17 rânduri. |
-| **GitHub Actions** | Rulează automat, la fiecare `git push`, lint-ul, formatarea, toate testele și build-ul (`ci.yml`), plus construirea APK-ului Android (`android-apk.yml`). | Orice greșeală e prinsă înainte să ajungă în versiunea finală. |
+| **GitHub Actions** | Rulează automat, la fiecare `git push`, lint-ul, formatarea, toate testele și build-ul (`ci.yml`), plus, la cerere, construirea APK-ului Android (`android-apk.yml`). | Orice greșeală e prinsă înainte să ajungă în versiunea finală. |
 
 ## 3.4 Ce nu s-a folosit, și de ce
 
@@ -583,7 +584,7 @@ Pentru că toate pachetele se compilează din `src/` în `dist/`, importurile di
 | `README.md` | Prezentarea proiectului, structura, pornirea rapidă, Supabase. |
 | `infra/Caddyfile` | Configurarea lui Caddy: certificat local pentru `localhost`, `/api/*` trimis la server (fără prefix), restul la site. Pentru un domeniu real se schimbă adresa și se scoate `tls internal`. |
 | `.github/workflows/ci.yml` | La fiecare `git push`: instalare, lint, verificarea formatării, toate testele (cu un PostgreSQL pornit ca serviciu), build, `npm audit`; separat, tipurile aplicației mobile și împachetarea ei pentru Android. |
-| `.github/workflows/android-apk.yml` | Construiește APK-ul Android pe serverele GitHub (care au Android SDK) și îl pune în `apk/`. Se poate porni manual cu adresa unui server real. |
+| `.github/workflows/android-apk.yml` | Construiește APK-ul Android pe serverele GitHub (care au Android SDK) și îl pune în `apk/`. Rulează doar la cerere (Actions → Run workflow), opțional cu adresa unui server real. |
 | `apk/vot-verificabil.apk` | Aplicația de instalat pe telefon, construită de workflow-ul de mai sus. Fără adresă de server, folosește serverul integrat. |
 
 ## 4.3 `packages/crypto`: matematica
@@ -832,13 +833,13 @@ Expo SDK 57 + React Native + Expo Router, plus două module native Kotlin.
 | Fișier | Ce face |
 | --- | --- |
 | `package.json`, `package-lock.json` | Dependențele aplicației, instalate separat de restul monorepo-ului (`cd apps/mobile && npm install`); testele cu `npm test` (jest-expo). |
-| `app.json` | Configurarea Expo: numele „Vot verificabil”, pachetul Android `ro.udjg.evoting`, permisiunile (cameră, NFC, vibrația), iconițele, pluginurile (router, camera cu textul permisiunii, SecureStore, notificările, deblocarea cu amprentă/față, excluderile Android, HTTP în rețeaua locală). |
+| `app.json` | Configurarea Expo: numele „Vot verificabil”, pachetul Android `ro.udjg.evoting`, permisiunile (cameră, NFC, vibrația), aspectul automat (zi sau noapte, după telefon), iconițele, fontul (`expo-font`), pluginurile (router, camera cu textul permisiunii, SecureStore, notificările, deblocarea cu amprentă/față, excluderile Android, HTTP în rețeaua locală). |
 | `metro.config.js` | Metro (unealta care împachetează JavaScript-ul aplicației) urmărește și `packages/`, ca pachetele comune să fie văzute. |
 | `tsconfig.json` | TypeScript pentru Expo. |
 | `.env.example` | `EXPO_PUBLIC_API_URL`: serverul implicit (pe telefon, IP-ul calculatorului, nu `localhost`). Necompletat = serverul integrat. Se poate schimba și din aplicație (Profil → Server). |
 | `plugins/with-packaging-excludes.js` | Plugin Expo: la generarea proiectului Android, adaugă excluderea fișierelor `META-INF` duplicate aduse de BouncyCastle (altfel build-ul Android pică). |
 | `plugins/with-cleartext-lan.js` | Plugin Expo: permite HTTP necriptat în build-ul release (Android îl blochează implicit), pentru un server pe calculatorul din aceeași rețea Wi-Fi; aplicația îl acceptă doar pe adrese locale (`checkServerUrl`). |
-| `assets/` | Iconița (urna cu buletinul bifat), iconița adaptivă Android (fundal, desen, varianta monocromă), `logo.png` (în aplicație), `splash-icon.png`, favicon-ul pentru web. |
+| `assets/` | Iconița (urna cu buletinul bifat), iconița adaptivă Android (fundal, desen, varianta monocromă), `logo.png` (în aplicație), `splash-icon.png`, favicon-ul pentru web; `fonts/`: Atkinson Hyperlegible Next (cinci greutăți) și Mono (două), cu licența OFL. |
 | `scripts/iconite.py` | Desenează toate imaginile din `assets/` (Python cu Pillow: `python scripts/iconite.py`), de patru ori mai mari, micșorate apoi, ca marginile să fie netede. |
 | `AGENTS.md` | Indicații pentru asistenții de programare (comenzile Expo, regulile proiectului). |
 | `README.md` | Comenzile și structura. |
@@ -859,30 +860,31 @@ Expo SDK 57 + React Native + Expo Router, plus două module native Kotlin.
 | --- | --- |
 | `src/app/_layout.tsx` | Rama aplicației: polyfill-ul pentru numere aleatoare (importat primul), profilul (`ProfileProvider`), sesiunile, blocarea (`LockGate`), navigarea și titlurile ecranelor. |
 | `src/app/index.tsx` | Pornirea: fără profil, spre „Bun venit”; cu profil, direct la scrutine. |
-| `src/app/bun-venit.tsx` | Prima pornire: logo-ul, ce face aplicația în trei idei (care apar în cascadă) și butonul „Începe”. |
+| `src/app/bun-venit.tsx` | Prima pornire: logo-ul, titlul și cei trei pași ai alegătorului, pe o foaie, și butonul „Începe”. |
 | `src/app/profil-nou/` | **Profilul din buletin**: `index.tsx` (cum îl citim: cartea electronică prin NFC, recomandată; scanarea cu camera; datele de mână), `nfc.tsx` (CAN-ul, citirea cipului, erorile spuse pe înțeles), `scanare.tsx` (camera și OCR-ul nativ, sau rândurile MRZ scrise), `manual.tsx` (nume, prenume, CNP verificat; data nașterii se ia din CNP), `confirma.tsx` (datele, de confirmat; la actualizarea cu cipul, doar aceeași persoană), `securitate.tsx` (blocarea cu amprentă, față sau PIN). |
 | `src/app/(tabs)/` | Cele trei file, cu bara de jos (`_layout.tsx`): `scrutine.tsx` (salutul, scrutinele la care poți vota acum, evidențiate, apoi „Ai votat”, „Urmează”, „Încheiate”), `voturi.tsx` („Voturile mele”: chitanța fiecărui vot, verificabilă la o atingere), `profil.tsx` (buletinul, blocarea, serverul, explicațiile, măsurătorile, ștergerea profilului). |
 | `src/app/scrutin/[id]/index.tsx` | Pagina scrutinului: starea, timpul, ce trebuie știut (câte opțiuni, vot alb, revot, „doar cu cartea electronică”), progresul (înscriere → vot → verificare), acțiunea următoare fixată jos („Votează” face singur înscrierea cu buletinul din profil), amintirile, candidații sau rezultatul; pe serverul integrat, „Încheie votul acum și publică rezultatul”. |
-| `src/app/scrutin/[id]/vot.tsx` | Votul: alegerea (câte una în fiecare scrutin de pe buletin), apoi verificarea alegerii, cu criptarea făcută singură, pe telefon, și trimiterea, confirmată cu amprenta, fața sau PIN-ul dacă blocarea e pornită; auditul Benaloh la cerere; chitanța recuperată dacă răspunsul s-a pierdut pe drum; amintirile anulate după vot. |
-| `src/app/scrutin/[id]/confirmare.tsx` | „Ai votat!” (cu animația și vibrația din `VoteSuccess`): verificarea automată în registrul public, pas cu pas, și codul de urmărire (de copiat sau de trimis). |
+| `src/app/scrutin/[id]/vot.tsx` | Votul: alegerea pe buletinul desenat ca pe hârtie (atingerea pune ștampila „VOTAT”; câte o alegere în fiecare scrutin de pe buletin), apoi verificarea alegerii, cu criptarea făcută singură, pe telefon, și trimiterea, confirmată cu amprenta, fața sau PIN-ul dacă blocarea e pornită; auditul Benaloh la cerere; chitanța recuperată dacă răspunsul s-a pierdut pe drum; amintirile anulate după vot. |
+| `src/app/scrutin/[id]/confirmare.tsx` | „Ai votat!” (ștampila mare „VOTAT”, cu data, din `VoteSuccess`): verificarea automată în registrul public, pas cu pas, și chitanța (bonul cu codul de urmărire, de copiat sau de trimis). |
 | `src/app/scrutin/[id]/verifica.tsx` | Votul de pe acest telefon se verifică singur (registrul, hash-urile recalculate local, votul înlocuit la revot); dedesubt, căutarea oricărui cod de urmărire. |
 | `src/app/setari/server.tsx` | **Serverul**: cel integrat sau cel al instituției (adresa verificată: HTTPS, sau HTTP doar în rețeaua locală; „Testează conexiunea” cheamă `/health`); salvarea repornește aplicația; pe serverul integrat, „Reîncepe demonstrația”. |
 | `src/app/despre.tsx` | „Cum funcționează”: cinci idei pe înțeles, fiecare cu detaliile tehnice la cerere. |
 | `src/app/masuratori.tsx` | **Măsurătorile pe telefon**: criptarea, verificarea și auditul unui buletin, de 10/20/50 de ori, pe o cheie de test locală; mediana, p95, maximul; rezultatul copiat ca JSON. |
-| `src/components/ui/` | `Screen` (derulabil, cu butoanele principale fixate jos), `Card`, `Button` și `LinkButton`, `Tag` și `StatusTag`, `Notice`, `Field`, `Typography`, `Loading`, `Icon` (iconițele filelor, desenate din forme simple), `Layout.tsx` (`Section`, `Row`, `SwitchRow`, `Details` pentru „Detalii tehnice”, `Footer`, `Step`), `Motion.tsx` (mișcarea: `FadeIn`, apăsarea butoanelor și a cardurilor, `Meter` pentru bare, `PulseDot`; toate se opresc la „mai puține animații”), `tones.ts`, `index.ts`. |
+| `src/components/ui/` | `Screen` (derulabil, cu butoanele principale fixate jos), `Card`, `Button` și `LinkButton`, `Tag` și `StatusTag` (starea ca punct colorat), `Notice`, `Field`, `Typography` (scara tipografică: `Display`, `H1`, `H2`, `P`), `Text` și `TextInput` (fontul aplicației, cu fișierul potrivit greutății), `CheckMark` (bifa desenată), `Segmented` (alegerea aspectului), `Loading`, `Icon` (iconițele filelor, desenate din forme simple), `Layout.tsx` (`Section`, `Row`, `SwitchRow`, `Details` pentru „Detalii tehnice”, `Footer`, `Step`, `Chevron`), `Motion.tsx` (mișcarea: `FadeIn`, apăsarea butoanelor și a cardurilor, `Meter` pentru bare, `PulseDot`; toate se opresc la „mai puține animații”), `tones.ts`, `index.ts`. |
 | `src/components/election/` | `ElectionCard` și `VoteNowCard` (scrutinul în listă; cel de votat acum, evidențiat), `ProgressSteps` (înscriere → vot → verificare), `PrimaryAction` (`actionPlan`: ce poate face alegătorul acum, ca funcție testabilă), `CandidateList`, `ResultCard` (barele se umplu pe rând), `Turnout` (participarea ca bară, cu linia cvorumului), `Reminders`. |
 | `src/components/identity/` | `IdentityCard` (buletinul desenat ca un card, cu CNP-ul ascuns), `MrzSummary` (datele citite și fiecare cifră de control), `KeyValueRow`. |
-| `src/components/vote/` | `CandidateOption`, `BallotReview` (verificarea alegerii, criptarea în curs, detaliile tehnice ascunse implicit), `CipherPreview` („Ce primește serverul”: începutul criptotextelor reale), `VoteSuccess` („Ai votat!”: bifa, cercul, confetti, vibrația), `VerifiedSteps` (verificarea automată, pas cu pas), `BenalohAudit`. |
+| `src/components/vote/` | `CandidateOption.tsx` (`BallotSheet`: buletinul ca pe hârtie; `CandidateOption`: o căsuță, cu ștampila când e aleasă; `ChosenOption`: căsuța ștampilată la verificare), `Stamp` (ștampila „VOTAT”: tuș, chenar dublu, goluri de cerneală, apăsarea), `BallotReview` (verificarea alegerii, criptarea în curs, detaliile tehnice ascunse implicit), `CipherPreview` („Ce primește serverul”: începutul criptotextelor reale), `VoteSuccess` („Ai votat!”: ștampila mare și vibrația), `VerifiedSteps` (verificarea automată, pas cu pas), `Ticket` (chitanța ca un bon), `BenalohAudit`. |
 | `src/lib/profile.tsx` | **Profilul**: `Identity` (nume, CNP, document, cum a fost citit, datele de pe cip), `registerWithProfile` (înscrierea la un scrutin, cu o pereche de chei nouă), `NeedsChipError`, starea blocării. |
 | `src/lib/lock.tsx` | **Blocarea** (`expo-local-authentication`): ce metode are telefonul, dialogul sistemului (biometrie „weak”, ca fața să apară unde Android o oferă aplicațiilor, cu PIN-ul ca rezervă), ecranul de blocare la pornire și după un minut în fundal, confirmarea trimiterii votului. |
 | `src/lib/session.tsx` | Per scrutin: credentialul, înregistrarea, chitanța și momentul ultimei verificări, **niciodată opțiunea aleasă**; separat pentru fiecare server. |
 | `src/lib/storage.ts` | SecureStore (criptat cu o cheie din Android Keystore) pe telefon, `localStorage` pe web; citirea sincronă a serverului ales. |
 | `src/lib/local-server.ts` | Unde își ține serverul integrat datele: un fișier JSON în folderul privat al aplicației (`expo-file-system`); ștergerea lui la „Reîncepe demonstrația”. |
 | `src/lib/election-view.ts`, `errors.ts`, `pending-identity.ts` | Timpul spus pe înțeles („Se închide peste 4 zile”) și gruparea scrutinelor; erorile serverului pe înțeles; buletinul citit, ținut în memorie până la confirmare. |
-| `src/lib/polyfills.ts`, `native.ts`, `notifications.ts`, `theme.ts`, `format.ts`, `useAsync.ts`, `useNow.ts` | Numerele aleatoare în Hermes, modulele native (lipsesc în Expo Go și pe web), amintirile locale (`expo-notifications`), culorile, formatările comune, hook-ul de încărcare și ora curentă actualizată la 30 s (timpul rămas scade singur). |
+| `src/lib/theme.tsx` | **Aspectul**: paletele de zi și de noapte, `ThemeProvider` (automat după telefon sau ales în Profil, păstrat), `useTheme`, `makeStyles` (stilurile unei componente pentru paleta curentă, create o dată per paletă), fontul (`fontFiles`, `fontFamilyFor`). |
+| `src/lib/polyfills.ts`, `native.ts`, `notifications.ts`, `format.ts`, `useAsync.ts`, `useNow.ts` | Numerele aleatoare în Hermes, modulele native (lipsesc în Expo Go și pe web), amintirile locale (`expo-notifications`), formatările comune, hook-ul de încărcare și ora curentă actualizată la 30 s (timpul rămas scade singur). |
 | `src/api/config.ts` | Serverul ales: setarea din aplicație, apoi `EXPO_PUBLIC_API_URL`, altfel cel integrat; `checkServerUrl` (HTTPS, sau HTTP doar pe adrese din rețeaua locală), `checkServerHealth`. |
 | `src/api/index.ts` | Clientul HTTP spre serverul ales sau serverul integrat (datele în `local-server.ts`, înscrierea deschisă, uneltele demonstrative `demoTools`). |
-| `test/components.test.tsx` | 14 teste (jest-expo, React Native Testing Library, pe serverul integrat): vezi 11.4.1. |
+| `test/components.test.tsx` | 15 teste (jest-expo, React Native Testing Library, pe serverul integrat): vezi 11.4.1. |
 
 ## 4.8 `tools`: programele din linia de comandă
 
@@ -1635,6 +1637,29 @@ Autorul a cerut ca aplicația să fie „mai mișto”. Ce s-a schimbat, fără 
 
 Testele: de la 203 la **205** (aplicația mobilă 14). Animațiile nu au scos niciun avertisment în teste: toate rulează pe firul nativ, iar bara de progres alunecă, în loc să-și schimbe lățimea. Aplicația a fost împachetată pentru Android (`expo export`) și parcursă cap-coadă în varianta web, în Chrome: profil → „Votează” → alegerea → „Ce primește serverul” (cifrele amestecate, apoi așezate) → trimiterea → „Ai votat!” (confetti, verificarea pas cu pas) → pagina scrutinului (participarea) → rezultatul (barele). Iconița adaptivă a fost verificată decupată în cerc, ca pe Android, și în varianta monocromă.
 
+## 9.49 Runda din 4 decembrie, seara: tema întunecată și aspectul nou
+
+Autorul a cerut un mod întunecat și „să fie frumoasă aplicația”, cu ghidul de design de interfețe. Ideea vizuală: **cerneală pe hârtie**, cu un singur element îndrăzneț, ștampila „VOTAT”; restul rămâne liniștit.
+
+- **Tema întunecată.** Două palete (`light` și `dark`, în `src/lib/theme.tsx`). Ziua: hârtie gri-deschis și foi albe. Noaptea: un albastru foarte închis (nu negru), iar tușul se luminează, ca să se citească. Profil → **Aspect**: Automat (după telefon), Luminos sau Întunecat; alegerea se păstrează pe telefon. Toate componentele își iau stilurile din paleta curentă (`makeStyles`, `useTheme`), iar navigarea (antetele, bara de jos, fundalul dintre ecrane) și bara de stare urmează și ele tema. În `app.json`, `userInterfaceStyle: automatic`.
+- **Fontul.** Atkinson Hyperlegible Next, desenat de Braille Institute pentru cititorii cu vedere slabă: literele care se confundă ușor (I, l și 1; O și 0) sunt clar diferite. Potrivit pentru un vot pe care trebuie să-l poată folosi oricine. Varianta Mono e folosită pentru codul de urmărire, CNP și criptotexte, unde fiecare caracter trebuie citit sigur. Fișierele sunt în `assets/fonts/` (licența OFL, cu toate diacriticele românești) și se încarcă la pornire cu `expo-font`, care vine cu Expo și e acum declarat în `package.json`. Componenta `Text` a aplicației alege singură fișierul potrivit greutății cerute.
+- **Buletinul de vot ca pe hârtie.** Alegerea se face pe o foaie cu căsuțe dreptunghiulare (colțuri aproape drepte, linii ca la tipar). Atingerea pune în căsuță **ștampila „VOTAT”**: tuș albastru, chenar dublu, ușor rotită, cu mici goluri de cerneală. Telefonul vibrează scurt când ștampila „atinge” hârtia. Pe ecranul de verificare apare aceeași căsuță ștampilată. La „Ai votat!”, ștampila mare, cu data, înlocuiește confetti din runda de la prânz: e un semn pe care orice alegător din România îl recunoaște.
+- **Chitanța ca un bon.** Codul de urmărire stă pe o foaie cu crestături și linie punctată, la „Ai votat!” și în „Voturile mele”.
+- **Mai puțin decor.** Am renunțat la etichetele cu majuscule, la „·” între informații și la „→” din butoane. Starea scrutinului e un punct colorat cu un cuvânt. Scrutinele din ecranul principal stau pe câte o foaie, cu linii între ele. Titlurile sunt mari și strânse, iar textul e mai mare (16) și aerisit. Bifele și săgețile sunt desenate, pentru că fontul nu are semnele ✓ și →. Apariția în cascadă a dispărut de pe ecranul de bun venit și din listă. Mișcarea rămâne doar unde răspunde unei acțiuni (ștampila, pașii verificării) și la punctul care pulsează pe scrutinul de votat acum.
+
+## 9.50 Încercarea pe telefon fără APK (Expo Go)
+
+Autorul a cerut să nu se mai construiască APK-ul la fiecare modificare, ci încercarea mai rapidă, cu Expo:
+
+- `android-apk.yml` rulează **doar la cerere** (Actions → Android APK → Run workflow), de exemplu înainte de susținere. Înainte pornea la fiecare PR acceptat care atingea aplicația și adăuga un commit cu APK-ul pe `master`.
+- În timpul lucrului: pe calculator, `cd apps/mobile && npm run dev` (`expo start --lan`); pe telefon, aplicația **Expo Go** (din Magazin Play) scanează codul QR. Aplicația se încarcă prin Wi-Fi, iar fiecare modificare a codului apare în câteva secunde, fără reinstalare. Telefonul și calculatorul trebuie să fie în aceeași rețea. La prima pornire, Windows întreabă dacă Node poate primi conexiuni: „Allow” (portul 8081).
+- În Expo Go merg ecranele, tema, fontul, votul, verificarea și blocarea. Nu merg citirea cipului (NFC) și OCR-ul, care sunt module native proprii, deci profilul se face de mână. Iconița nouă se vede doar în APK.
+- Verificat: serverul de dezvoltare pornește și servește aplicația pentru Android (SDK 57), iar pachetul se compilează în modul de dezvoltare.
+
+## 9.51 Verificarea rundei
+
+Testele: de la 205 la **206** (aplicația mobilă 15). Testul nou verifică aspectul: paletele, fontul și culoarea textului. Testul alegerii verifică acum și ștampila din căsuța aleasă. Au trecut și tipurile, lint-ul, formatarea și `expo export` pentru Android. Fluxul a fost parcurs în varianta web, în Chrome, **ziua și noaptea**: bun venit, scrutinele, buletinul cu ștampila, verificarea alegerii, „Ai votat!”, „Voturile mele”, profilul cu alegerea aspectului, rezultatul, „Cum funcționează”, serverul, măsurătorile.
+
 ---
 
 # Partea 10. Cum pornești și folosești totul, pas cu pas
@@ -1682,7 +1707,7 @@ TEST_DATABASE_URL=postgres://evoting:evoting@localhost:5433/evoting_test npm tes
 $env:TEST_DATABASE_URL = "postgres://evoting:evoting@localhost:5433/evoting_test"; npm test
 ```
 
-Rezultatul așteptat: **73 + 41 + 60 = 174 de teste** (criptografie, API, server) **plus 17 teste ale site-ului** (Vitest), deci **191**, toate trecute; cele 14 ale aplicației mobile se rulează separat (`cd apps/mobile && npm test`). Doar testele site-ului: `npm test -w @evoting/web` (după `npm run build:packages`). Atenție: testele **golesc** baza de test la fiecare rulare, deci nu folosi o bază cu date de păstrat (niciodată baza de pe Supabase).
+Rezultatul așteptat: **73 + 41 + 60 = 174 de teste** (criptografie, API, server) **plus 17 teste ale site-ului** (Vitest), deci **191**, toate trecute; cele 15 ale aplicației mobile se rulează separat (`cd apps/mobile && npm test`). Doar testele site-ului: `npm test -w @evoting/web` (după `npm run build:packages`). Atenție: testele **golesc** baza de test la fiecare rulare, deci nu folosi o bază cu date de păstrat (niciodată baza de pe Supabase).
 
 ## 10.3 Demonstrație fără server (serverul integrat)
 
@@ -1841,9 +1866,9 @@ Variabile noi în `apps/backend/.env`: `REGISTRAR_SECRET_KEY` (cheia autorităț
 
 | Variantă | Ce merge | Cum |
 | --- | --- | --- |
-| **APK** | tot: profilul cu cipul sau camera, amprenta/fața, votul, verificarea | `apk/vot-verificabil.apk`, construit de GitHub Actions; se instalează pe telefon („surse necunoscute” permise). Pornește cu serverul integrat. |
+| **Expo Go** (în timpul lucrului) | tot, în afară de cip și OCR (profilul se face de mână); iconița e cea a Expo Go | Pe calculator `cd apps/mobile && npm run dev`; pe telefon, aplicația Expo Go (Magazin Play) scanează codul QR. Telefonul și calculatorul în aceeași rețea Wi-Fi; fiecare modificare apare în câteva secunde, fără reinstalare. |
+| **APK** | tot: profilul cu cipul sau camera, amprenta/fața, votul, verificarea, iconița aplicației | `apk/vot-verificabil.apk`, construit **la cerere** de GitHub Actions (Actions → Android APK → Run workflow); se instalează pe telefon („surse necunoscute” permise). Pornește cu serverul integrat. |
 | **Development build** | ca APK-ul, cu reîncărcarea codului de pe calculator | `cd apps/mobile && npx expo run:android` (cere Android Studio și telefonul conectat cu USB, cu „USB debugging”). |
-| **Expo Go** | tot, în afară de cip, cameră și blocare (profilul se face de mână sau din rândurile MRZ) | `cd apps/mobile && npx expo start`, apoi scanezi QR-ul. |
 
 **Prima pornire:** „Începe” → cum îți citim buletinul (cartea electronică prin NFC e recomandată: CAN-ul de pe fața buletinului, apoi telefonul așezat pe buletin) → confirmi datele → activezi blocarea cu amprentă, față sau PIN. Apoi, la un scrutin deschis, **Votează**: înscrierea se face singură.
 
@@ -1891,7 +1916,7 @@ DATABASE_URL=... node demos/attacks/dist/tamper-board.js --election <ID> --seq 3
 
 # Partea 11. Testele: ce verifică fiecare
 
-Un **test automat** e un mic program care folosește codul proiectului și verifică un rezultat așteptat („buletinul cu două voturi trebuie respins”). Dacă o modificare strică ceva, testul pică. Proiectul are **205 teste** (174 pentru criptografie, API și server, 17 pentru site, 14 pentru aplicația mobilă), rulate cu `npm test` (aplicația mobilă separat, cu `cd apps/mobile && npm test`) și, la fiecare `git push`, de GitHub Actions.
+Un **test automat** e un mic program care folosește codul proiectului și verifică un rezultat așteptat („buletinul cu două voturi trebuie respins”). Dacă o modificare strică ceva, testul pică. Proiectul are **206 teste** (174 pentru criptografie, API și server, 17 pentru site, 15 pentru aplicația mobilă), rulate cu `npm test` (aplicația mobilă separat, cu `cd apps/mobile && npm test`) și, la fiecare `git push`, de GitHub Actions.
 
 | Suită | Teste | Rulează pe |
 | --- | --- | --- |
@@ -1899,7 +1924,7 @@ Un **test automat** e un mic program care folosește codul proiectului și verif
 | `packages/api` | 41 | parserele de identitate, formatările în română, măsurătorile de pe telefon și serverul integrat (și datele păstrate între porniri) |
 | `apps/backend` | 60 | serverul real, pornit pe un PostgreSQL real (45); testele CLI rulează programele ca procese separate; 15 teste fără bază (opțiunile conexiunii, scriptul SQL, `/health`, copia de siguranță, lista CSCA) |
 | `apps/web` | 17 | site-ul întreg, cu rutele reale, într-un browser simulat (jsdom), pe serverul integrat |
-| `apps/mobile` | 14 | componentele și logica aplicației (jest-expo, React Native Testing Library), pe serverul integrat |
+| `apps/mobile` | 15 | componentele și logica aplicației (jest-expo, React Native Testing Library), pe serverul integrat |
 
 Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, îi trimit cereri HTTP adevărate și verifică inclusiv ce a ajuns în baza de date.
 
@@ -1979,9 +2004,9 @@ Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, �
 
 **`commission.test.tsx` (10):** fără token, panoul cere intrarea (în modul demonstrativ, butonul „Intră în demonstrație”, apoi „Ieșire”); formularul cu două scrutine pe buletin, revotul și pragul „2 din 3” ajung în scrutinul creat; „Anulează scrutinul” cere motivul și confirmarea; „Închide votul” cere confirmare, „Nu” lasă votul deschis, „Da” îl închide; token-urile trustees rămân după „Modifică → Renunță” și după reîncărcare, până la „Am transmis”; „Scoate” din lista de eligibili cere confirmare și raportează scoși, păstrați, absenți, invalide; „Modifică scrutinul” salvează bifa „doar NFC” (și debifarea); scrutinul „doar NFC”: bifa din formular ajunge la scrutin, OCR-ul e refuzat, setarea apare în parametrii publici; token-ul comisiei se verifică o singură dată, oricâte pagini ale panoului se deschid; o eroare de rețea nu deloghează (token-ul rămâne, „Încearcă din nou” intră), doar 401 cere din nou intrarea.
 
-## 11.4.1 `apps/mobile` (14, jest-expo)
+## 11.4.1 `apps/mobile` (15, jest-expo)
 
-**`components.test.tsx` (14):** acțiunea următoare după stare (`actionPlan`: „Votează” cu înscrierea automată, revotul, cipul cerut la „doar NFC”, înscrierea de acum în configurare, scrutin anulat, rezultat); profilul din buletin: înscrierea dintr-o atingere (optic, și cu cip la „doar NFC”; profilul fără cip refuzat) și votul cu cheia ei; cardul buletinului (numele, CNP-ul ascuns, „Verificat cu cipul”); adresa serverului (HTTPS pe internet, HTTP doar în rețeaua locală); gruparea scrutinelor și timpul pe înțeles; erorile serverului pe înțeles; lista candidaților pe scrutine; alegerea unei opțiuni; verificarea alegerii (criptarea în curs, apoi trimiterea; detaliile tehnice); „Ce primește serverul” (cifrele afișate sunt chiar începutul criptotextelor din buletin, iar numele ales nu apare) și „Ai votat!” (cu vibrația); participarea (câți au votat, cât mai lipsește pentru cvorum, apoi „cvorum atins”); rezultatul după încheierea votului la cerere; `useAsync`; momentele amintirilor.
+**`components.test.tsx` (15):** acțiunea următoare după stare (`actionPlan`: „Votează” cu înscrierea automată, revotul, cipul cerut la „doar NFC”, înscrierea de acum în configurare, scrutin anulat, rezultat); profilul din buletin: înscrierea dintr-o atingere (optic, și cu cip la „doar NFC”; profilul fără cip refuzat) și votul cu cheia ei; cardul buletinului (numele, CNP-ul ascuns, „Verificat cu cipul”); adresa serverului (HTTPS pe internet, HTTP doar în rețeaua locală); gruparea scrutinelor și timpul pe înțeles; erorile serverului pe înțeles; lista candidaților pe scrutine; alegerea unei opțiuni și ștampila „VOTAT” în căsuța aleasă; aspectul (automat, luminos sau întunecat; culoarea și fontul textului, după paletă și greutate); verificarea alegerii (criptarea în curs, apoi trimiterea; detaliile tehnice); „Ce primește serverul” (cifrele afișate sunt chiar începutul criptotextelor din buletin, iar numele ales nu apare) și „Ai votat!” (ștampila mare, vibrația la impact); participarea (câți au votat, cât mai lipsește pentru cvorum, apoi „cvorum atins”); rezultatul după încheierea votului la cerere; `useAsync`; momentele amintirilor.
 
 ## 11.5 Ce nu e testat automat
 
@@ -2167,7 +2192,7 @@ Serverul refuză orice vot după `closesAt`, închide singur scrutinul (verific�
 Criptarea unui buletin durează ~20 ms; serverul validează ~40 de buletine pe secundă pe un fir, iar cu `BALLOT_WORKERS` pe toate nucleele (pe 16 nuclee, votul dus-întors scade de la 487 la 98 ms la 16 voturi simultane); verificarea publică ia ~24 ms per buletin pe un fir (4 minute la 10.000), dar se împarte pe toate nucleele: ~6 s în loc de ~30 s la 1.000 de buletine, pe un PC cu 8 nuclee. Pentru o facultate (10.000 de voturi într-o zi, sub 0,2 pe secundă în medie) e suficient. Cu baza pe Supabase, departe de server, limita o dă latența rețelei: ~2,7 voturi pe secundă per scrutin după optimizare (Partea 12).
 
 **22. Cum ați testat?**
-205 teste automate, dintre care 45 pornesc serverul real pe PostgreSQL (inclusiv conexiuni tăiate intenționat din bază și trustees t-din-n prin CLI-ul real), 10 verifică lucrul în paralel pe fire reale, 17 folosesc site-ul ca un om, într-un browser simulat, iar 14 testează aplicația mobilă; cinci demonstrații de atac; simulări cu 100, 1.000 și 10.000 de alegători, în care rezultatul publicat a fost egal cu voturile simulate și verificatorul a trecut; GitHub Actions rulează totul la fiecare modificare; tot sistemul pornit în Docker, prin HTTPS.
+206 teste automate, dintre care 45 pornesc serverul real pe PostgreSQL (inclusiv conexiuni tăiate intenționat din bază și trustees t-din-n prin CLI-ul real), 10 verifică lucrul în paralel pe fire reale, 17 folosesc site-ul ca un om, într-un browser simulat, iar 15 testează aplicația mobilă; cinci demonstrații de atac; simulări cu 100, 1.000 și 10.000 de alegători, în care rezultatul publicat a fost egal cu voturile simulate și verificatorul a trecut; GitHub Actions rulează totul la fiecare modificare; tot sistemul pornit în Docker, prin HTTPS.
 
 **23. De ce TypeScript peste tot?**
 Ca o dovadă generată pe telefon să fie verificată de exact același cod pe server și la audit. Două implementări ale aceleiași matematici, în limbaje diferite, ar putea diferi într-un detaliu.
@@ -2243,6 +2268,9 @@ Serverul se pune pe o mașină a instituției (sau în cloud, cu Docker Compose 
 
 **47. Animațiile nu încetinesc aplicația?**
 Nu. Rulează pe firul nativ al telefonului (`Animated` din React Native, fără biblioteci în plus), separat de criptare, și durează sub o secundă. Dacă alegătorul a cerut „mai puține animații” în setările de accesibilitate, ele se opresc și totul apare direct. Ele au și un rost: arată ce se întâmplă (votul care devine numere aleatoare, pașii verificării unul câte unul), nu doar decorează.
+
+**48. De ce o ștampilă și de ce fontul ăsta?**
+Ștampila „VOTAT” e gestul pe care îl știe orice alegător din România. Îl ajută să înțeleagă din prima ce face pe ecran: alege o căsuță și o ștampilează. La „Ai votat!”, ștampila mare confirmă votul în același limbaj. Fontul, Atkinson Hyperlegible, a fost desenat de Braille Institute pentru cititorii cu vedere slabă. Un vot trebuie să poată fi folosit de oricine, iar codurile de urmărire se compară caracter cu caracter, deci 0 și O, 1 și l nu trebuie să se confunde. Tema întunecată urmează telefonul sau se alege din Profil.
 
 ---
 

@@ -108,7 +108,7 @@ npm install                 # instalează toate pachetele monorepo-ului (fără 
 npm run build               # construiește pachetele, backend-ul, CLI-urile și site-ul
 npm run lint && npm run format:check
 npm test                    # 73 + 41 de teste unitare, 60 pentru server (45 end-to-end pe PostgreSQL), 17 pentru site (Vitest)
-(cd apps/mobile && npm test)  # 14 pentru aplicația mobilă (jest-expo)
+(cd apps/mobile && npm test)  # 15 pentru aplicația mobilă (jest-expo)
 ```
 
 Testele end-to-end folosesc baza `postgres://evoting:evoting@localhost:5432/evoting_test`, sau variabila `TEST_DATABASE_URL`. Dacă baza nu e disponibilă, sunt sărite cu un mesaj. Testele **golesc** baza la fiecare rulare. Cel mai simplu, cu Docker:
@@ -633,12 +633,12 @@ Rezultate obținute la rulare:
 | `apps/backend` | 60 | Fără bază (15): `pg-options` (7, și certificatul Supabase), `schema-sql`, `health`, `backup` (2), `master-list` (2). Pe PostgreSQL real (45): fluxul complet, intervalul, comisia (și cvorumul, anularea), baza „ca în producție”, limitarea de rată, CLI-urile (și t-din-n), `advanced` (6: scrutine multiple, revot, t-din-n cu contestație, autoritatea de înregistrare, roluri separate, fire și flux NDJSON) |
 
 | `apps/web` | 17 | Vitest + jsdom + Testing Library: `public` (7), `commission` (10, și intrarea în panou, formularul cu scrutine multiple, revot și prag, anularea) |
-| `apps/mobile` | 14 | jest-expo + React Native Testing Library: acțiunea următoare după stare, profilul din buletin și înscrierea dintr-o atingere, adresa serverului, gruparea scrutinelor, erorile pe înțeles, scrutinele multiple, verificarea alegerii, „Ce primește serverul” și „Ai votat!”, participarea cu cvorumul, rezultatul, `useAsync`, amintirile |
+| `apps/mobile` | 15 | jest-expo + React Native Testing Library: acțiunea următoare după stare, profilul din buletin și înscrierea dintr-o atingere, adresa serverului, gruparea scrutinelor, erorile pe înțeles, scrutinele multiple, ștampila pe buletin, aspectul (zi și noapte), verificarea alegerii, „Ce primește serverul” și „Ai votat!”, participarea cu cvorumul, rezultatul, `useAsync`, amintirile |
 
 Pe lângă acestea, verificări manuale:
 
 - **Site:** testat cu Playwright, contra backend-ului real și în mod simulat; pe 18 nov., din nou cap-coadă în Chrome (comisie, membri și roluri, import, trustees cu CLI-ul, vot, închidere cu confirmare, decriptare, verificare pe unul și pe 16 fire, Benaloh).
-- **Aplicația mobilă** (pe lângă cele 14 teste automate):
+- **Aplicația mobilă** (pe lângă cele 15 teste automate):
   - verificarea de tipuri;
   - bundle-ul Android compilat în bytecode Hermes;
   - fluxul complet al alegătorului, testat cu Playwright pe build-ul web (scanare MRZ de test, înregistrare, criptare, Benaloh, trimitere, verificare, persistența sesiunii).
