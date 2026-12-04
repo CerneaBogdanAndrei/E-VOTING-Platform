@@ -2,8 +2,8 @@
 // dacă alegătorul a cerut „mai puține animații” în setările de accesibilitate ale telefonului.
 
 import { useEffect, useState, type ReactNode } from 'react'
-import { AccessibilityInfo, Animated, Easing, StyleSheet, View, type ColorValue, type StyleProp, type ViewStyle } from 'react-native'
-import { colors } from '../../lib/theme'
+import { AccessibilityInfo, Animated, Easing, View, type ColorValue, type StyleProp, type ViewStyle } from 'react-native'
+import { makeStyles, useTheme } from '../../lib/theme'
 
 /** `true` dacă telefonul cere mai puține animații (Setări → Accesibilitate). */
 export function useReducedMotion(): boolean {
@@ -53,8 +53,8 @@ export function usePressScale(pressed = 0.97) {
 /** O bară de progres care se umple lin până la `value` (între 0 și 1); `marker`: o linie la acea fracție (cvorumul). */
 export function Meter({
   value,
-  color = colors.accent,
-  track = colors.line,
+  color,
+  track,
   height = 10,
   delay = 0,
   marker,
@@ -66,6 +66,8 @@ export function Meter({
   delay?: number
   marker?: number
 }) {
+  const styles = useStyles()
+  const { colors } = useTheme()
   const reduced = useReducedMotion()
   const target = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0))
   const [t] = useState(() => new Animated.Value(0))
@@ -83,14 +85,17 @@ export function Meter({
   }, [t, target, delay, reduced])
   return (
     <View style={{ height }}>
-      <View style={[styles.track, { height, borderRadius: height / 2, backgroundColor: track }]} onLayout={(ev) => setWidth(ev.nativeEvent.layout.width)}>
+      <View
+        style={[styles.track, { height, borderRadius: height / 2, backgroundColor: track ?? colors.line }]}
+        onLayout={(ev) => setWidth(ev.nativeEvent.layout.width)}
+      >
         {width > 0 && (
           <Animated.View
             style={{
               width,
               height: '100%',
               borderRadius: height / 2,
-              backgroundColor: color,
+              backgroundColor: color ?? colors.accent,
               transform: [{ translateX: t.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }) }],
             }}
           />
@@ -119,7 +124,7 @@ export function PulseDot({ color = '#fff', size = 8 }: { color?: ColorValue; siz
   return <Animated.View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, opacity: t }} />
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   track: { overflow: 'hidden' },
   marker: { position: 'absolute', top: -4, bottom: -4, width: 2, marginLeft: -1, borderRadius: 1, backgroundColor: colors.ink },
-})
+}))

@@ -2,13 +2,14 @@
 
 import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { Button, H1, Notice, P, Screen } from '../../components/ui'
 import { authenticate, deviceSecurity, type DeviceSecurity } from '../../lib/lock'
 import { useProfile } from '../../lib/profile'
-import { colors } from '../../lib/theme'
+import { makeStyles } from '../../lib/theme'
 
 export default function SecurityScreen() {
+  const styles = useStyles()
   const { setLockEnabled } = useProfile()
   const [security, setSecurity] = useState<DeviceSecurity>()
   const [busy, setBusy] = useState(false)
@@ -64,9 +65,9 @@ export default function SecurityScreen() {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   hero: { alignItems: 'center', paddingTop: 20, paddingBottom: 8 },
   lock: { alignItems: 'center' },
   shackle: { width: 34, height: 30, borderWidth: 6, borderBottomWidth: 0, borderColor: colors.accent, borderTopLeftRadius: 17, borderTopRightRadius: 17 },
   body: { width: 56, height: 44, borderRadius: 10, backgroundColor: colors.accent },
-})
+}))

@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "ro.udjg.evoting"
@@ -49,7 +49,8 @@
         }
       ],
       "./plugins/with-packaging-excludes",
-      "./plugins/with-cleartext-lan"
+      "./plugins/with-cleartext-lan",
+      "expo-font"
     ],
     "scheme": "evote",
     "experiments": {

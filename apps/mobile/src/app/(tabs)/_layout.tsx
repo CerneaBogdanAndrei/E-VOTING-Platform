@@ -2,7 +2,7 @@ import { Redirect, Tabs } from 'expo-router'
 import type { ColorValue } from 'react-native'
 import { Icon } from '../../components/ui'
 import { useProfile } from '../../lib/profile'
-import { colors } from '../../lib/theme'
+import { useTheme } from '../../lib/theme'
 
 const ballotIcon = ({ color }: { color: ColorValue }) => <Icon name="ballot" color={color} />
 const receiptIcon = ({ color }: { color: ColorValue }) => <Icon name="receipt" color={color} />
@@ -10,19 +10,20 @@ const personIcon = ({ color }: { color: ColorValue }) => <Icon name="person" col
 
 /** Cele trei file: scrutinele, voturile alegătorului (chitanțele) și profilul cu setările. */
 export default function TabsLayout() {
+  const { colors, scheme } = useTheme()
   const { identity, loaded } = useProfile()
   // deschisă dintr-o notificare, fără profil: întâi crearea profilului
   if (loaded && !identity) return <Redirect href="/bun-venit" />
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.accent,
+        tabBarActiveTintColor: scheme === 'dark' ? colors.accent2 : colors.accent,
         tabBarInactiveTintColor: colors.muted,
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 12, fontFamily: 'Atkinson-SemiBold' },
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.line },
-        headerStyle: { backgroundColor: colors.surface },
+        headerStyle: { backgroundColor: colors.bg },
         headerTintColor: colors.ink,
-        headerTitleStyle: { fontWeight: '700' },
+        headerTitleStyle: { fontFamily: 'Atkinson-Bold', fontSize: 18 },
         headerShadowVisible: false,
         sceneStyle: { backgroundColor: colors.bg },
       }}

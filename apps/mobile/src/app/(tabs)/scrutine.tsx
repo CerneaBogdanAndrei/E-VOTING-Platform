@@ -2,18 +2,21 @@
 
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useRef } from 'react'
-import { RefreshControl, StyleSheet, Text, View } from 'react-native'
-import { api, server } from '../../api'
-import { ElectionCard, VoteNowCard } from '../../components/election/ElectionCard'
-import { Button, FadeIn, Loading, Notice, Screen } from '../../components/ui'
+import { RefreshControl, View } from 'react-native'
+import { Text } from '../../components/ui/Text'
+import { api, server, type Election } from '../../api'
+import { ElectionList, VoteNowCard } from '../../components/election/ElectionCard'
+import { Button, Loading, Notice, Screen } from '../../components/ui'
 import { groupElections } from '../../lib/election-view'
 import { plural } from '../../lib/format'
 import { firstName, useProfile } from '../../lib/profile'
 import { useAllSessions } from '../../lib/session'
-import { colors } from '../../lib/theme'
+import { makeStyles, useTheme } from '../../lib/theme'
 import { useAsync } from '../../lib/useAsync'
 
 export default function ElectionsScreen() {
+  const styles = useStyles()
+  const { colors } = useTheme()
   const { identity } = useProfile()
   const { data, error, loading, reload } = useAsync(() => api.listElections(), [])
   const sessions = useAllSessions()
@@ -33,7 +36,7 @@ export default function ElectionsScreen() {
   return (
     <Screen refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={reload} tintColor={colors.accent} />}>
       <View style={{ gap: 4 }}>
-        <Text style={styles.hello}>{name ? `Bună, ${name}!` : 'Bună!'}</Text>
+        <Text style={styles.hello}>{name ? `Bună, ${name}` : 'Bună'}</Text>
         {data && (
           <Text style={styles.summary}>
             {groups.toVote.length > 0
@@ -51,10 +54,8 @@ export default function ElectionsScreen() {
         </>
       )}
 
-      {groups.toVote.map((e, i) => (
-        <FadeIn key={e.id} delay={i * 100}>
-          <VoteNowCard election={e} />
-        </FadeIn>
+      {groups.toVote.map((e) => (
+        <VoteNowCard key={e.id} election={e} />
       ))}
 
       <Group title="Ai votat" items={groups.voted} sessions={sessions} />
@@ -66,28 +67,21 @@ export default function ElectionsScreen() {
   )
 }
 
-function Group({
-  title,
-  items,
-  sessions,
-}: {
-  title: string
-  items: Parameters<typeof ElectionCard>[0]['election'][]
-  sessions: ReturnType<typeof useAllSessions>
-}) {
+function Group({ title, items, sessions }: { title: string; items: Election[]; sessions: ReturnType<typeof useAllSessions> }) {
+  const styles = useStyles()
   if (items.length === 0) return null
   return (
     <View style={{ gap: 10 }}>
-      <Text style={styles.group}>{title}</Text>
-      {items.map((e) => (
-        <ElectionCard key={e.id} election={e} session={sessions[e.id]} />
-      ))}
+      <Text style={styles.group} accessibilityRole="header">
+        {title}
+      </Text>
+      <ElectionList items={items} sessions={sessions} />
     </View>
   )
 }
 
-const styles = StyleSheet.create({
-  hello: { fontSize: 26, fontWeight: '800', color: colors.ink },
-  summary: { fontSize: 15, color: colors.ink2, lineHeight: 21 },
-  group: { fontSize: 13, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 6, paddingHorizontal: 4 },
-})
+const useStyles = makeStyles((colors) => ({
+  hello: { fontSize: 34, lineHeight: 39, fontWeight: '800', letterSpacing: -0.8, color: colors.ink },
+  summary: { fontSize: 16, color: colors.ink2, lineHeight: 23 },
+  group: { fontSize: 17, fontWeight: '700', color: colors.ink, marginTop: 4, paddingHorizontal: 2 },
+}))

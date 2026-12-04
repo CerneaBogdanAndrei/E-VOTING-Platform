@@ -3,16 +3,19 @@
 import Constants from 'expo-constants'
 import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { Alert, StyleSheet, Text } from 'react-native'
+import { Alert, View } from 'react-native'
+import { Text } from '../../components/ui/Text'
 import { server } from '../../api'
 import { IdentityCard } from '../../components/identity/IdentityCard'
-import { Button, Row, Screen, Section, SwitchRow } from '../../components/ui'
+import { Button, Row, Screen, Section, Segmented, SwitchRow } from '../../components/ui'
 import { authenticate, deviceSecurity, type DeviceSecurity } from '../../lib/lock'
 import { useProfile } from '../../lib/profile'
 import { useClearSessions } from '../../lib/session'
-import { colors } from '../../lib/theme'
+import { makeStyles, useTheme } from '../../lib/theme'
 
 export default function ProfileScreen() {
+  const styles = useStyles()
+  const { pref, setPref } = useTheme()
   const { identity, lockEnabled, setLockEnabled, removeIdentity } = useProfile()
   const clearSessions = useClearSessions()
   const [security, setSecurity] = useState<DeviceSecurity>()
@@ -71,6 +74,21 @@ export default function ProfileScreen() {
         />
       </Section>
 
+      <Section title="Aspect" footer="Pe „Automat”, aplicația se schimbă singură odată cu tema telefonului.">
+        <View style={styles.segment}>
+          <Segmented
+            label="Aspectul aplicației"
+            value={pref}
+            onChange={setPref}
+            options={[
+              { value: 'system', label: 'Automat' },
+              { value: 'light', label: 'Luminos' },
+              { value: 'dark', label: 'Întunecat' },
+            ]}
+          />
+        </View>
+      </Section>
+
       <Section title="Server">
         <Row
           title={server.kind === 'local' ? 'Integrat în aplicație' : 'Server extern'}
@@ -89,11 +107,12 @@ export default function ProfileScreen() {
         <Row title="Șterge profilul de pe telefon" tone="bad" onPress={remove} last />
       </Section>
 
-      <Text style={styles.version}>Vot verificabil {Constants.expoConfig?.version ?? ''} · ElGamal pe ristretto255</Text>
+      <Text style={styles.version}>Vot verificabil {Constants.expoConfig?.version ?? ''}, criptare ElGamal pe ristretto255</Text>
     </Screen>
   )
 }
 
-const styles = StyleSheet.create({
-  version: { fontSize: 12, color: colors.muted, textAlign: 'center', marginTop: 4 },
-})
+const useStyles = makeStyles((colors) => ({
+  segment: { padding: 10 },
+  version: { fontSize: 13, color: colors.muted, textAlign: 'center', marginTop: 4 },
+}))

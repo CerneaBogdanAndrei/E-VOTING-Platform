@@ -1,10 +1,10 @@
 import * as Clipboard from 'expo-clipboard'
 import { useState } from 'react'
-import { StyleSheet, Text } from 'react-native'
+import { Text } from '../ui/Text'
 import { auditBallot, type EncryptedBallot } from '@evoting/crypto'
 import { electionParams, type Election } from '../../api'
 import { candidateLabel } from '../../lib/format'
-import { colors } from '../../lib/theme'
+import { makeStyles, useTheme } from '../../lib/theme'
 import { Button, Card, H1, H2, Notice, P, Screen } from '../ui'
 
 /**
@@ -12,6 +12,8 @@ import { Button, Card, H1, H2, Notice, P, Screen } from '../ui'
  * recripta opțiunea declarată și compara. Buletinul auditat nu se mai trimite.
  */
 export function BenalohAudit({ election, audited, onDone }: { election: Election; audited: EncryptedBallot; onDone: () => void }) {
+  const styles = useStyles()
+  const { colors } = useTheme()
   const [copied, setCopied] = useState(false)
   const params = electionParams(election)
   const local = auditBallot(params, audited.ballot.ciphertexts, audited.secrets)
@@ -36,7 +38,7 @@ export function BenalohAudit({ election, audited, onDone }: { election: Election
         <Text style={styles.meta}>
           {declared.length > 1 ? 'Opțiuni declarate' : 'Opțiune declarată'}: {declared.map((c) => (c ? candidateLabel(c) : '?')).join(', ')}
         </Text>
-        <Text style={[styles.name, { color: local.ok ? colors.ok : colors.bad }]}>{local.ok ? '✓ Criptotextele corespund opțiunii' : `✗ ${local.reason}`}</Text>
+        <Text style={[styles.name, { color: local.ok ? colors.ok : colors.bad }]}>{local.ok ? 'Criptotextele corespund opțiunii' : local.reason}</Text>
       </Card>
       <Button title={copied ? 'Copiat' : 'Copiază datele de audit'} variant="secondary" onPress={copy} />
       <Notice
@@ -48,7 +50,7 @@ export function BenalohAudit({ election, audited, onDone }: { election: Election
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   name: { fontSize: 17, fontWeight: '600', color: colors.ink },
   meta: { fontSize: 13, color: colors.muted, lineHeight: 18 },
-})
+}))

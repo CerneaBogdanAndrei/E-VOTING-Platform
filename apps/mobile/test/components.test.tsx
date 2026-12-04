@@ -1,7 +1,8 @@
 // Aplicația, pe serverul integrat (fără rețea): acțiunea principală după stare, profilul din buletin și
 // înscrierea dintr-o atingere, adresa serverului, gruparea scrutinelor, alegerea pe mai multe scrutine,
-// verificarea alegerii (cu criptotextele care pleacă spre server), confirmarea votului, rezultatul pe
-// scrutine, participarea cu cvorumul, hook-ul comun și amintirile.
+// verificarea alegerii (cu criptotextele care pleacă spre server), ștampila „VOTAT” pe buletin și la
+// confirmare, aspectul (zi și noapte, fontul), rezultatul pe scrutine, participarea cu cvorumul, hook-ul
+// comun și amintirile.
 
 import { describe, expect, it, jest } from '@jest/globals'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
@@ -24,7 +25,9 @@ import { groupElections, timingText } from '../src/lib/election-view'
 import { friendlyError } from '../src/lib/errors'
 import { reminderTimes } from '../src/lib/notifications'
 import { fullName, identityFromMrz, manualIdentity, maskCnp, NeedsChipError, registerWithProfile } from '../src/lib/profile'
+import { dark, fontFamilyFor, light, resolveScheme, ThemeProvider } from '../src/lib/theme'
 import { useAsync } from '../src/lib/useAsync'
+import { Text as AppText } from '../src/components/ui/Text'
 
 const HOUR = 3600_000
 
@@ -157,17 +160,41 @@ describe('aplicația', () => {
     expect(screen.getByText(/contează ultimul tău vot/)).toBeTruthy()
   })
 
-  it('opțiunea de vot se alege prin atingere', async () => {
+  it('opțiunea de vot se alege prin atingere; căsuța aleasă are ștampila „VOTAT”', async () => {
     const onSelect = jest.fn()
-    await render(
-      <CandidateOption
-        candidate={{ id: 'c', name: 'Ana', description: 'Calculatoare', position: 0, kind: 'candidate', contest: 0 }}
-        selected={false}
-        onSelect={onSelect}
-      />,
-    )
+    const ana = { id: 'c', name: 'Ana', description: 'Calculatoare', position: 0, kind: 'candidate' as const, contest: 0 }
+    const view = await render(<CandidateOption candidate={ana} selected={false} onSelect={onSelect} />)
+    expect(screen.queryByText('VOTAT', { includeHiddenElements: true })).toBeNull()
     await fireEvent.press(screen.getByText('Ana'))
     expect(onSelect).toHaveBeenCalled()
+    await view.rerender(<CandidateOption candidate={ana} selected onSelect={onSelect} />)
+    expect(screen.getByText('VOTAT', { includeHiddenElements: true })).toBeTruthy()
+    expect(screen.getByRole('radio', { checked: true })).toBeTruthy()
+  })
+
+  it('aspectul: automat după telefon, sau ales luminos ori întunecat; textul ia culoarea paletei', async () => {
+    expect(resolveScheme('system', 'dark')).toBe('dark')
+    expect(resolveScheme('system', 'light')).toBe('light')
+    expect(resolveScheme('system', null)).toBe('light')
+    expect(resolveScheme('light', 'dark')).toBe('light')
+    expect(resolveScheme('dark', 'light')).toBe('dark')
+    // fiecare greutate cerută în stil își alege fișierul de font
+    expect(fontFamilyFor('800', false)).toBe('Atkinson-ExtraBold')
+    expect(fontFamilyFor(undefined, false)).toBe('Atkinson-Regular')
+    expect(fontFamilyFor('700', true)).toBe('AtkinsonMono-Bold')
+
+    await render(
+      <ThemeProvider initialPref="dark">
+        <AppText>Noaptea</AppText>
+      </ThemeProvider>,
+    )
+    expect(screen.getByText('Noaptea')).toHaveStyle({ color: dark.ink, fontFamily: 'Atkinson-Regular' })
+    await render(
+      <ThemeProvider initialPref="light">
+        <AppText style={{ fontWeight: '700' }}>Ziua</AppText>
+      </ThemeProvider>,
+    )
+    expect(screen.getByText('Ziua')).toHaveStyle({ color: light.ink, fontFamily: 'Atkinson-Bold' })
   })
 
   it('verificarea alegerii: câte o alegere per scrutin, criptarea în curs, apoi trimiterea', async () => {
@@ -204,7 +231,7 @@ describe('aplicația', () => {
       await act(async () => {
         jest.advanceTimersByTime(2000)
       })
-      expect(screen.getByText('CE PRIMEȘTE SERVERUL')).toBeTruthy()
+      expect(screen.getByText('Ce primește serverul')).toBeTruthy()
       for (const c of ballot.ciphertexts) expect(screen.getByText(new RegExp(`${c.a.slice(0, 12)} ${c.b.slice(0, 12)}`))).toBeTruthy()
       expect(screen.queryByText(/Ana|Dan/)).toBeNull()
     } finally {
@@ -217,7 +244,9 @@ describe('aplicația', () => {
       </VoteSuccess>,
     )
     expect(screen.getByText('Ai votat!')).toBeTruthy()
-    expect(Vibration.vibrate).toHaveBeenCalled()
+    expect(screen.getByText('VOTAT', { includeHiddenElements: true })).toBeTruthy()
+    // telefonul vibrează când ștampila atinge hârtia, la sfârșitul animației
+    await waitFor(() => expect(Vibration.vibrate).toHaveBeenCalled())
   })
 
   it('participarea: câți au votat din lista alegătorilor și cât mai lipsește pentru cvorum', async () => {
@@ -226,11 +255,11 @@ describe('aplicația', () => {
     await render(<Turnout election={await api.getElection(e.id)} />)
     expect(screen.getByText('Participare')).toBeTruthy()
     // 3 pe listă, cvorumul implicit e o treime + 1, adică 2 alegători
-    expect(screen.getByText('1 din 3 alegători a votat · pentru cvorum mai trebuie 1')).toBeTruthy()
+    expect(screen.getByText('1 din 3 alegători a votat. Pentru cvorum mai trebuie 1 alegător.')).toBeTruthy()
 
     await demoTools!.simulateVoters(e.id, 1)
     await render(<Turnout election={await api.getElection(e.id)} />)
-    expect(screen.getByText('2 din 3 alegători au votat · cvorum atins')).toBeTruthy()
+    expect(screen.getByText('2 din 3 alegători au votat. Cvorumul e atins.')).toBeTruthy()
   })
 
   it('rezultatul publicat, pe scrutine, după încheierea votului la cerere', async () => {

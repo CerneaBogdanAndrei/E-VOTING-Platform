@@ -4,10 +4,11 @@
 // facială deblochează doar ecranul, iar aplicațiile primesc amprenta și PIN-ul).
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { AppState, Image, Platform, StyleSheet, Text, View } from 'react-native'
+import { AppState, Image, Platform, View } from 'react-native'
+import { Text } from '../components/ui/Text'
 import * as LocalAuthentication from 'expo-local-authentication'
 import { Button } from '../components/ui'
-import { colors } from './theme'
+import { makeStyles } from './theme'
 import { firstName, useProfile } from './profile'
 
 /** După cât timp în fundal se cere din nou deblocarea. */
@@ -69,6 +70,7 @@ export function useConfirmWithDevice() {
 
 /** Ecranul de blocare: acoperă aplicația la pornire și după un minut în fundal. */
 export function LockGate({ children }: { children: ReactNode }) {
+  const styles = useStyles()
   const { lockEnabled, identity } = useProfile()
   const [locked, setLocked] = useState(lockEnabled)
   const backgroundSince = useRef<number | null>(null)
@@ -112,9 +114,9 @@ export function LockGate({ children }: { children: ReactNode }) {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 14 },
   logo: { width: 80, height: 80 },
-  title: { fontSize: 22, fontWeight: '700', color: colors.ink },
-  text: { fontSize: 15, color: colors.muted, marginBottom: 12 },
-})
+  title: { fontSize: 26, fontWeight: '800', letterSpacing: -0.4, color: colors.ink },
+  text: { fontSize: 16, lineHeight: 23, color: colors.muted, marginBottom: 12, textAlign: 'center', paddingHorizontal: 32 },
+}))

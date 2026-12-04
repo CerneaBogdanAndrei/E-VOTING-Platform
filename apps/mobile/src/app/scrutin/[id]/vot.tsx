@@ -4,18 +4,16 @@
 
 import { router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
 import { ballotHash, type EncryptedBallot } from '@evoting/crypto'
 import { api, contestGroups, prepareBallot, recoverReceipt, submitBallot, type BallotReceipt } from '../../../api'
 import { Button, H1, Loading, Notice, P, Screen } from '../../../components/ui'
 import { BallotReview } from '../../../components/vote/BallotReview'
 import { BenalohAudit } from '../../../components/vote/BenalohAudit'
-import { CandidateOption } from '../../../components/vote/CandidateOption'
+import { BallotSheet, CandidateOption } from '../../../components/vote/CandidateOption'
 import { friendlyError } from '../../../lib/errors'
 import { useConfirmWithDevice } from '../../../lib/lock'
 import { cancelReminders } from '../../../lib/notifications'
 import { useSession } from '../../../lib/session'
-import { colors } from '../../../lib/theme'
 import { useAsync } from '../../../lib/useAsync'
 
 type Stage = 'choose' | 'review' | 'audit'
@@ -136,10 +134,12 @@ export default function VoteScreen() {
 
   return (
     <Screen footer={<Button title="Continuă" onPress={() => setStage('review')} disabled={!complete || e.status !== 'open'} />}>
-      <View style={{ gap: 4 }}>
-        <H1>{e.title}</H1>
-        <P muted>{groups.length > 1 ? `Pe buletin sunt ${groups.length} scrutine: alege câte o opțiune în fiecare.` : 'Alege o singură opțiune.'}</P>
-      </View>
+      {groups.length > 1 && <H1>{e.title}</H1>}
+      <P muted>
+        {groups.length > 1
+          ? `Pe buletin sunt ${groups.length} scrutine. Atinge căsuța aleasă în fiecare: apare ștampila. Poți s-o muți până trimiți.`
+          : 'Atinge căsuța celui pe care îl alegi: apare ștampila. Poți s-o muți până trimiți votul.'}
+      </P>
       {e.status !== 'open' && <Notice tone="warn" text="Votul nu este deschis acum." />}
       {revoting && (
         <Notice
@@ -148,13 +148,11 @@ export default function VoteScreen() {
         />
       )}
       {groups.map((g, i) => (
-        <View key={g.contest.id} style={{ gap: 10 }}>
-          {groups.length > 1 && (
-            <Text style={styles.contest}>
-              {i + 1}. {g.contest.title}
-              {choices[g.contest.position] !== undefined ? '  ✓' : ''}
-            </Text>
-          )}
+        <BallotSheet
+          key={g.contest.id}
+          kicker={groups.length > 1 ? `Scrutinul ${i + 1} din ${groups.length}` : 'Buletin de vot'}
+          title={groups.length > 1 ? g.contest.title : e.title}
+        >
           {g.candidates.map((c) => (
             <CandidateOption
               key={c.id}
@@ -163,13 +161,9 @@ export default function VoteScreen() {
               onSelect={() => setChoices((all) => ({ ...all, [g.contest.position]: c.position }))}
             />
           ))}
-        </View>
+        </BallotSheet>
       ))}
       {error && <Notice tone="bad" text={error} />}
     </Screen>
   )
 }
-
-const styles = StyleSheet.create({
-  contest: { fontSize: 17, fontWeight: '700', color: colors.accent2, marginTop: 6 },
-})

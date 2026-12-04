@@ -5,11 +5,12 @@
 import * as Clipboard from 'expo-clipboard'
 import Constants from 'expo-constants'
 import { useState } from 'react'
-import { Platform, StyleSheet, Text, View } from 'react-native'
+import { Platform, View } from 'react-native'
+import { Text } from '../components/ui/Text'
 import { runBallotBenchmark, type BenchmarkResult, type TimingStats } from '../api'
 import { Button, Card, H1, H2, Notice, P, Screen } from '../components/ui'
 import { decimal, errorMessage } from '../lib/format'
-import { colors, mono } from '../lib/theme'
+import { makeStyles, mono } from '../lib/theme'
 
 const SCENARIOS = [
   { label: '4 opțiuni (3 candidați + vot alb)', options: { candidates: 4 } },
@@ -20,6 +21,7 @@ const SCENARIOS = [
 const yieldToUi = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 
 function Row({ label, stats }: { label: string; stats: TimingStats }) {
+  const styles = useStyles()
   return (
     <View style={styles.row}>
       <Text style={styles.label}>{label}</Text>
@@ -34,6 +36,7 @@ function Row({ label, stats }: { label: string; stats: TimingStats }) {
 }
 
 export default function BenchmarkScreen() {
+  const styles = useStyles()
   const [iterations, setIterations] = useState(20)
   const [scenario, setScenario] = useState(0)
   const [progress, setProgress] = useState<{ done: number; total: number }>()
@@ -113,10 +116,10 @@ export default function BenchmarkScreen() {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   choices: { flexDirection: 'row', gap: 8 },
   row: { paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.line, gap: 2 },
   label: { fontSize: 13, color: colors.muted, fontWeight: '600' },
   value: { ...mono, fontSize: 16, color: colors.ink },
   meta: { fontSize: 13, color: colors.muted, lineHeight: 18 },
-})
+}))

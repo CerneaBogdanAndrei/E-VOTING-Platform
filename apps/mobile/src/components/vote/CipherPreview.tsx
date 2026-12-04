@@ -3,10 +3,11 @@
 // Așa se vede că din telefon nu pleacă numele ales, ci numere care par aleatoare.
 
 import { useEffect, useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { View } from 'react-native'
+import { Text } from '../ui/Text'
 import type { Ballot } from '@evoting/crypto'
 import { plural } from '../../lib/format'
-import { mono } from '../../lib/theme'
+import { makeStyles, mono } from '../../lib/theme'
 import { useReducedMotion } from '../ui'
 
 /** Câte rânduri se arată și câte cifre hex pe rând (încap pe lățimea unui telefon). */
@@ -27,6 +28,7 @@ const scramble = (real: string, from: number) =>
     .join('')
 
 export function CipherPreview({ ballot, options }: { ballot: Ballot | null; options: number }) {
+  const styles = useStyles()
   const reduced = useReducedMotion()
   const count = Math.min(MAX_LINES, options)
   const real = ballot ? ballot.ciphertexts.slice(0, count).map(lineOf) : null
@@ -56,7 +58,7 @@ export function CipherPreview({ ballot, options }: { ballot: Ballot | null; opti
   const more = options - count
   return (
     <View style={styles.box} accessible accessibilityLabel="Votul criptat, așa cum îl primește serverul: numere care par aleatoare, fără numele ales">
-      <Text style={styles.head}>CE PRIMEȘTE SERVERUL</Text>
+      <Text style={styles.head}>Ce primește serverul</Text>
       {lines.map((l, i) => (
         <Text key={i} style={styles.line} numberOfLines={1}>
           <Text style={styles.index}>{i + 1} </Text>
@@ -68,10 +70,11 @@ export function CipherPreview({ ballot, options }: { ballot: Ballot | null; opti
   )
 }
 
-const styles = StyleSheet.create({
-  box: { backgroundColor: '#0f1b3d', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, gap: 3 },
-  head: { fontSize: 11, fontWeight: '800', letterSpacing: 1, color: '#8fa6e8', marginBottom: 4 },
-  line: { ...mono, fontSize: 13, lineHeight: 19, color: '#dbe4ff' },
-  index: { color: '#5d74b8' },
-  more: { fontSize: 12, color: '#8fa6e8', marginTop: 2 },
-})
+const useStyles = makeStyles((colors) => ({
+  // noaptea, panoul rămâne mai închis decât foaia, cu o margine, ca să se vadă ca un ecran separat
+  box: { backgroundColor: colors.code, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, gap: 4, borderWidth: 1, borderColor: colors.codeLine },
+  head: { fontSize: 14, fontWeight: '700', color: colors.codeMuted, marginBottom: 4 },
+  line: { ...mono, fontSize: 14, lineHeight: 21, color: colors.codeInk },
+  index: { color: colors.codeMuted },
+  more: { fontSize: 13, color: colors.codeMuted, marginTop: 2 },
+}))

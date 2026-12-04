@@ -1,7 +1,8 @@
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
-import { colors } from '../../lib/theme'
+import { useTheme } from '../../lib/theme'
 
 export function Loading() {
+  const { colors } = useTheme()
   return (
     <View style={styles.center}>
       <ActivityIndicator color={colors.accent} />
