@@ -2,7 +2,7 @@
 
 Acest fișier explică **tot** proiectul, pas cu pas, pentru cineva care n-a mai văzut codul și nu știe nici criptografie, nici programare web. Explică ce face sistemul, ideile matematice din spate, fiecare tehnologie și de ce a fost aleasă, fiecare folder și fiecare fișier, drumul unui vot prin cod, baza de date, securitatea, testele, cum pornești totul și ce te pot întreba la susținere.
 
-> Starea descrisă: **4 decembrie 2026**, după reorganizarea codului (16 nov.), etapele de dezvoltare din noiembrie, mutarea bazei pe Supabase (2 dec.), runda din 3 decembrie (mai multe scrutine pe același buletin, revotul, trustees t-din-n, autoritatea de înregistrare separată, cvorumul, anularea, certificatele CSCA ale României, scalarea, notificările și testele aplicației; Partea 9, de la 9.29), aplicația refăcută ca produs (3 dec. seara, 9.41), aspectul ei nou (4 dec., 9.47) și tema întunecată, cu ștampila „VOTAT” și fontul Atkinson Hyperlegible (4 dec. seara, 9.49). Toate cifrele de aici (teste, tabele, rute) sunt numărate pe codul de acum. Diagramele sunt în `DIAGRAME.md`.
+> Starea descrisă: **6 decembrie 2026**, după reorganizarea codului (16 nov.), etapele de dezvoltare din noiembrie, mutarea bazei pe Supabase (2 dec.), runda din 3 decembrie (mai multe scrutine pe același buletin, revotul, trustees t-din-n, autoritatea de înregistrare separată, cvorumul, anularea, certificatele CSCA ale României, scalarea, notificările și testele aplicației; Partea 9, de la 9.29), aplicația refăcută ca produs (3 dec. seara, 9.41), aspectul ei nou (4 dec., 9.47) tema întunecată, cu ștampila „VOTAT” și fontul Atkinson Hyperlegible (4 dec. seara, 9.49) și site-ul refăcut, cu varianta de telefon, tema întunecată și bug-urile reparate (6 dec., 9.52). Toate cifrele de aici (teste, tabele, rute) sunt numărate pe codul de acum. Diagramele sunt în `DIAGRAME.md`.
 
 ## Cum să folosești ghidul
 
@@ -28,7 +28,7 @@ Celelalte documente din `docs/` rămân valabile și intră mai adânc în anumi
 6. [Baza de date: cele douăsprezece tabele](#partea-6-baza-de-date-cele-douăsprezece-tabele)
 7. [API-ul: toate rutele serverului](#partea-7-api-ul-toate-rutele-serverului)
 8. [Securitatea: cine ar putea trișa și ce îl oprește](#partea-8-securitatea-cine-ar-putea-trișa-și-ce-îl-oprește)
-9. [Ce s-a schimbat în ultima etapă (16 nov. – 4 dec. 2026)](#partea-9-ce-s-a-schimbat-în-ultima-etapă-16-nov--4-dec-2026)
+9. [Ce s-a schimbat în ultima etapă (16 nov. – 6 dec. 2026)](#partea-9-ce-s-a-schimbat-în-ultima-etapă-16-nov--6-dec-2026)
 10. [Cum pornești și folosești totul, pas cu pas](#partea-10-cum-pornești-și-folosești-totul-pas-cu-pas)
 11. [Testele: ce verifică fiecare](#partea-11-testele-ce-verifică-fiecare)
 12. [Performanța, pe înțeles](#partea-12-performanța-pe-înțeles)
@@ -790,30 +790,34 @@ Panoul comisiei și pagina publică a fiecărui scrutin. React + Vite + React Ro
 | `src/api/config.ts` | Citește `VITE_API_URL`. |
 | `src/api/admin.ts` | Token-ul comisiei în `sessionStorage` (dispare la închiderea tab-ului), identitatea autentificată într-un context React (`useAdmin`), `canEdit` (doar rolul `comisie` vede butoanele care schimbă ceva). |
 | `src/lib/format.ts` | Re-exportă formatările comune din `@evoting/api`. |
+| `src/lib/theme.ts` | Tema site-ului (automată, luminoasă, întunecată), păstrată în `localStorage` și pusă pe `<html data-theme>`; pe „automat” urmează sistemul și când acesta se schimbă. |
+| `src/lib/useTabParam.ts` | Tab-ul ales, ținut în adresă (`?tab=rezultat`), ca linkurile și „Înapoi” să ducă la el. |
+| `src/lib/usePageTitle.ts` | Titlul din bara browserului: „Rezultat – Vot verificabil”. |
 | `src/lib/useAsync.ts` | Hook-ul de încărcare a datelor, construit din cel comun (`createUseAsync` din `@evoting/api`) cu React-ul site-ului. |
 | `src/lib/trusteeTokens.ts` | Token-urile trustees păstrate în `sessionStorage` (doar în acest tab) până când comisia confirmă că le-a transmis; comanda `keygen` a fiecărui trustee și fișierul `.txt` cu toate comenzile. |
 | `src/lib/verify-workers.ts` | Verificarea în paralel în browser: `createBrowserWork` pornește câte un **Web Worker** pe nucleu (cel mult 16), legat de bazinul din `@evoting/crypto`. |
 | `src/lib/verify.worker.ts` | Codul unui Web Worker: primește o bucată din board și o verifică (aceeași funcție ca firele din Node). |
-| `src/components/layout/Layout.tsx` | Bara de sus (sigla, meniul și, pe serverul integrat, eticheta „Mod demonstrativ”, cu legătura spre explicație) și locul paginii. |
+| `src/components/layout/Layout.tsx` | „Sari la conținut”, bara de sus (sigla, meniul, pe serverul integrat eticheta „Mod demonstrativ”, butonul temei), locul paginii și subsolul. Pe telefon, bara are două rânduri. |
 | `src/components/layout/AdminGate.tsx` | Login-ul comisiei: cere token-ul, îl verifică (o dată) la `/admin/check` și pune identitatea (nume, rol) în context; token-ul se uită doar la 401, iar la o eroare de rețea apar „Încearcă din nou” și „Intră cu alt token”. Pe serverul integrat, intrarea se face cu butonul „Intră în demonstrație”. |
-| `src/components/ui/` | Componente mici: `StatusBadge` (eticheta stării), `Hash` (hash scurtat, copiat la click), `Stat` (o cifră cu etichetă), `Countdown` („se închide peste 2 zile”, reîmprospătat la fiecare minut), `ContestList` (opțiunile grupate pe scrutine), `Feedback` (`Loading`, `ErrorBox`, `Message`), `index.ts` (exporturile). |
-| `src/pages/Home.tsx` | Lista scrutinelor, cu starea, intervalul, numărul de opțiuni (și „+ vot alb”), participarea și cât mai e până la deschidere sau închidere. |
+| `src/components/ui/` | Componente mici: `StatusBadge` (eticheta stării), `Hash` (hash scurtat, copiat la click), `Stat` (o cifră cu etichetă), `Countdown` („se închide peste 2 zile”, reîmprospătat la fiecare minut), `ContestList` (opțiunile grupate pe scrutine), `Feedback` (`Loading`, `ErrorBox`, `Message`), `Icon` (bifa, săgețile, lacătul, desenate), `BackLink` (legătura „înapoi”), `Turnout` (participarea ca bară, cu semnul cvorumului), `Stamp` (ștampila „VERIFICAT”), `Tabs` (tab-urile WAI-ARIA, cu săgețile), `index.ts` (exporturile). `Hash` copiază și pe o adresă fără HTTPS. |
+| `src/pages/Home.tsx` | Pagina de start: ideea într-o frază, ultimele buletine de pe registru (lanțul de hash-uri) și scrutinele pe etape (cel deschis mare, cu participarea; „Urmează”; „Încheiate”, cu cel mai votat). |
 | `src/pages/About.tsx` | „Cum funcționează”: explicația publică, pentru alegători și observatori; la final, „Modul demonstrativ” și butonul „Reîncepe demonstrația”. |
 | `src/pages/commission/CommissionList.tsx` | Panoul comisiei: cine e autentificat și cu ce rol, tabelul scrutinelor, butoanele „Membri”, „Scrutin nou”, „Ieșire”. |
 | `src/pages/commission/CommissionNew.tsx` | Crearea unui scrutin (folosește `ElectionForm`); după creare, deschide pagina scrutinului cu token-urile trustees. |
-| `src/pages/commission/CommissionEdit.tsx` | Modificarea unui scrutin în configurare (același formular, fără trustees): titlul, intervalul, candidații, votul alb, „doar NFC”. |
+| `src/pages/commission/CommissionEdit.tsx` | Modificarea unui scrutin în configurare (același formular, fără trustees și prag): titlul, intervalul, scrutinele și candidații, votul alb, „doar NFC”, revotul, cvorumul. |
 | `src/pages/commission/ElectionForm.tsx` | Formularul comun: titlu, interval, candidați (adăugare, ștergere, mutare), **mai multe scrutine pe același buletin** („+ Încă un scrutin”, cu titlul fiecăruia), vot alb, „doar NFC”, **revotul**, **cvorumul**, trustees și **pragul** („toți” sau „oricare t din n”) doar la creare. |
 | `src/pages/commission/CommissionElection.tsx` | Pagina unui scrutin pentru comisie: starea, ceasul, acțiunile (modifică, șterge, deschide, închide, **anulează** cu motiv, toate cu confirmare), etapele, statisticile (au votat, cvorumul din setare), trustees (cu rundele cheii t-din-n), opțiunile grupate pe scrutine, importul, hash-ul de publicat, jurnalul. |
 | `src/pages/commission/CommissionMembers.tsx` | Membrii comisiei: creare (token-ul afișat o singură dată), listă, revocare. |
 | `src/pages/commission/parts/` | Bucățile paginii de mai sus: `Steps` (configurare → vot → numărare → rezultat), `TrusteeTokens` (comenzile trustees, păstrate în tab până la „Am transmis token-urile”, descărcabile ca `.txt`), `EligibleImport` (CSV lipit sau din fișier, și cu votul deschis; modul „Adaugă” sau „Scoate”, scoaterea cu confirmare), `BoardHead` (`poziție:hash` de publicat independent), `AuditLog` (jurnalul, cu acțiunile traduse, scoaterile din listă rezumate ca numere și înregistrările alegătorilor doar numărate), `DemoToolsPanel` (caseta de demonstrație: trustees își generează cheile, votează 10 alegători de test, trustees decriptează). |
-| `src/pages/election/ElectionPublic.tsx` | Pagina publică a unui scrutin: starea, ceasul, statisticile, legătura spre procesul-verbal și cele cinci tab-uri. |
+| `src/pages/election/ElectionPublic.tsx` | Pagina publică a unui scrutin: starea, ceasul, participarea (bara cu cvorumul), legătura spre procesul-verbal și cele cinci tab-uri, cu tab-ul ales în adresă (la un scrutin numărat, implicit rezultatul). |
 | `src/pages/election/ProcesVerbal.tsx` | **Procesul-verbal**: date generale (interval, anularea, înregistrarea, opțiunile pe scrutine, politica de vot, trustees și pragul, autoritatea de înregistrare, cheia publică), participarea (eligibili, înregistrați OCR/NFC, buletine, alegători, cvorumul), rezultatul pe scrutine, ultimul hash, verificarea publică rulată la cerere, semnăturile comisiei. |
-| `src/pages/election/tabs/BoardTab.tsx` | Board-ul, câte 50 de intrări pe pagină (cele mai noi primele), și căutarea după codul de urmărire, verificată în browser față de codul căutat (nu față de ce scrie ulterior în câmp). |
-| `src/pages/election/tabs/ResultTab.tsx` | Rezultatul, cu bare proporționale, pe scrutine; votul alb separat, la final; mesaj pentru scrutinul anulat. |
-| `src/pages/election/tabs/VerificationTab.tsx` | **Verificatorul public în browser**: descarcă pachetul de audit și rulează `verifyElection`, cu bară de progres și opțional hash-ul publicat independent; bifa „în paralel, pe N fire” (Web Workers, implicit pornită); timpul și numărul de fire în rezultat; descărcarea pachetului ca JSON. |
+| `src/pages/election/tabs/BoardTab.tsx` | „Registrul public” (board-ul), câte 50 de intrări pe pagină (cele mai noi primele), și căutarea după codul de urmărire, verificată în browser față de codul căutat (nu față de ce scrie ulterior în câmp). La trecerea peste un rând, „hash-ul anterior” se aprinde împreună cu codul spre care arată. |
+| `src/pages/election/tabs/ResultTab.tsx` | Rezultatul, pe o foaie ca de proces-verbal, cu bare proporționale, pe scrutine; votul alb separat, la final. Până la numărare, „Urna e sigilată”; la scrutinul anulat, explicația. |
+| `src/pages/election/tabs/VerificationTab.tsx` | **Verificatorul public în browser**: descarcă pachetul de audit și rulează `verifyElection`, cu bară de progres și opțional hash-ul publicat independent; bifa „în paralel, pe N fire” (Web Workers, implicit pornită); timpul și numărul de fire în rezultat; descărcarea pachetului ca JSON. Când totul trece, apare ștampila „VERIFICAT”. |
 | `src/pages/election/tabs/BenalohTab.tsx` | Verificarea unui buletin auditat (provocarea Benaloh), cu datele copiate din aplicație. Trei rezultate distincte: verde (corect), roșu (aplicația a criptat altceva), galben (text incomplet, alt scrutin, JSON greșit: nu se poate verifica, dar nu e o acuzație). |
 | `src/pages/election/tabs/ParametersTab.tsx` | Parametrii publici: cheia scrutinului și pragul, opțiunile pe scrutine, politica de vot, cheile trustees și (t-din-n) cheile de verificare Y′ⱼ, cheia autorității de înregistrare, felul înregistrării. |
-| `src/styles/` | CSS-ul, pe teme, importat în ordine de `index.css`: `tokens` (culorile și mărimile), `base`, `layout`, `cards`, `forms`, `feedback`, `tables`, `results`, `verification`, `responsive` (telefon), `print` (procesul-verbal și tipărirea: fără bara de sus și fără butoane). |
+| `src/styles/` | CSS-ul, pe teme, importat în ordine de `index.css`: `tokens` (fontul, culorile pentru zi și noapte, mărimile), `base` (și focusul vizibil, „mai puține animații”), `layout`, `cards`, `home` (pagina de start), `forms`, `feedback`, `tables`, `results`, `verification` (și ștampila), `utilities`, `responsive` (tabletă și telefon), `print` (procesul-verbal și tipărirea: fără bara de sus și fără butoane, alb-negru). |
+| `src/assets/fonts/` | Atkinson Hyperlegible Next (400, 600, 700, 800) și Mono (400, 700), aceleași fișiere ca în aplicație, cu licența OFL. |
 
 **Testele site-ului** (`test/`, rulate cu `npm test -w @evoting/web`)
 
@@ -821,8 +825,8 @@ Panoul comisiei și pagina publică a fiecărui scrutin. React + Vite + React Ro
 | --- | --- |
 | `test/setup.ts` | Fiecare test pornește intrat în panoul comisiei; după fiecare test golește pagina și `sessionStorage`; așteptări de până la 20 s (serverul integrat face criptografie reală). |
 | `test/render.tsx` | `renderAt(adresă)` pornește tot site-ul, cu rutele reale, ca și cum ar fi deschis în browser; `demoElection(stare)` găsește un scrutin de demonstrație. |
-| `test/public.test.tsx` | 7 teste: lista scrutinelor; căutarea pe board fără alarma falsă după editarea câmpului; un cod inexistent; Benaloh (verde, roșu, galben); verificatorul public (șase pași trecuți); hash-ul publicat greșit; procesul-verbal (cu anul în date și cu verificarea rulată din pagină). |
-| `test/commission.test.tsx` | 10 teste: intrarea în panou (în modul demonstrativ, cu un buton); „Închide votul” cu confirmare; token-urile trustees păstrate până la „Am transmis”; „Scoate” din lista de eligibili; „doar NFC” salvat și la modificare; panoul comisiei cu token greșit; formularul cu două scrutine pe buletin, revot și pragul „2 din 3”; „Anulează scrutinul” cu motiv și confirmare. |
+| `test/public.test.tsx` | 9 teste: pagina de start (pe etape, cu ultimele buletine); pagina scrutinului (rezultatul deschis singur, tab-urile cu săgețile și în adresă; urna sigilată și bara participării); căutarea pe board fără alarma falsă după editarea câmpului; un cod inexistent; Benaloh (verde, roșu, galben); verificatorul public (șase pași trecuți și ștampila); hash-ul publicat greșit (fără ștampilă); procesul-verbal (cu anul în date și cu verificarea rulată din pagină). |
+| `test/commission.test.tsx` | 11 teste: intrarea în panou (în modul demonstrativ, cu un buton); „Închide votul” cu confirmare; token-urile trustees păstrate până la „Am transmis”; „Scoate” din lista de eligibili; „doar NFC” salvat și la modificare; modificarea care păstrează scrutinele de pe buletin, revotul și cvorumul; panoul comisiei cu token greșit; formularul cu două scrutine pe buletin, revot și pragul „2 din 3”; „Anulează scrutinul” cu motiv și confirmare (și numele anulării în jurnal). |
 
 ## 4.7 `apps/mobile`: aplicația alegătorului
 
@@ -1278,7 +1282,7 @@ Constrângerea și cumpărarea voturilor (revotul, 2.19, le îngreunează, dar n
 
 ---
 
-# Partea 9. Ce s-a schimbat în ultima etapă (16 nov. – 4 dec. 2026)
+# Partea 9. Ce s-a schimbat în ultima etapă (16 nov. – 6 dec. 2026)
 
 Pe 16 noiembrie codul a fost **reorganizat** fără să i se schimbe comportamentul (fișiere mari împărțite pe module, documentația mutată în `docs/`, analiza scrisă în `ANALIZA.md`). Analiza a găsit 30 de puncte slabe. Etapa următoare a rezolvat o mare parte din ele. Pentru fiecare: problema, soluția, unde e în cod și testul care o dovedește.
 
@@ -1660,6 +1664,32 @@ Autorul a cerut să nu se mai construiască APK-ul la fiecare modificare, ci în
 
 Testele: de la 205 la **206** (aplicația mobilă 15). Testul nou verifică aspectul: paletele, fontul și culoarea textului. Testul alegerii verifică acum și ștampila din căsuța aleasă. Au trecut și tipurile, lint-ul, formatarea și `expo export` pentru Android. Fluxul a fost parcurs în varianta web, în Chrome, **ziua și noaptea**: bun venit, scrutinele, buletinul cu ștampila, verificarea alegerii, „Ai votat!”, „Voturile mele”, profilul cu alegerea aspectului, rezultatul, „Cum funcționează”, serverul, măsurătorile.
 
+## 9.52 Runda din 6 decembrie: site-ul, gândit pentru oricine îl deschide
+
+Autorul a cerut verificarea variantei de telefon și a celei web, cu accent pe interfețe ușor de folosit și plăcute (în comisie va fi și profesorul de la Programarea interfețelor web). Aplicația de telefon era deja lucrată în rundele din 4 decembrie, așa că runda s-a concentrat pe site.
+
+- **Aceeași identitate ca aplicația.** Fontul Atkinson Hyperlegible (fișierele din aplicație, copiate în `apps/web/src/assets/fonts`, licența OFL), aceeași paletă „cerneală pe hârtie” (`tokens.css` are acum exact valorile din `theme.tsx`) și aceeași siglă.
+- **Tema întunecată.** Butonul din dreapta sus trece prin trei variante: automată (după sistem), luminoasă, întunecată. Alegerea rămâne în browser (`src/lib/theme.ts`). `index.html` pune tema înainte de prima afișare, ca pagina să nu clipească. La tipărire, procesul-verbal iese mereu alb-negru.
+- **Varianta de telefon.** Înainte, pe un ecran de 390 px, meniul ieșea din pagină, tab-urile se rupeau pe două rânduri, iar hash-urile din tabel se spărgeau în bucăți. Acum bara de sus are două rânduri (marca și tema sus, meniul dedesubt), tab-urile se derulează pe orizontală (marginea din dreapta se estompează, ca să se vadă că mai sunt), tabelele ascund coloanele de prisos (`hide-sm`), iar hash-urile nu se mai rup.
+- **Pagina de start.** Ideea într-o frază mare („Votul tău e secret. Numărătoarea e publică.”) și, lângă ea, ultimele buletine primite, desenate ca un lanț: fiecare cu codul lui și cu codul celui de dinainte, de care e legat. Scrutinele sunt grupate pe etape: cel deschis, mare, cu participarea și cvorumul, apoi „Urmează” și „Încheiate” (cu cel mai votat).
+- **Pagina scrutinului.** Participarea e o bară cu semnul cvorumului (ca în aplicație), în locul celor patru casete cu cifre. Tab-ul ales e în adresă (`?tab=rezultat`): un link duce direct la rezultat, iar „Înapoi” din browser revine la tab-ul de dinainte. La un scrutin numărat se deschide direct rezultatul. Tab-urile merg și cu săgețile (modelul WAI-ARIA). „Bulletin board” se numește acum „Registrul public”. În registru, la trecerea mouse-ului peste un rând, „hash-ul anterior” se aprinde împreună cu codul rândului spre care arată, deci lanțul se vede. Până la numărare, tab-ul rezultatului arată „Urna e sigilată”, cu explicația.
+- **Ștampila „VERIFICAT”.** Când verificarea publică trece, lângă text apare o ștampilă, ca „VOTAT” din aplicație. E singurul element îndrăzneț al site-ului și apare doar ca răspuns la butonul „Verifică tot”.
+- **Accesibilitate.** „Sari la conținut” la prima apăsare pe Tab, focus vizibil pe orice element, contrastul textului de cel puțin 4,5:1 în ambele teme (WCAG AA; de aceea tușul butoanelor din tema întunecată e puțin mai închis decât în aplicație), etichete pentru câmpuri și pentru bara participării, „mai puține animații” respectat, titlul fiecărei pagini în bara browserului.
+- **Mai puțin decor.** Bifele și săgețile sunt desenate (`Icon.tsx`), fără „·” între informații. Un subsol cu legăturile principale. Pagina 404 și listele goale spun ce e de făcut.
+
+## 9.53 Bug-uri reparate în aceeași rundă
+
+- **„Modifică scrutinul” pierdea schimbări.** Formularul trimitea doar titlul, intervalul, candidații, votul alb și „doar NFC”. La un buletin cu mai multe scrutine, modificările candidaților nu se salvau deloc, iar revotul și cvorumul schimbate se pierdeau fără niciun mesaj. Serverul le accepta; doar site-ul nu le trimitea. Acum se trimit toate (test nou).
+- **Jurnalul de audit afișa coduri brute** pentru anulare (`election.cancel`), cheia distribuită, părțile, confirmările și contestațiile trustees și înscrierea deschisă. Acum au nume în română, iar la anulare apare și motivul (verificat în test).
+- **Copierea unui hash nu mergea pe o adresă fără HTTPS** (de exemplu site-ul deschis din rețeaua locală), pentru că browserul nu oferă atunci clipboard-ul. Acum se folosește varianta veche de copiere, iar dacă nici ea nu merge, nu mai apare „copiat” fals.
+- **Datele scrutinelor de demonstrație** începeau la ora la care pornise aplicația (de exemplu 01:39 – 11:39), iar rezultatul consultării apărea „publicat azi”, deși votul se încheiase acum trei săptămâni. Acum orele sunt rotunde (8:00, 18:00, 20:00), iar rezultatul e publicat în seara închiderii. Schimbarea se vede și în aplicație, după „Reîncepe demonstrația”.
+- **Verificatorul public** descărca tot registrul înainte să spună că hash-ul publicat e scris greșit; acum verifică formatul întâi.
+- **Aplicația de telefon.** Pe buletin scria „atinge căsuța”, dar căsuța goală nu se vedea. Acum fiecare opțiune are un chenar punctat, locul ștampilei, ca pe buletinul de hârtie. „Încheie votul acum” (modul demonstrativ) nu arăta nicio eroare dacă nu reușea; acum o arată.
+
+## 9.54 Verificarea rundei
+
+Testele: de la 206 la **209** (site 20). Testele noi: modificarea unui scrutin cu două scrutine pe buletin, revot și cvorum; pagina scrutinului (rezultatul deschis singur la scrutinul numărat, tab-urile cu săgețile și în adresă); urna sigilată și bara participării. Testele existente verifică acum și ștampila „VERIFICAT” (doar la succes), jurnalul cu anularea și pagina de start pe etape. Au trecut tipurile, lint-ul, formatarea și build-ul. Site-ul a fost văzut în Chrome la 1366 px și la 390 px (telefon), ziua și noaptea: pagina de start, scrutinul deschis, verificarea cu ștampila, rezultatul, procesul-verbal, panoul comisiei, formularul. Aplicația de telefon a fost parcursă cap-coadă în varianta web: profilul, buletinul cu căsuțele punctate, ștampila, verificarea alegerii, „Ai votat!”.
+
 ---
 
 # Partea 10. Cum pornești și folosești totul, pas cu pas
@@ -1707,7 +1737,7 @@ TEST_DATABASE_URL=postgres://evoting:evoting@localhost:5433/evoting_test npm tes
 $env:TEST_DATABASE_URL = "postgres://evoting:evoting@localhost:5433/evoting_test"; npm test
 ```
 
-Rezultatul așteptat: **73 + 41 + 60 = 174 de teste** (criptografie, API, server) **plus 17 teste ale site-ului** (Vitest), deci **191**, toate trecute; cele 15 ale aplicației mobile se rulează separat (`cd apps/mobile && npm test`). Doar testele site-ului: `npm test -w @evoting/web` (după `npm run build:packages`). Atenție: testele **golesc** baza de test la fiecare rulare, deci nu folosi o bază cu date de păstrat (niciodată baza de pe Supabase).
+Rezultatul așteptat: **73 + 41 + 60 = 174 de teste** (criptografie, API, server) **plus 20 de teste ale site-ului** (Vitest), deci **194**, toate trecute; cele 15 ale aplicației mobile se rulează separat (`cd apps/mobile && npm test`). Doar testele site-ului: `npm test -w @evoting/web` (după `npm run build:packages`). Atenție: testele **golesc** baza de test la fiecare rulare, deci nu folosi o bază cu date de păstrat (niciodată baza de pe Supabase).
 
 ## 10.3 Demonstrație fără server (serverul integrat)
 
@@ -1916,14 +1946,14 @@ DATABASE_URL=... node demos/attacks/dist/tamper-board.js --election <ID> --seq 3
 
 # Partea 11. Testele: ce verifică fiecare
 
-Un **test automat** e un mic program care folosește codul proiectului și verifică un rezultat așteptat („buletinul cu două voturi trebuie respins”). Dacă o modificare strică ceva, testul pică. Proiectul are **206 teste** (174 pentru criptografie, API și server, 17 pentru site, 15 pentru aplicația mobilă), rulate cu `npm test` (aplicația mobilă separat, cu `cd apps/mobile && npm test`) și, la fiecare `git push`, de GitHub Actions.
+Un **test automat** e un mic program care folosește codul proiectului și verifică un rezultat așteptat („buletinul cu două voturi trebuie respins”). Dacă o modificare strică ceva, testul pică. Proiectul are **209 teste** (174 pentru criptografie, API și server, 20 pentru site, 15 pentru aplicația mobilă), rulate cu `npm test` (aplicația mobilă separat, cu `cd apps/mobile && npm test`) și, la fiecare `git push`, de GitHub Actions.
 
 | Suită | Teste | Rulează pe |
 | --- | --- | --- |
 | `packages/crypto` | 73 | doar matematica, fără server (inclusiv t-din-n, scrutinele multiple, revotul, autoritatea de înregistrare și verificarea pe `worker_threads` reale) |
 | `packages/api` | 41 | parserele de identitate, formatările în română, măsurătorile de pe telefon și serverul integrat (și datele păstrate între porniri) |
 | `apps/backend` | 60 | serverul real, pornit pe un PostgreSQL real (45); testele CLI rulează programele ca procese separate; 15 teste fără bază (opțiunile conexiunii, scriptul SQL, `/health`, copia de siguranță, lista CSCA) |
-| `apps/web` | 17 | site-ul întreg, cu rutele reale, într-un browser simulat (jsdom), pe serverul integrat |
+| `apps/web` | 20 | site-ul întreg, cu rutele reale, într-un browser simulat (jsdom), pe serverul integrat |
 | `apps/mobile` | 15 | componentele și logica aplicației (jest-expo, React Native Testing Library), pe serverul integrat |
 
 Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, îi trimit cereri HTTP adevărate și verifică inclusiv ce a ajuns în baza de date.
@@ -2000,9 +2030,9 @@ Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, �
 
 ## 11.4 `apps/web` (17, Vitest și jsdom)
 
-**`public.test.tsx` (7):** pagina de start arată cele trei scrutine de demonstrație și eticheta „Mod demonstrativ”, cu legătura spre explicație; după o căutare reușită pe board, editarea câmpului nu mai produce alarma falsă; un cod inexistent e raportat ca negăsit; auditul Benaloh: date corecte → verde, opțiune declarată greșit → roșu, date incomplete sau JSON greșit → galben, fără acuzație; verificatorul public trece toți cei șase pași pe scrutinul numărat; un hash publicat independent greșit face lanțul să pice; procesul-verbal arată participarea, rezultatul și hash-ul board-ului, datele au anul, iar verificarea rulată din pagină trece.
+**`public.test.tsx` (9):** pagina de start arată cele trei scrutine de demonstrație, pe etape, ultimele buletine de pe registru și eticheta „Mod demonstrativ”, cu legătura spre explicație; scrutinul numărat se deschide pe rezultat, tab-urile merg cu săgețile (un singur tab în ordinea Tab) și rămân în adresă; scrutinul deschis arată „Urna e sigilată” și bara participării, cu cvorumul; după o căutare reușită pe board, editarea câmpului nu mai produce alarma falsă; un cod inexistent e raportat ca negăsit; auditul Benaloh: date corecte → verde, opțiune declarată greșit → roșu, date incomplete sau JSON greșit → galben, fără acuzație; verificatorul public trece toți cei șase pași pe scrutinul numărat și pune ștampila „VERIFICAT”; un hash publicat independent greșit face lanțul să pice, fără ștampilă; procesul-verbal arată participarea, rezultatul și hash-ul board-ului, datele au anul, iar verificarea rulată din pagină trece.
 
-**`commission.test.tsx` (10):** fără token, panoul cere intrarea (în modul demonstrativ, butonul „Intră în demonstrație”, apoi „Ieșire”); formularul cu două scrutine pe buletin, revotul și pragul „2 din 3” ajung în scrutinul creat; „Anulează scrutinul” cere motivul și confirmarea; „Închide votul” cere confirmare, „Nu” lasă votul deschis, „Da” îl închide; token-urile trustees rămân după „Modifică → Renunță” și după reîncărcare, până la „Am transmis”; „Scoate” din lista de eligibili cere confirmare și raportează scoși, păstrați, absenți, invalide; „Modifică scrutinul” salvează bifa „doar NFC” (și debifarea); scrutinul „doar NFC”: bifa din formular ajunge la scrutin, OCR-ul e refuzat, setarea apare în parametrii publici; token-ul comisiei se verifică o singură dată, oricâte pagini ale panoului se deschid; o eroare de rețea nu deloghează (token-ul rămâne, „Încearcă din nou” intră), doar 401 cere din nou intrarea.
+**`commission.test.tsx` (11):** fără token, panoul cere intrarea (în modul demonstrativ, butonul „Intră în demonstrație”, apoi „Ieșire”); formularul cu două scrutine pe buletin, revotul și pragul „2 din 3” ajung în scrutinul creat; „Anulează scrutinul” cere motivul și confirmarea, iar jurnalul arată „Scrutin anulat”, cu motivul; „Închide votul” cere confirmare, „Nu” lasă votul deschis, „Da” îl închide; token-urile trustees rămân după „Modifică → Renunță” și după reîncărcare, până la „Am transmis”; „Scoate” din lista de eligibili cere confirmare și raportează scoși, păstrați, absenți, invalide; „Modifică scrutinul” salvează bifa „doar NFC” (și debifarea) și păstrează scrutinele de pe buletin, revotul și cvorumul; scrutinul „doar NFC”: bifa din formular ajunge la scrutin, OCR-ul e refuzat, setarea apare în parametrii publici; token-ul comisiei se verifică o singură dată, oricâte pagini ale panoului se deschid; o eroare de rețea nu deloghează (token-ul rămâne, „Încearcă din nou” intră), doar 401 cere din nou intrarea.
 
 ## 11.4.1 `apps/mobile` (15, jest-expo)
 
@@ -2192,7 +2222,7 @@ Serverul refuză orice vot după `closesAt`, închide singur scrutinul (verific�
 Criptarea unui buletin durează ~20 ms; serverul validează ~40 de buletine pe secundă pe un fir, iar cu `BALLOT_WORKERS` pe toate nucleele (pe 16 nuclee, votul dus-întors scade de la 487 la 98 ms la 16 voturi simultane); verificarea publică ia ~24 ms per buletin pe un fir (4 minute la 10.000), dar se împarte pe toate nucleele: ~6 s în loc de ~30 s la 1.000 de buletine, pe un PC cu 8 nuclee. Pentru o facultate (10.000 de voturi într-o zi, sub 0,2 pe secundă în medie) e suficient. Cu baza pe Supabase, departe de server, limita o dă latența rețelei: ~2,7 voturi pe secundă per scrutin după optimizare (Partea 12).
 
 **22. Cum ați testat?**
-206 teste automate, dintre care 45 pornesc serverul real pe PostgreSQL (inclusiv conexiuni tăiate intenționat din bază și trustees t-din-n prin CLI-ul real), 10 verifică lucrul în paralel pe fire reale, 17 folosesc site-ul ca un om, într-un browser simulat, iar 15 testează aplicația mobilă; cinci demonstrații de atac; simulări cu 100, 1.000 și 10.000 de alegători, în care rezultatul publicat a fost egal cu voturile simulate și verificatorul a trecut; GitHub Actions rulează totul la fiecare modificare; tot sistemul pornit în Docker, prin HTTPS.
+209 teste automate, dintre care 45 pornesc serverul real pe PostgreSQL (inclusiv conexiuni tăiate intenționat din bază și trustees t-din-n prin CLI-ul real), 10 verifică lucrul în paralel pe fire reale, 20 folosesc site-ul ca un om, într-un browser simulat, iar 15 testează aplicația mobilă; cinci demonstrații de atac; simulări cu 100, 1.000 și 10.000 de alegători, în care rezultatul publicat a fost egal cu voturile simulate și verificatorul a trecut; GitHub Actions rulează totul la fiecare modificare; tot sistemul pornit în Docker, prin HTTPS.
 
 **23. De ce TypeScript peste tot?**
 Ca o dovadă generată pe telefon să fie verificată de exact același cod pe server și la audit. Două implementări ale aceleiași matematici, în limbaje diferite, ar putea diferi într-un detaliu.
@@ -2271,6 +2301,9 @@ Nu. Rulează pe firul nativ al telefonului (`Animated` din React Native, fără 
 
 **48. De ce o ștampilă și de ce fontul ăsta?**
 Ștampila „VOTAT” e gestul pe care îl știe orice alegător din România. Îl ajută să înțeleagă din prima ce face pe ecran: alege o căsuță și o ștampilează. La „Ai votat!”, ștampila mare confirmă votul în același limbaj. Fontul, Atkinson Hyperlegible, a fost desenat de Braille Institute pentru cititorii cu vedere slabă. Un vot trebuie să poată fi folosit de oricine, iar codurile de urmărire se compară caracter cu caracter, deci 0 și O, 1 și l nu trebuie să se confunde. Tema întunecată urmează telefonul sau se alege din Profil.
+
+**49. De ce arată site-ul așa și cum ați gândit interfața?**
+Site-ul are trei feluri de vizitatori: alegătorul care își caută votul, observatorul care verifică rezultatul și comisia. Pentru primii doi, pagina de start spune ideea într-o frază și arată direct registrul public, ca un lanț; după numărare, pagina scrutinului se deschide pe rezultat, iar verificarea completă e un singur buton. Identitatea vizuală e aceeași cu a aplicației: fontul Atkinson Hyperlegible, desenat pentru vedere slabă, și „cerneala pe hârtie”, cu un singur element îndrăzneț, ștampila „VERIFICAT”. Restul ține de standarde: merge pe telefon (bara de sus pe două rânduri, tab-uri care se derulează, coloane ascunse), cu tastatura (focus vizibil, „Sari la conținut”, tab-urile cu săgețile, după WAI-ARIA) și cu cititoare de ecran (etichete, roluri), are contrast de cel puțin 4,5:1 în tema luminoasă și în cea întunecată, iar adresa păstrează tab-ul ales, deci linkurile și butonul „Înapoi” fac ce se așteaptă.
 
 ---
 

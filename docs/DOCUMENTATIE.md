@@ -107,7 +107,7 @@ Tehnologiile, conform planului:
 npm install                 # instalează toate pachetele monorepo-ului (fără aplicația mobilă)
 npm run build               # construiește pachetele, backend-ul, CLI-urile și site-ul
 npm run lint && npm run format:check
-npm test                    # 73 + 41 de teste unitare, 60 pentru server (45 end-to-end pe PostgreSQL), 17 pentru site (Vitest)
+npm test                    # 73 + 41 de teste unitare, 60 pentru server (45 end-to-end pe PostgreSQL), 20 pentru site (Vitest)
 (cd apps/mobile && npm test)  # 15 pentru aplicația mobilă (jest-expo)
 ```
 
@@ -273,7 +273,7 @@ Aplicația are un **profil din buletin**: la prima pornire, alegătorul își ci
 
 ### Pasul 6: alegătorul își verifică votul
 
-Imediat după trimitere, aplicația caută singură votul în registrul public; oricând mai târziu, din **Voturile mele** → **Verifică votul** (sau pe site, în tab-ul Bulletin board, după codul de urmărire). Telefonul recalculează local hash-ul buletinului și hash-ul intrării. Le compară cu codul și cu amprenta păstrată la trimitere. Așa confirmă că buletinul de pe board e **exact** cel trimis de pe acel telefon.
+Imediat după trimitere, aplicația caută singură votul în registrul public; oricând mai târziu, din **Voturile mele** → **Verifică votul** (sau pe site, în tab-ul „Registrul public”, după codul de urmărire). Telefonul recalculează local hash-ul buletinului și hash-ul intrării. Le compară cu codul și cu amprenta păstrată la trimitere. Așa confirmă că buletinul de pe board e **exact** cel trimis de pe acel telefon.
 
 În cod: `checkOwnEntry` (`packages/crypto/src/board.ts`), `verifyOwnBallot` (`packages/api/src/voter.ts`).
 
@@ -632,7 +632,7 @@ Rezultate obținute la rulare:
 | `packages/api` | 41 | `format`, `mock` (18: și cvorumul, anularea, scrutinele multiple, revotul, t-din-n, autoritatea, datele păstrate între porniri, înscrierea deschisă, votul numărat la cerere), `benchmark` (3), `cnp` (5), `mrz`, `dg1` |
 | `apps/backend` | 60 | Fără bază (15): `pg-options` (7, și certificatul Supabase), `schema-sql`, `health`, `backup` (2), `master-list` (2). Pe PostgreSQL real (45): fluxul complet, intervalul, comisia (și cvorumul, anularea), baza „ca în producție”, limitarea de rată, CLI-urile (și t-din-n), `advanced` (6: scrutine multiple, revot, t-din-n cu contestație, autoritatea de înregistrare, roluri separate, fire și flux NDJSON) |
 
-| `apps/web` | 17 | Vitest + jsdom + Testing Library: `public` (7), `commission` (10, și intrarea în panou, formularul cu scrutine multiple, revot și prag, anularea) |
+| `apps/web` | 20 | Vitest + jsdom + Testing Library: `public` (9, și pagina de start pe etape, tab-urile WAI-ARIA în adresă, urna sigilată, ștampila „VERIFICAT”), `commission` (11, și intrarea în panou, formularul cu scrutine multiple, revot și prag, modificarea care le păstrează, anularea) |
 | `apps/mobile` | 15 | jest-expo + React Native Testing Library: acțiunea următoare după stare, profilul din buletin și înscrierea dintr-o atingere, adresa serverului, gruparea scrutinelor, erorile pe înțeles, scrutinele multiple, ștampila pe buletin, aspectul (zi și noapte), verificarea alegerii, „Ce primește serverul” și „Ai votat!”, participarea cu cvorumul, rezultatul, `useAsync`, amintirile |
 
 Pe lângă acestea, verificări manuale:
