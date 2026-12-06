@@ -1,0 +1,196 @@
+/* Pagina de start: ideea sistemului, ultimele buletine de pe registru și scrutinele, pe etape. */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 40px;
+  align-items: center;
+  padding: 12px 0 8px;
+}
+.hero-title {
+  margin: 0;
+  font-size: 44px;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+.hero-lead {
+  margin: 16px 0 24px;
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  max-width: 54ch;
+}
+
+/* Registrul public, ultimele intrări: o bandă de bonuri legate între ele (fiecare conține hash-ul celui de dinainte) */
+.tape {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-raised);
+  padding: 18px 20px 14px;
+}
+.tape-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.tape-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.tape-sub {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.tape-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tape-entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: center;
+  padding: 9px 0;
+}
+/* lanțul: o linie verticală între numerele intrărilor */
+.tape-entry::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--accent-line);
+}
+.tape-entry:first-child::before {
+  top: 50%;
+}
+.tape-entry:last-child::before {
+  bottom: 50%;
+}
+.tape-seq {
+  position: relative;
+  z-index: 1;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+  color: var(--accent-2);
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.tape-code {
+  font-family: var(--mono);
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tape-prev {
+  grid-column: 2;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tape-prev span {
+  font-family: var(--mono);
+}
+.tape-time {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.tape-foot {
+  display: block;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+/* Scrutinele: cel deschis e o foaie mare; celelalte, rânduri */
+.election-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 20px 36px;
+  padding: 24px 26px;
+  border-color: var(--accent-line);
+  box-shadow: var(--shadow-raised);
+}
+.election-open h3 {
+  margin: 10px 0 4px;
+  font-size: 25px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.election-open h3 a {
+  color: var(--ink);
+}
+.election-meta {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 14.5px;
+}
+.election-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+.election-rows {
+  display: grid;
+  gap: 10px;
+}
+.election-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 24px;
+  align-items: center;
+  padding: 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: inherit;
+  transition: border-color 0.15s;
+}
+.election-row:hover {
+  border-color: var(--accent);
+  text-decoration: none;
+}
+.election-row h3 {
+  margin: 6px 0 0;
+  font-size: 17px;
+}
+.election-row .summary {
+  text-align: right;
+  font-size: 14.5px;
+  color: var(--muted);
+}
+.election-row .summary strong {
+  display: block;
+  color: var(--ink);
+  font-size: 15.5px;
+}
+.groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 0 24px;
+  align-items: start;
+}

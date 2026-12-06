@@ -1,43 +1,45 @@
-// Pagina publică a unui scrutin: statisticile și cele cinci tab-uri (board, rezultat,
-// verificare publică, audit Benaloh, parametri). Fiecare tab e în ./tabs.
+// Pagina publică a unui scrutin: participarea și cele cinci tab-uri (rezultat, registru, verificare publică,
+// audit Benaloh, parametri). Fiecare tab e în ./tabs; tab-ul ales e în adresă (?tab=...).
 
-import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { api, quorumLabel, quorumState } from '../../api'
-import { Countdown, ErrorBox, Loading, Message, Stat, StatusBadge } from '../../components/ui'
-import { formatFullDateTime, formatInterval, percent } from '../../lib/format'
+import { api } from '../../api'
+import { BackLink, Countdown, ErrorBox, Loading, Message, StatusBadge, TabPanel, Tabs, Turnout } from '../../components/ui'
+import { formatFullDateTime, formatInterval } from '../../lib/format'
+import { usePageTitle } from '../../lib/usePageTitle'
 import { useAsync } from '../../lib/useAsync'
+import { useTabParam } from '../../lib/useTabParam'
 import { BenalohTab } from './tabs/BenalohTab'
 import { BoardTab } from './tabs/BoardTab'
 import { ParametersTab } from './tabs/ParametersTab'
 import { ResultTab } from './tabs/ResultTab'
 import { VerificationTab } from './tabs/VerificationTab'
 
-type Tab = 'board' | 'rezultat' | 'verificare' | 'benaloh' | 'parametri'
-
-const TABS: [Tab, string][] = [
-  ['board', 'Bulletin board'],
+const TABS = [
   ['rezultat', 'Rezultat'],
+  ['registru', 'Registrul public'],
   ['verificare', 'Verificare publică'],
-  ['benaloh', 'Audit buletin'],
+  ['audit', 'Audit buletin'],
   ['parametri', 'Parametri publici'],
-]
+] as const
+
+type Tab = (typeof TABS)[number][0]
+const KEYS = TABS.map(([k]) => k)
 
 export function ElectionPublic() {
   const { id = '' } = useParams()
-  const [tab, setTab] = useState<Tab>('board')
   const election = useAsync(() => api.getElection(id), [id])
+  const e = election.data
+  // după numărare, rezultatul e ce caută cei mai mulți; până atunci, registrul
+  const [tab, setTab] = useTabParam<Tab>(KEYS, e?.status === 'tallied' ? 'rezultat' : 'registru')
+  usePageTitle(e?.title)
 
-  if (election.loading && !election.data) return <Loading />
+  if (election.loading && !e) return <Loading />
   if (election.error) return <ErrorBox error={election.error} onRetry={election.reload} />
-  const e = election.data!
-  const quorum = quorumState(e)
+  if (!e) return null
 
   return (
     <>
-      <Link to="/" className="back">
-        ← Scrutine
-      </Link>
+      <BackLink to="/">Scrutine</BackLink>
       <div className="page-head">
         <div>
           <div className="row gap-s">
@@ -47,7 +49,7 @@ export function ElectionPublic() {
           <h1>{e.title}</h1>
           <Countdown status={e.status} opensAt={e.opensAt} closesAt={e.closesAt} />
         </div>
-        <div className="row gap-s">
+        <div className="page-actions">
           <Link to={`/scrutin/${e.id}/proces-verbal`} className="btn">
             Proces-verbal
           </Link>
@@ -60,34 +62,20 @@ export function ElectionPublic() {
       {e.cancellation && (
         <Message kind="bad">
           Scrutinul a fost anulat de comisie pe {formatFullDateTime(e.cancellation.at)}. Motivul: {e.cancellation.reason}. Buletinele nu se decriptează și nu se
-          publică rezultat; board-ul rămâne public.
+          publică rezultat; registrul rămâne public.
         </Message>
       )}
 
-      <div className="stats">
-        <Stat label="Eligibili" value={e.stats.eligible} />
-        <Stat label="Înregistrați" value={e.stats.registered} />
-        <Stat label="Buletine pe board" value={e.stats.ballots} />
-        <Stat
-          label="Participare"
-          value={percent(e.stats.voters, e.stats.eligible)}
-          hint={e.quorum.numerator > 0 ? `cvorum ${quorumLabel(e.quorum)}: ${quorum.reached ? 'atins' : `mai trebuie ${quorum.missing}`}` : 'fără cvorum'}
-        />
-      </div>
+      <Turnout election={e} />
 
-      <div className="tabs" role="tablist">
-        {TABS.map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} className="tab" onClick={() => setTab(key)}>
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'board' && <BoardTab election={e} />}
-      {tab === 'rezultat' && <ResultTab election={e} />}
-      {tab === 'verificare' && <VerificationTab election={e} />}
-      {tab === 'benaloh' && <BenalohTab election={e} />}
-      {tab === 'parametri' && <ParametersTab election={e} />}
+      <Tabs tabs={TABS} current={tab} onChange={setTab} label="Despre acest scrutin" idPrefix="scrutin" />
+      <TabPanel idPrefix="scrutin" current={tab}>
+        {tab === 'rezultat' && <ResultTab election={e} />}
+        {tab === 'registru' && <BoardTab election={e} />}
+        {tab === 'verificare' && <VerificationTab election={e} />}
+        {tab === 'audit' && <BenalohTab election={e} />}
+        {tab === 'parametri' && <ParametersTab election={e} />}
+      </TabPanel>
     </>
   )
 }

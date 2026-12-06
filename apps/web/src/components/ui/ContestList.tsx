@@ -11,7 +11,8 @@ export function ContestList({ election }: { election: Pick<Election, 'contests' 
     <ol className="list" start={g.candidates[0] ? g.candidates[0].position + 1 : 1}>
       {g.candidates.map((c) => (
         <li key={c.id} className={c.kind === 'blank' ? 'muted' : undefined}>
-          <strong>{candidateLabel(c)}</strong> {c.description && <span className="muted">· {c.description}</span>}
+          <strong>{candidateLabel(c)}</strong>
+          {c.description && <span className="muted small option-description">{c.description}</span>}
         </li>
       ))}
     </ol>

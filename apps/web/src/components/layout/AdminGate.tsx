@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Outlet } from 'react-router'
 import { ApiError, api, server, type AdminIdentity } from '../../api'
 import { AdminContext, getAdminToken, setAdminToken } from '../../api/admin'
+import { usePageTitle } from '../../lib/usePageTitle'
+import { Loading } from '../ui'
 
 /**
  * Rutele comisiei cer un token: ADMIN_TOKEN al serverului sau token-ul unui membru. Pe serverul integrat
@@ -17,6 +19,7 @@ export function AdminGate({ children }: { children?: ReactNode }) {
   const [identity, setIdentity] = useState<AdminIdentity>()
   const [token, setToken] = useState('')
   const [error, setError] = useState<string>()
+  usePageTitle('Panoul comisiei', state !== 'ok')
 
   useEffect(() => {
     if (state !== 'checking') return
@@ -54,7 +57,7 @@ export function AdminGate({ children }: { children?: ReactNode }) {
   }
 
   if (state === 'ok' && identity) return <AdminContext.Provider value={identity}>{children ?? <Outlet />}</AdminContext.Provider>
-  if (state === 'checking') return <div className="state">Se verifică accesul…</div>
+  if (state === 'checking') return <Loading text="Se verifică accesul…" />
   if (state === 'error') {
     return (
       <div className="login">
@@ -93,7 +96,7 @@ export function AdminGate({ children }: { children?: ReactNode }) {
         <div className="card">
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn btn-primary btn-lg"
             onClick={() => {
               setAdminToken('demonstratie')
               setState('checking')

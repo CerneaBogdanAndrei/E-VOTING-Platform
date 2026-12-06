@@ -31,7 +31,8 @@ export default function App() {
           path="*"
           element={
             <div className="state">
-              Pagina nu există. <Link to="/">Înapoi la scrutine</Link>
+              <span className="state-title">Pagina nu există</span>
+              Adresa poate fi greșită sau scrutinul a fost șters. <Link to="/">Înapoi la scrutine</Link>
             </div>
           }
         />

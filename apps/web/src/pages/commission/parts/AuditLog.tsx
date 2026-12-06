@@ -12,7 +12,13 @@ const ACTIONS: Record<string, string> = {
   'eligible.remove': 'CNP-uri scoase din lista de eligibili',
   'trustee.key': 'Cheie de trustee primită',
   'election.public_key': 'Cheia scrutinului publicată',
+  'election.dkg_complete': 'Cheia distribuită (t-din-n) e completă',
   'election.open': 'Vot deschis',
+  'election.cancel': 'Scrutin anulat',
+  'eligible.enroll': 'Alegător adăugat la înscrierea deschisă',
+  'trustee.dealing': 'Părțile criptate ale unui trustee primite',
+  'trustee.confirm': 'Confirmarea unui trustee primită',
+  'trustee.complaint': 'Plângere a unui trustee (parte greșită)',
   'voter.register': 'Alegător înregistrat',
   'voter.reregister': 'Alegător reînregistrat (credential înlocuit)',
   'election.close': 'Vot închis, agregat publicat',
@@ -41,7 +47,7 @@ export function AuditLog({ election }: { election: Election }) {
     <div className="card">
       <div className="row space-between">
         <h3>Jurnal de audit</h3>
-        <button type="button" className="btn btn-small" onClick={() => setOpen(!open)}>
+        <button type="button" className="btn btn-small" onClick={() => setOpen(!open)} aria-expanded={open}>
           {open ? 'Ascunde' : 'Arată'}
         </button>
       </div>
@@ -57,6 +63,9 @@ export function AuditLog({ election }: { election: Election }) {
                   <span className="muted small"> (automat, la ora închiderii)</span>
                 )}
                 {x.action === 'eligible.remove' && <span className="muted small"> ({removedSummary(x.payload)})</span>}
+                {x.action === 'election.cancel' && (x.payload as { reason?: string } | null)?.reason && (
+                  <span className="muted small"> (motivul: {(x.payload as { reason: string }).reason})</span>
+                )}
               </span>
               <span className="muted small">{x.actor}</span>
             </li>

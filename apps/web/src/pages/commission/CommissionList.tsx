@@ -2,11 +2,13 @@ import { Link } from 'react-router'
 import { api } from '../../api'
 import { canEdit, logoutAdmin, useAdmin } from '../../api/admin'
 import { ErrorBox, Loading, StatusBadge } from '../../components/ui'
+import { usePageTitle } from '../../lib/usePageTitle'
 import { formatInterval, roleLabel } from '../../lib/format'
 import { useAsync } from '../../lib/useAsync'
 
 export function CommissionList() {
   const admin = useAdmin()
+  usePageTitle('Panoul comisiei')
   const { data, error, loading, reload } = useAsync(() => api.listElections(), [])
 
   return (
@@ -21,7 +23,7 @@ export function CommissionList() {
               : 'Vezi scrutinele, statisticile și jurnalul de audit, fără să poți schimba ceva.'}
           </p>
         </div>
-        <div className="row gap-s">
+        <div className="page-actions">
           <Link to="/comisie/membri" className="btn">
             Membri
           </Link>
@@ -39,16 +41,22 @@ export function CommissionList() {
       {loading && !data && <Loading />}
       {error && <ErrorBox error={error} onRetry={reload} />}
 
-      {data && (
+      {data && data.length === 0 && (
+        <div className="state">
+          <span className="state-title">Niciun scrutin încă</span>
+          {canEdit(admin) ? 'Începe cu „Scrutin nou”: titlul, intervalul, candidații și trustees.' : 'Comisia n-a creat încă niciun scrutin.'}
+        </div>
+      )}
+      {data && data.length > 0 && (
         <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
                 <th>Scrutin</th>
                 <th>Stare</th>
-                <th>Interval</th>
+                <th className="hide-sm">Interval</th>
                 <th className="num">Eligibili</th>
-                <th className="num">Înregistrați</th>
+                <th className="num hide-sm">Înregistrați</th>
                 <th className="num">Buletine</th>
               </tr>
             </thead>
@@ -63,9 +71,9 @@ export function CommissionList() {
                   <td>
                     <StatusBadge status={e.status} />
                   </td>
-                  <td className="muted nowrap">{formatInterval(e.opensAt, e.closesAt)}</td>
+                  <td className="muted nowrap hide-sm">{formatInterval(e.opensAt, e.closesAt)}</td>
                   <td className="num">{e.stats.eligible}</td>
-                  <td className="num">{e.stats.registered}</td>
+                  <td className="num hide-sm">{e.stats.registered}</td>
                   <td className="num">{e.stats.ballots}</td>
                 </tr>
               ))}

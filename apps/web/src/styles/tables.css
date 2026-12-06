@@ -1,4 +1,4 @@
-/* Tabele (board, lista comisiei) și hash-urile scurtate. */
+/* Tabele (registrul, lista comisiei) și hash-urile scurtate. */
 .table-wrap {
   overflow-x: auto;
   background: var(--surface);
@@ -8,47 +8,70 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: 15px;
 }
 .table th {
   text-align: left;
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 700;
   color: var(--muted);
   background: var(--surface-2);
-  padding: 9px 14px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
 }
+.table th.num {
+  text-align: right;
+}
 .table td {
-  padding: 9px 14px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--line);
 }
 .table tr:last-child td {
   border-bottom: none;
 }
-.row-hit td {
+.table tbody tr:hover td {
+  background: color-mix(in srgb, var(--accent-soft) 40%, transparent);
+}
+.row-hit td,
+.table tbody tr.row-hit:hover td {
   background: var(--ok-soft);
 }
 .strong-link {
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
 }
 .strong-link:hover {
-  color: var(--accent);
+  color: var(--accent-2);
 }
 .hash {
+  display: inline-block;
   font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--ink-2);
   background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 6px;
-  padding: 1px 7px;
+  padding: 1px 8px;
+  white-space: nowrap;
   cursor: copy;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
 .hash:hover {
   border-color: var(--accent);
+}
+.hash-copied {
+  border-color: var(--ok-line);
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+/* lanțul: la trecerea peste un rând, hash-ul lui și „hash-ul anterior” din rândul următor se aprind la fel */
+.hash-linked {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-2);
 }
 
 .pager {

@@ -1,7 +1,7 @@
 // Panoul comisiei, pe serverul integrat (intrarea în demonstrație, fără token): închiderea cu confirmare,
 // token-urile trustees care nu se pierd, scoaterea din lista de eligibili și scrutinul „doar NFC”.
 
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { generateCredential } from '@evoting/crypto'
 import { ApiError, api, demoTools, prepareBallot, submitBallot, type Election } from '../src/api'
@@ -125,6 +125,45 @@ describe('panoul comisiei', () => {
     expect((await api.getElection(election.id)).requireNfc).toBe(false)
   })
 
+  it('„Modifică scrutinul” păstrează scrutinele de pe buletin, revotul și cvorumul (înainte se pierdeau la salvare)', async () => {
+    const { election } = await api.createElection({
+      title: 'Două scrutine de modificat',
+      opensAt: new Date(Date.now() + HOUR).toISOString(),
+      closesAt: new Date(Date.now() + 24 * HOUR).toISOString(),
+      contests: [
+        {
+          title: 'Consiliu',
+          candidates: [
+            { name: 'Ana', description: '' },
+            { name: 'Bogdan', description: '' },
+          ],
+        },
+        {
+          title: 'Senat',
+          candidates: [
+            { name: 'Corina', description: '' },
+            { name: 'Dan', description: '' },
+          ],
+        },
+      ],
+      trustees: [{ name: 'T1' }],
+    })
+    expect([election.allowRevote, election.quorum]).toEqual([false, { numerator: 1, denominator: 3 }])
+    const { user } = renderAt(`/comisie/${election.id}/editare`)
+    const names = await screen.findAllByPlaceholderText('Nume')
+    expect(names).toHaveLength(4)
+    await user.clear(names[3])
+    await user.type(names[3], 'Daniel')
+    await user.click(screen.getByLabelText(/Ultimul vot contează/))
+    await user.selectOptions(screen.getByLabelText(/Câți alegători trebuie să voteze/), 'Jumătate din eligibili + 1')
+    await user.click(screen.getByRole('button', { name: 'Salvează modificările' }))
+    expect(await screen.findByRole('heading', { name: 'Senat' })).toBeTruthy()
+    const e = await api.getElection(election.id)
+    expect(e.contests.map((c) => c.title)).toEqual(['Consiliu', 'Senat'])
+    expect(e.candidates.map((c) => c.name)).toEqual(['Ana', 'Bogdan', 'Corina', 'Daniel'])
+    expect([e.allowRevote, e.quorum]).toEqual([true, { numerator: 1, denominator: 2 }])
+  })
+
   it('scrutin „doar NFC”: bifa din formular ajunge la scrutin, OCR-ul e refuzat, setarea e publică', async () => {
     const { user } = renderAt('/comisie/nou')
     await fillNewElection(user, 'Doar NFC')
@@ -157,7 +196,7 @@ describe('accesul la panoul comisiei', () => {
     const { user } = renderAt('/comisie')
     await user.click(await screen.findByRole('link', { name: 'Membri' }))
     expect(await screen.findByRole('heading', { name: 'Membrii comisiei' })).toBeTruthy()
-    await user.click(screen.getByRole('link', { name: '← Panoul comisiei' }))
+    await user.click(within(screen.getByRole('main')).getByRole('link', { name: 'Panoul comisiei' }))
     await user.click(await screen.findByRole('link', { name: 'Scrutin nou' }))
     expect(await screen.findByRole('heading', { name: 'Scrutin nou' })).toBeTruthy()
     expect(check).toHaveBeenCalledTimes(1)
@@ -234,5 +273,10 @@ describe('accesul la panoul comisiei', () => {
     expect(screen.getByText(/Motivul: Lista de candidați era greșită/)).toBeTruthy()
     expect((await api.getElection(e.id)).status).toBe('cancelled')
     expect(screen.queryByRole('button', { name: 'Închide votul' })).toBeNull()
+    // jurnalul arată anularea cu numele ei și motivul (înainte apărea codul brut „election.cancel”)
+    await user.click(screen.getByRole('button', { name: 'Arată' }))
+    expect(await screen.findByText('Scrutin anulat')).toBeTruthy()
+    expect(screen.getByText(/motivul: Lista de candidați era greșită/)).toBeTruthy()
+    expect(screen.queryByText('election.cancel')).toBeNull()
   })
 })

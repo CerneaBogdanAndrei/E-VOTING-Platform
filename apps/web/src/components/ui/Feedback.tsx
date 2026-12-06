@@ -1,7 +1,12 @@
 // Stările paginilor: se încarcă, eroare cu reîncercare, mesaj de acțiune.
 
-export function Loading() {
-  return <div className="state">Se încarcă…</div>
+export function Loading({ text = 'Se încarcă…' }: { text?: string }) {
+  return (
+    <div className="loading" role="status">
+      <span className="loading-dot" aria-hidden="true" />
+      {text}
+    </div>
+  )
 }
 
 export function ErrorBox({ error, onRetry }: { error: Error; onRetry?: () => void }) {
