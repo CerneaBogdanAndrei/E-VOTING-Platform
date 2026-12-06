@@ -6,6 +6,7 @@ import { useCallback } from 'react'
 import { View } from 'react-native'
 import { api, type Election } from '../../api'
 import { Card, CheckMark, H2, Loading, Notice, P, Screen, StatusTag, Text } from '../../components/ui'
+import { Fingerprint } from '../../components/vote/Fingerprint'
 import { Ticket } from '../../components/vote/Ticket'
 import { formatDateTime, shortHash } from '../../lib/format'
 import { useAllSessions, type VoterSession } from '../../lib/session'
@@ -80,7 +81,10 @@ function VoteReceipt({ election: e, session }: { election: Election; session: Vo
         <>
           <View style={styles.row}>
             <Text style={styles.codeLabel}>Cod de urmărire</Text>
-            <Text style={styles.code}>{shortHash(r.trackingCode, 10, 6)}</Text>
+            <View style={styles.codeRow}>
+              <Fingerprint hash={r.trackingCode} />
+              <Text style={styles.code}>{shortHash(r.trackingCode, 10, 6)}</Text>
+            </View>
           </View>
           <Text style={styles.link}>
             {e.status === 'tallied' ? 'Votul tău a intrat la numărare. Verifică-l' : `Buletinul #${r.seq} din registrul public. Verifică-l`}
@@ -99,6 +103,7 @@ const useStyles = makeStyles((colors) => ({
   title: { fontSize: 18, fontWeight: '700', color: colors.ink, lineHeight: 24 },
   codeLabel: { fontSize: 14, color: colors.muted, fontWeight: '600' },
   code: { ...mono, fontSize: 15, color: colors.ink },
+  codeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   link: { fontSize: 15, fontWeight: '600', color: colors.accent2 },
   group: { fontSize: 17, fontWeight: '700', color: colors.ink, marginTop: 6, paddingHorizontal: 2 },
 }))

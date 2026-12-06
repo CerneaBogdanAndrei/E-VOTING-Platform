@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { shortHash } from '../../lib/format'
+import { Fingerprint } from './Fingerprint'
 
 /** Copiază un text; pe o adresă fără HTTPS (de exemplu în rețeaua locală) browserul n-are clipboard API, deci altfel. */
 async function copyText(text: string): Promise<boolean> {
@@ -28,8 +29,11 @@ async function copyText(text: string): Promise<boolean> {
   return ok
 }
 
-/** Hash afișat trunchiat; la click se copiază întreg. `linked`: face parte din perechea evidențiată a lanțului. */
-export function Hash({ value, head, tail, linked }: { value: string; head?: number; tail?: number; linked?: boolean }) {
+/**
+ * Hash afișat trunchiat; la click se copiază întreg. `linked`: face parte din perechea evidențiată a lanțului.
+ * `fingerprint`: cu amprenta de culoare în față (codurile de urmărire și hash-urile anterioare din registru).
+ */
+export function Hash({ value, head, tail, linked, fingerprint }: { value: string; head?: number; tail?: number; linked?: boolean; fingerprint?: boolean }) {
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     if (await copyText(value)) {
@@ -45,6 +49,7 @@ export function Hash({ value, head, tail, linked }: { value: string; head?: numb
       aria-label={`${shortHash(value, head, tail)}, copiază valoarea întreagă`}
       onClick={copy}
     >
+      {fingerprint && <Fingerprint hash={value} />}
       {copied ? 'copiat' : shortHash(value, head, tail)}
     </button>
   )

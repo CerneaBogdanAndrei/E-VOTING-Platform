@@ -1,8 +1,8 @@
 /* Rezultatul scrutinului: o foaie ca de proces-verbal, cu bare proporționale cu numărul de voturi. */
 .results {
-  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-paper);
+  background: var(--surface-raised);
   box-shadow: var(--shadow-raised);
   padding: 6px 24px;
 }

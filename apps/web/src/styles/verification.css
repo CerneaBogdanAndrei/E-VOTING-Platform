@@ -43,7 +43,7 @@
   padding: 20px 24px;
   border-radius: var(--radius);
   border: 1px solid var(--ok-line);
-  background: var(--surface);
+  background: var(--surface-raised);
   box-shadow: var(--shadow-raised);
 }
 .verdict h3 {
@@ -100,13 +100,18 @@
   inset: -4px;
   pointer-events: none;
   background:
-    radial-gradient(circle at 8% 22%, var(--surface) 0 1.6px, transparent 2.2px), radial-gradient(circle at 17% 84%, var(--surface) 0 1.2px, transparent 1.8px),
-    radial-gradient(circle at 31% 10%, var(--surface) 0 1.4px, transparent 2px), radial-gradient(circle at 44% 90%, var(--surface) 0 1.8px, transparent 2.4px),
-    radial-gradient(circle at 52% 6%, var(--surface) 0 1px, transparent 1.6px), radial-gradient(circle at 63% 86%, var(--surface) 0 1.3px, transparent 1.9px),
-    radial-gradient(circle at 76% 14%, var(--surface) 0 1.6px, transparent 2.2px),
-    radial-gradient(circle at 88% 76%, var(--surface) 0 1.2px, transparent 1.8px),
-    radial-gradient(circle at 95% 40%, var(--surface) 0 1.5px, transparent 2.1px), radial-gradient(circle at 3% 58%, var(--surface) 0 1.3px, transparent 1.9px),
-    radial-gradient(circle at 36% 52%, var(--surface) 0 0.9px, transparent 1.5px), radial-gradient(circle at 70% 55%, var(--surface) 0 1px, transparent 1.6px);
+    radial-gradient(circle at 8% 22%, var(--surface-raised) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 17% 84%, var(--surface-raised) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 31% 10%, var(--surface-raised) 0 1.4px, transparent 2px),
+    radial-gradient(circle at 44% 90%, var(--surface-raised) 0 1.8px, transparent 2.4px),
+    radial-gradient(circle at 52% 6%, var(--surface-raised) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 63% 86%, var(--surface-raised) 0 1.3px, transparent 1.9px),
+    radial-gradient(circle at 76% 14%, var(--surface-raised) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 88% 76%, var(--surface-raised) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 95% 40%, var(--surface-raised) 0 1.5px, transparent 2.1px),
+    radial-gradient(circle at 3% 58%, var(--surface-raised) 0 1.3px, transparent 1.9px),
+    radial-gradient(circle at 36% 52%, var(--surface-raised) 0 0.9px, transparent 1.5px),
+    radial-gradient(circle at 70% 55%, var(--surface-raised) 0 1px, transparent 1.6px);
   opacity: 0.85;
 }
 @keyframes stamp-in {
@@ -156,7 +161,7 @@
 }
 .report-fail .report-icon {
   background: var(--bad);
-  color: #fff;
+  color: var(--on-bad);
 }
 .report-failure {
   color: var(--bad-ink);

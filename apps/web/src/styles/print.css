@@ -70,7 +70,6 @@
   }
 
   .topbar,
-  .footer,
   .no-print {
     display: none !important;
   }

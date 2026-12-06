@@ -34,6 +34,8 @@ export interface MockOptions {
   storage?: MockStorage
   /** Orice buletin valid devine eligibil la înregistrare (modul demonstrativ; pe serverul real lista o importă comisia). */
   openEnrollment?: boolean
+  /** Token-ul comisiei (site-ul): intrarea în panou se verifică, ca pe serverul real. */
+  getAdminToken?: () => string | null
 }
 
 /** Starea salvată, dacă există și are formatul curent; altfel null (datele de demonstrație se generează din nou). */
@@ -91,7 +93,7 @@ export function createMockBackend(options: MockOptions = {}): { client: ApiClien
     }
   }
 
-  const client = createMockClient(ctx, run, { openEnrollment: options.openEnrollment })
+  const client = createMockClient(ctx, run, { openEnrollment: options.openEnrollment, getAdminToken: options.getAdminToken })
   const tools = createMockTools(ctx, client, run)
   return { client, tools }
 }

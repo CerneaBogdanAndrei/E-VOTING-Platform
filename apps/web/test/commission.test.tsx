@@ -4,7 +4,7 @@
 import { cleanup, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { generateCredential } from '@evoting/crypto'
-import { ApiError, api, demoTools, prepareBallot, submitBallot, type Election } from '../src/api'
+import { ApiError, DEMO_ADMIN_TOKEN, api, demoTools, prepareBallot, submitBallot, type Election } from '../src/api'
 import { renderAt } from './render'
 
 const HOUR = 3600_000
@@ -203,11 +203,11 @@ describe('accesul la panoul comisiei', () => {
   })
 
   it('o eroare de rețea nu deloghează: token-ul rămâne și „Încearcă din nou” intră; doar 401 cere alt token', async () => {
-    sessionStorage.setItem('evoting.adminToken', 'token-de-test')
+    sessionStorage.setItem('evoting.adminToken', DEMO_ADMIN_TOKEN)
     const check = vi.spyOn(api, 'checkAdmin').mockRejectedValueOnce(new ApiError(0, 'Backend-ul nu răspunde'))
     const { user } = renderAt('/comisie')
     expect(await screen.findByText(/Accesul nu a putut fi verificat: Backend-ul nu răspunde/)).toBeTruthy()
-    expect(sessionStorage.getItem('evoting.adminToken')).toBe('token-de-test')
+    expect(sessionStorage.getItem('evoting.adminToken')).toBe(DEMO_ADMIN_TOKEN)
     await user.click(screen.getByRole('button', { name: 'Încearcă din nou' }))
     // lista scrutinelor (cu butonul „Scrutin nou”) apare doar după ce accesul a fost confirmat
     expect(await screen.findByRole('link', { name: 'Scrutin nou' })).toBeTruthy()
@@ -217,17 +217,35 @@ describe('accesul la panoul comisiei', () => {
     check.mockRejectedValueOnce(new ApiError(401, 'Token de comisie lipsă sau greșit'))
     renderAt('/comisie')
     expect(await screen.findByText('Token de comisie lipsă sau greșit')).toBeTruthy()
-    // pe serverul integrat, din nou intrarea în demonstrație (pe un server real, câmpul pentru token)
-    expect(screen.getByRole('button', { name: 'Intră în demonstrație' })).toBeTruthy()
+    // din nou formularul de intrare, cu câmpul pentru token (la fel pe serverul real și pe cel integrat)
+    expect(screen.getByLabelText('Token de acces')).toBeTruthy()
     expect(sessionStorage.getItem('evoting.adminToken')).toBeNull()
   })
 
-  it('fără token, panoul cere intrarea; în modul demonstrativ, cu un buton', async () => {
+  it('fără token, panoul cere token-ul: unul greșit e refuzat, al administratorului intră, un observator doar citește', async () => {
     sessionStorage.clear()
     const { user } = renderAt('/comisie')
-    await user.click(await screen.findByRole('button', { name: 'Intră în demonstrație' }))
+    const field = (await screen.findByLabelText('Token de acces')) as HTMLInputElement
+    // modul demonstrativ: token-ul administratorului e deja completat
+    expect(field.value).toBe(DEMO_ADMIN_TOKEN)
+    await user.clear(field)
+    await user.type(field, 'token-gresit')
+    await user.click(screen.getByRole('button', { name: 'Intră' }))
+    expect(await screen.findByText('Token de comisie lipsă sau greșit')).toBeTruthy()
+    const again = screen.getByLabelText('Token de acces')
+    await user.clear(again)
+    await user.type(again, DEMO_ADMIN_TOKEN)
+    await user.click(screen.getByRole('button', { name: 'Intră' }))
     expect(await screen.findByRole('link', { name: 'Scrutin nou' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Ieșire' })).toBeTruthy()
+
+    // un observator adăugat din panou intră cu token-ul lui și nu vede butoanele care schimbă ceva
+    const member = await api.createMember({ name: 'Ana Observatoare', role: 'observator' })
+    cleanup()
+    sessionStorage.setItem('evoting.adminToken', member.token)
+    renderAt('/comisie')
+    expect(await screen.findByText(/Ana Observatoare, observator/)).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Scrutin nou' })).toBeNull()
   })
 
   it('formularul: două scrutine pe același buletin, revotul și pragul „2 din 3” ajung în scrutinul creat', async () => {

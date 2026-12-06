@@ -37,7 +37,8 @@ export function resetDemo() {
 
 // în testele automate (Vitest, modul „test”), fără latență și fără stocare: fiecare rulare pornește de la zero
 const test = import.meta.env.MODE === 'test'
-const local = server.kind === 'local' ? createMockBackend({ latency: !test, storage: test ? undefined : browserStorage }) : null
+// intrarea în panoul comisiei se verifică și aici, cu token-ul din sessionStorage, ca pe serverul real
+const local = server.kind === 'local' ? createMockBackend({ latency: !test, storage: test ? undefined : browserStorage, getAdminToken }) : null
 
 export const api: ApiClient = local ? local.client : createHttpClient(API_URL!, { getAdminToken })
 

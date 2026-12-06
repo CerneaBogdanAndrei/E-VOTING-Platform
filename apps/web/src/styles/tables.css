@@ -81,3 +81,35 @@
   gap: 12px;
   margin-top: 12px;
 }
+
+/* Amprenta de culoare a unui hash (components/ui/Fingerprint.tsx): patru dungi, culorile temei curente */
+.fp {
+  display: inline-flex;
+  gap: 2px;
+  flex: none;
+  vertical-align: -2px;
+}
+.fp i {
+  width: 5px;
+  height: 13px;
+  border-radius: 2px;
+  background: var(--fp-l);
+}
+:root[data-theme='dark'] .fp i {
+  background: var(--fp-d);
+}
+.hash .fp {
+  margin-right: 6px;
+}
+.fp-compare .fp i {
+  width: 8px;
+  height: 20px;
+  border-radius: 3px;
+}
+@media print {
+  .fp i,
+  :root[data-theme='dark'] .fp i {
+    background: var(--fp-l);
+    print-color-adjust: exact;
+  }
+}

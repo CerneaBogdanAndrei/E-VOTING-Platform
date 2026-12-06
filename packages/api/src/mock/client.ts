@@ -5,7 +5,7 @@ import { authMessage, genesisHash, normalizeTrackingCode, verifySignature } from
 import { ApiError, type ApiClient, type CommissionMember } from '../contract/index.js'
 import { base64ToBytes, mrzFromDg1 } from '../identity/dg1.js'
 import { parseMrz } from '../identity/mrz.js'
-import { ROOT_ADMIN } from './contract-helpers.js'
+import { DEMO_ADMIN_TOKEN, ROOT_ADMIN } from './contract-helpers.js'
 import { clone, randomToken } from './random.js'
 import {
   cancelElection,
@@ -33,9 +33,21 @@ export type Run = <T>(fn: () => T | Promise<T>) => Promise<T>
 export interface MockClientOptions {
   /** Orice CNP valid devine eligibil la înregistrare (serverul integrat, modul demonstrativ). */
   openEnrollment?: boolean
+  /**
+   * Token-ul comisiei trimis de site. Cu el, intrarea în panou se verifică la fel ca pe serverul real: token-ul
+   * administratorului (DEMO_ADMIN_TOKEN) sau al unui membru nerevocat, altfel 401. Fără el, intrarea e liberă.
+   */
+  getAdminToken?: () => string | null
 }
 
-export function createMockClient(ctx: MockContext, run: Run, { openEnrollment = false }: MockClientOptions = {}): ApiClient {
+export function createMockClient(ctx: MockContext, run: Run, { openEnrollment = false, getAdminToken }: MockClientOptions = {}): ApiClient {
+  /** Cine e autentificat, ca /admin/check pe serverul real. */
+  const adminFor = (token: string | null) => {
+    if (token === DEMO_ADMIN_TOKEN) return { ...ROOT_ADMIN }
+    const member = [...ctx.members.values()].find((m) => !m.revokedAt && m.token === token)
+    if (member) return { id: member.id, name: member.name, role: member.role }
+    throw new ApiError(401, 'Token de comisie lipsă sau greșit')
+  }
   const registerCnp = (id: string, cnp: string, credentialPubkey: string, method: 'ocr' | 'nfc') => {
     const s = ctx.get(id)
     if (openEnrollment) enrollOnRegistration(ctx, s, cnp)
@@ -143,7 +155,7 @@ export function createMockClient(ctx: MockContext, run: Run, { openEnrollment = 
         return ctx.snapshot(s)
       }),
     getAuditLog: (id) => run(() => clone(ctx.get(id).audit)),
-    checkAdmin: () => run(() => ({ ...ROOT_ADMIN })),
+    checkAdmin: () => run(() => (getAdminToken ? adminFor(getAdminToken()) : { ...ROOT_ADMIN })),
     listMembers: () => run(() => [...ctx.members.values()].map(publicMember)),
     createMember: (input) =>
       run(() => {

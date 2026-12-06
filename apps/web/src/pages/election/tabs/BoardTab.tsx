@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { checkOwnEntry } from '@evoting/crypto'
 import { api, type BoardEntry, type Election } from '../../../api'
-import { ErrorBox, Hash, Icon } from '../../../components/ui'
+import { ErrorBox, Fingerprint, Hash, Icon } from '../../../components/ui'
 import { formatDateTime } from '../../../lib/format'
 import { useAsync } from '../../../lib/useAsync'
 
@@ -40,7 +40,8 @@ export function BoardTab({ election }: { election: Election }) {
     <section className="section">
       <p className="hint">
         Fiecare buletin primit intră aici, criptat, și conține hash-ul celui de dinainte: orice modificare ulterioară rupe lanțul. Caută-ți buletinul după codul
-        de urmărire primit în aplicație.
+        de urmărire primit în aplicație. Dungile colorate sunt amprenta codului, aceeași ca pe chitanța din aplicație; un cod și „hash-ul anterior” al
+        buletinului următor au aceleași culori.
       </p>
 
       <form className="search" onSubmit={search}>
@@ -58,9 +59,16 @@ export function BoardTab({ election }: { election: Election }) {
       </form>
       {found && (
         <div role="alert" className={`alert ${found.check.ok ? 'alert-ok' : 'alert-bad'}`}>
-          {found.check.ok
-            ? `Buletinul #${found.entry.seq} e pe board, primit la ${formatDateTime(found.entry.receivedAt)}. Hash-ul recalculat în browser corespunde codului.`
-            : 'Intrarea găsită nu corespunde codului: conținutul a fost modificat. Raportează comisiei.'}
+          <span>
+            {found.check.ok
+              ? `Buletinul #${found.entry.seq} e pe board, primit la ${formatDateTime(found.entry.receivedAt)}. Hash-ul recalculat în browser corespunde codului.`
+              : 'Intrarea găsită nu corespunde codului: conținutul a fost modificat. Raportează comisiei.'}
+          </span>
+          {found.check.ok && (
+            <span className="fp-compare" title="Aceeași amprentă ca pe chitanța din aplicație">
+              <Fingerprint hash={found.entry.hash} />
+            </span>
+          )}
         </div>
       )}
       {lookup.error && (
@@ -102,10 +110,10 @@ export function BoardTab({ election }: { election: Election }) {
                   >
                     <td className="num">{b.seq}</td>
                     <td>
-                      <Hash value={b.hash} linked={hover?.prevHash === b.hash} />
+                      <Hash value={b.hash} linked={hover?.prevHash === b.hash} fingerprint />
                     </td>
                     <td className="hide-sm">
-                      <Hash value={b.prevHash} linked={hover?.seq === b.seq} />
+                      <Hash value={b.prevHash} linked={hover?.seq === b.seq} fingerprint />
                     </td>
                     <td className="hide-sm">
                       <Hash value={b.credentialPubkey} head={6} tail={4} />

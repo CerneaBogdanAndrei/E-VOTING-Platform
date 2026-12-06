@@ -3,7 +3,7 @@
 
 import { Link } from 'react-router'
 import { api, contestGroups, type Election, type ElectionResult } from '../api'
-import { ErrorBox, Loading, StatusBadge, TurnoutMeter } from '../components/ui'
+import { ErrorBox, Fingerprint, Loading, StatusBadge, TurnoutMeter } from '../components/ui'
 import { candidateLabel, formatDateTime, formatDuration, formatInterval, intervalPhase, plural, shortHash } from '../lib/format'
 import { usePageTitle } from '../lib/usePageTitle'
 import { useAsync } from '../lib/useAsync'
@@ -192,36 +192,46 @@ function ElectionRow({ election: e, summary, detail }: { election: Election; sum
   )
 }
 
-/** Ultimele intrări ale registrului: fiecare conține hash-ul celei de dinainte, deci formează un lanț. */
+/**
+ * Ultimele intrări ale registrului, desenate ca rola de hârtie a unei case de marcat (ca bonul din aplicație):
+ * fiecare intrare conține hash-ul celei de dinainte, iar amprentele de culoare arată lanțul dintr-o privire,
+ * pentru că „leagă de” are culorile buletinului de dedesubt.
+ */
 function RegistryTape({ election }: { election: Election }) {
   const board = useAsync(() => api.getBoardPage(election.id, 1, 4), [election.id, election.stats.ballots])
   if (!board.data || board.data.total === 0) return null
   return (
-    <aside className="tape" aria-label="Ultimele buletine de pe registrul public">
-      <div className="tape-head">
-        <h2>Ultimele buletine primite</h2>
-        <span className="muted small">{plural(board.data.total, 'buletin', 'buletine')}</span>
-      </div>
-      <p className="tape-sub">{election.title}</p>
-      <ol className="tape-list">
-        {board.data.entries.map((b) => (
-          <li key={b.seq} className="tape-entry">
-            <span className="tape-seq" aria-label={`Buletinul ${b.seq}`}>
-              {b.seq}
-            </span>
-            <span className="tape-code" title={b.hash}>
-              {shortHash(b.hash, 10, 8)}
-            </span>
-            <span className="tape-prev">
-              leagă de <span title={b.prevHash}>{shortHash(b.prevHash, 8, 6)}</span>
-            </span>
-            <span className="tape-time">{formatDateTime(b.receivedAt)}</span>
-          </li>
-        ))}
-      </ol>
-      <Link to={`/scrutin/${election.id}?tab=registru`} className="tape-foot">
-        Tot registrul și verificarea lui
-      </Link>
-    </aside>
+    <div className="tape-roll">
+      <aside className="tape" aria-label="Ultimele buletine de pe registrul public">
+        <div className="tape-top">
+          <div className="tape-head">
+            <h2>Ultimele buletine primite</h2>
+            <span className="muted small">{plural(board.data.total, 'buletin', 'buletine')}</span>
+          </div>
+          <p className="tape-sub">{election.title}</p>
+        </div>
+        <ol className="tape-list">
+          {board.data.entries.map((b) => (
+            <li key={b.seq} className="tape-entry">
+              <span className="tape-seq" aria-label={`Buletinul ${b.seq}`}>
+                {b.seq}
+              </span>
+              <span className="tape-code" title={b.hash}>
+                <Fingerprint hash={b.hash} />
+                {shortHash(b.hash, 10, 8)}
+              </span>
+              <span className="tape-prev">
+                leagă de <Fingerprint hash={b.prevHash} />
+                <span title={b.prevHash}>{shortHash(b.prevHash, 8, 6)}</span>
+              </span>
+              <span className="tape-time">{formatDateTime(b.receivedAt)}</span>
+            </li>
+          ))}
+        </ol>
+        <Link to={`/scrutin/${election.id}?tab=registru`} className="tape-foot">
+          Tot registrul și verificarea lui
+        </Link>
+      </aside>
+    </div>
   )
 }

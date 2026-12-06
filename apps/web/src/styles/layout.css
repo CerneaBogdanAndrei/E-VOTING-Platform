@@ -9,7 +9,7 @@
   position: sticky;
   top: 0;
   z-index: 10;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  background: color-mix(in srgb, var(--bar-bg) 90%, transparent);
   backdrop-filter: saturate(1.4) blur(10px);
   border-bottom: 1px solid var(--line);
 }
@@ -34,8 +34,9 @@
 .brand:hover {
   text-decoration: none;
 }
+/* sigla rămâne în albastrul saturat al mărcii și noaptea (Material: culoarea mărcii, doar pe un element sau două) */
 .brand-mark {
-  color: var(--accent);
+  color: var(--brand);
   display: flex;
 }
 .nav {
@@ -205,38 +206,29 @@
 }
 
 .login {
-  max-width: 460px;
+  max-width: 480px;
   margin: 32px auto;
 }
-.login .card {
-  margin-top: 18px;
+.login-card {
+  padding: 28px 28px 22px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-raised);
 }
-
-/* Subsolul */
-.footer {
-  border-top: 1px solid var(--line);
-  background: var(--surface);
+.login-card h1 {
+  margin-top: 14px;
+  font-size: 28px;
 }
-.footer-inner {
-  max-width: var(--page);
-  margin: 0 auto;
-  padding: 22px 24px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 24px;
-  font-size: 14px;
-  color: var(--muted);
+.login-icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-2);
 }
-.footer-inner nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px;
-}
-.footer-inner a {
-  color: var(--ink-2);
-  font-weight: 600;
+.login-submit {
+  width: 100%;
 }
 
 /* Pagina „Cum funcționează” */

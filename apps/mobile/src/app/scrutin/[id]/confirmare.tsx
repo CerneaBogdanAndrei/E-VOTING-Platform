@@ -7,6 +7,7 @@ import { ActivityIndicator, Share, View } from 'react-native'
 import { Text } from '../../../components/ui/Text'
 import { api, verifyOwnBallot, type OwnBallotCheck } from '../../../api'
 import { Button, Card, Display, LinkButton, Notice, P, Screen } from '../../../components/ui'
+import { Fingerprint } from '../../../components/vote/Fingerprint'
 import { Ticket } from '../../../components/vote/Ticket'
 import { VerifiedSteps } from '../../../components/vote/VerifiedSteps'
 import { VoteSuccess } from '../../../components/vote/VoteSuccess'
@@ -104,7 +105,10 @@ export default function ConfirmationScreen() {
         }
         bottom={
           <>
-            <Text style={styles.label}>Cod de urmărire</Text>
+            <View style={styles.codeHead}>
+              <Text style={styles.label}>Cod de urmărire</Text>
+              <Fingerprint hash={receipt.trackingCode} size="large" />
+            </View>
             <Text style={styles.code} selectable>
               {groupHash(receipt.trackingCode)}
             </Text>
@@ -117,6 +121,7 @@ export default function ConfirmationScreen() {
       />
       <P muted>
         Codul îți găsește votul în registrul public, din aplicație sau de pe site. Nu dezvăluie pe cine ai votat, așa că îl poți păstra sau arăta fără grijă.
+        Dungile colorate sunt amprenta codului: pe site, în registru, buletinul tău are aceleași culori.
       </P>
     </Screen>
   )
@@ -131,6 +136,7 @@ const useStyles = makeStyles((colors) => ({
   ticketTitle: { fontSize: 19, fontWeight: '700', color: colors.ink },
   ticketMeta: { fontSize: 15, lineHeight: 21, color: colors.muted },
   label: { fontSize: 14, color: colors.muted, fontWeight: '600' },
+  codeHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   code: { ...mono, fontSize: 17, lineHeight: 27, color: colors.ink, letterSpacing: 0.5 },
   actions: { flexDirection: 'row', gap: 28, marginTop: 4 },
 }))

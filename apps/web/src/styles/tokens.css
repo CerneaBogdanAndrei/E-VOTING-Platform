@@ -51,6 +51,9 @@
   --bg: #f1f2f5;
   --surface: #ffffff;
   --surface-2: #f6f7f9;
+  /* foile ridicate (registrul, rezultatul, verdictul) și bara de sus; noaptea sunt mai deschise decât cardurile */
+  --surface-raised: #ffffff;
+  --bar-bg: #ffffff;
   --ink: #131a2b;
   --ink-2: #3a4357;
   --muted: #646d82;
@@ -62,6 +65,8 @@
   --accent-soft: #ebf0ff;
   --accent-line: #cdd9fc;
   --on-accent: #ffffff;
+  /* albastrul mărcii, saturat, pentru siglă: la fel în ambele teme */
+  --brand: #2b59e8;
   /* bara unui candidat care nu e primul, la rezultat */
   --bar: #b4c5f6;
   /* sigiliul (verificat), eroarea, atenționarea */
@@ -73,6 +78,7 @@
   --bad-ink: #9d2632;
   --bad-soft: #fdeef0;
   --bad-line: #f3c3c8;
+  --on-bad: #ffffff;
   --warn: #9a5a00;
   --warn-soft: #fff4e0;
   --warn-line: #f2d6a2;
@@ -96,38 +102,50 @@
   color-scheme: light;
 }
 
+/*
+ * Tema întunecată, după standardul Material Design (Google), apropiat de ce cere și Apple (HIG):
+ * - fundalul e gri foarte închis neutru, #121212, nu negru și nu bleumarin;
+ * - o suprafață mai „ridicată” e mai deschisă: peste fundal se pune alb la 5% (carduri), 9% (bara de sus),
+ *   11% (foile ridicate: registrul, rezultatul, verdictul verificării);
+ * - culoarea principală e desaturată (tonul „200” al albastrului mărcii), cu text închis pe ea; albastrul saturat
+ *   rămâne doar pe siglă, ca element de marcă;
+ * - textul e alb la 87% (principal) și 60% (secundar), iar liniile, alb la 12%;
+ * - fiecare text trece de contrastul 4,5:1 (WCAG AA) pe toate suprafețele.
+ */
 :root[data-theme='dark'] {
-  --bg: #0c1120;
-  --surface: #151b2c;
-  --surface-2: #1b2235;
-  --ink: #e9ecf5;
-  --ink-2: #c2c8d6;
-  --muted: #8f98ad;
-  --line: #252d42;
-  --line-2: #36405a;
-  /* puțin mai închis decât în aplicație (#4a6ef5), ca textul alb de pe butoane să treacă de contrastul 4,5:1 (WCAG AA) */
-  --accent: #4166f0;
-  --accent-2: #a3b8ff;
-  --accent-soft: #1a2550;
-  --accent-line: #2c3d78;
-  --on-accent: #ffffff;
-  --bar: #34477f;
-  --ok: #4cca91;
-  --ok-ink: #7ddcb0;
-  --ok-soft: #10271f;
-  --ok-line: #1f4a39;
-  --bad: #ff7b86;
-  --bad-ink: #ffa3aa;
-  --bad-soft: #2e1519;
-  --bad-line: #5a2630;
-  --warn: #f1b55c;
-  --warn-soft: #2b2110;
-  --warn-line: #57421d;
-  --code: #070b16;
-  --code-ink: #cfdafd;
-  --code-muted: #7083c2;
-  --stamp: #a3b8ff;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.35), 0 14px 34px -16px rgba(0, 0, 0, 0.7);
+  --bg: #121212;
+  --surface: #1e1e1e;
+  --surface-2: #252525;
+  --surface-raised: #2c2c2c;
+  --bar-bg: #272727;
+  --ink: #e1e1e1;
+  --ink-2: #c7c7c7;
+  --muted: #a0a0a0;
+  --line: #393939;
+  --line-2: #4b4b4b;
+  --accent: #a0b4f5;
+  --accent-2: #aec0f6;
+  --accent-soft: #333640;
+  --accent-line: #4f5770;
+  --on-accent: #121212;
+  --bar: #484e63;
+  --ok: #8fd3a9;
+  --ok-ink: #a8dfbd;
+  --ok-soft: #2d3630;
+  --ok-line: #42584a;
+  --bad: #cf6679;
+  --bad-ink: #f2a7b3;
+  --bad-soft: #37282b;
+  --bad-line: #5e383f;
+  --on-bad: #121212;
+  --warn: #ffcc80;
+  --warn-soft: #39332a;
+  --warn-line: #62523b;
+  --code: #161616;
+  --code-ink: #e1e1e1;
+  --code-muted: #a0b4f5;
+  --stamp: #a0b4f5;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-raised: 0 2px 4px rgba(0, 0, 0, 0.4), 0 16px 32px -14px rgba(0, 0, 0, 0.7);
   color-scheme: dark;
 }

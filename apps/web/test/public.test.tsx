@@ -60,7 +60,9 @@ describe('board-ul public', () => {
     await user.type(input, code)
     await user.click(screen.getByRole('button', { name: 'Caută' }))
     const ok = await screen.findByText(/Hash-ul recalculat în browser corespunde codului/)
-    expect(ok.className).toContain('alert-ok')
+    expect(ok.closest('.alert')!.className).toContain('alert-ok')
+    // amprenta de culoare a codului găsit, aceeași ca pe chitanța din aplicație
+    expect(ok.closest('.alert')!.querySelectorAll('.fp i')).toHaveLength(4)
     // bug-ul reparat: o tastă în plus schimba mesajul verde într-o acuzație de manipulare
     await user.type(input, '{Backspace}{Backspace}')
     expect(screen.queryByText(/conținutul a fost modificat/)).toBeNull()

@@ -43,6 +43,49 @@ export const formatInterval = (from: string, to: string) => `${formatDateTime(fr
 
 export const shortHash = (hex: string, head = 8, tail = 6) => (hex.length <= head + tail + 1 ? hex : `${hex.slice(0, head)}…${hex.slice(-tail)}`)
 
+/** Din OKLCH (luminozitate și saturație percepute egal, pe orice nuanță) în #rrggbb, tăiat la gama sRGB. */
+function oklchHex(l: number, c: number, hueDeg: number): string {
+  const h = (hueDeg * Math.PI) / 180
+  const a = c * Math.cos(h)
+  const b = c * Math.sin(h)
+  const lc = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3
+  const mc = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3
+  const sc = (l - 0.0894841775 * a - 1.291485548 * b) ** 3
+  const linear = [
+    4.0767416621 * lc - 3.3077115913 * mc + 0.2309699292 * sc,
+    -1.2684380046 * lc + 2.6097574011 * mc - 0.3413193965 * sc,
+    -0.0041960863 * lc - 0.7034186147 * mc + 1.707614701 * sc,
+  ]
+  return (
+    '#' +
+    linear
+      .map((x) => {
+        const v = x <= 0.0031308 ? 12.92 * x : 1.055 * Math.max(0, x) ** (1 / 2.4) - 0.055
+        return Math.round(Math.min(1, Math.max(0, v)) * 255)
+          .toString(16)
+          .padStart(2, '0')
+      })
+      .join('')
+  )
+}
+
+/**
+ * Amprenta de culoare a unui hash: patru culori, din primii 8 octeți (câte 16 biți pe culoare dau nuanța).
+ * Aceeași pe site și în aplicație, deci codul din chitanță și intrarea din registru se recunosc dintr-o privire,
+ * iar „hash-ul anterior” al unui buletin are culorile buletinului de dinainte. E doar un ajutor vizual, ca
+ * imaginile „randomart” ale cheilor SSH: dovada rămâne compararea codului întreg. Toate culorile au aceeași
+ * luminozitate percepută (OKLCH), mai deschisă noaptea, ca să se vadă la fel de bine pe hârtie și pe fundalul închis.
+ */
+export function hashColors(hex: string, scheme: 'light' | 'dark' = 'light', count = 4): string[] {
+  const colors: string[] = []
+  for (let i = 0; i < count; i++) {
+    const word = parseInt(hex.slice(i * 4, i * 4 + 4), 16)
+    const hue = Number.isFinite(word) ? (word / 65536) * 360 : 0
+    colors.push(scheme === 'dark' ? oklchHex(0.78, 0.11, hue) : oklchHex(0.62, 0.15, hue))
+  }
+  return colors
+}
+
 /** Codul de urmărire în grupuri de câte 8 caractere, mai ușor de citit și comparat. */
 export const groupHash = (hex: string) => hex.match(/.{1,8}/g)?.join(' ') ?? hex
 

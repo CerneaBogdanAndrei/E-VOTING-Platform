@@ -65,16 +65,6 @@ export function Layout() {
       <main className="page" id="continut" tabIndex={-1}>
         <Outlet />
       </main>
-      <footer className="footer">
-        <div className="footer-inner">
-          <span>Vot electronic verificabil end-to-end. Lucrare de licență, UDJG, Facultatea ACIEE, 2026.</span>
-          <nav aria-label="Legături de subsol">
-            <Link to="/">Scrutine</Link>
-            <Link to="/despre">Cum funcționează</Link>
-            <Link to="/comisie">Panoul comisiei</Link>
-          </nav>
-        </div>
-      </footer>
     </div>
   )
 }
