@@ -200,6 +200,14 @@ Din punctele slabe găsite de analiză (`ANALIZA.md`) s-au rezolvat cele mai imp
 - **Accesibilitate**: „Sari la conținut”, focus vizibil, contrast WCAG AA în ambele teme, titlul paginii în browser.
 - **Bug-uri reparate**: „Modifică scrutinul” pierdea scrutinele multiple, revotul și cvorumul; jurnalul afișa coduri brute (de exemplu `election.cancel`); copierea hash-urilor pe o adresă fără HTTPS; orele ciudate ale scrutinelor de demonstrație; în aplicație, căsuța goală de pe buletin se vede acum (chenar punctat).
 - Testele: de la 206 la 209. Ghidul complet: 9.52–9.54 și întrebarea 49.
+
+## Pasul 19. Tema întunecată după standard și amprenta de culoare (6 decembrie, seara)
+
+- **Tema întunecată după Material Design** (Google), pe site și în aplicație: fundal gri neutru #121212, suprafețe mai deschise cu cât sunt mai ridicate, albastrul desaturat cu text închis pe butoane; albastrul saturat al mărcii doar pe siglă.
+- **Amprenta de culoare a hash-urilor** (`hashColors`, comună): patru dungi din cod, aceleași pe chitanța din aplicație și în registrul de pe site; lanțul se vede din culori.
+- **Registrul de pe pagina de start, ca rola unei case de marcat**; subsolul a fost scos.
+- **Intrarea în panou**: același formular cu token pe serverul real și pe cel integrat (acolo, token-ul `demonstratie` e completat; membrii intră cu token-ul lor).
+- Testele: de la 209 la 210. Ghidul complet: 9.55 și întrebările 50–51.
 ---
 
 # Partea II: fiecare fișier, pe rând
@@ -233,7 +241,7 @@ Din punctele slabe găsite de analiză (`ANALIZA.md`) s-au rezolvat cele mai imp
 
 | Fișier | Ce face |
 | --- | --- |
-| `ci.yml` | La fiecare push, pe serverele GitHub: instalează tot, rulează linterul și verificarea formatării, cele 194 de teste (cu un PostgreSQL pornit ca serviciu; 20 dintre ele folosesc site-ul într-un browser simulat), plus, separat, cele 15 teste ale aplicației mobile, construiește tot și rulează `npm audit`; separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
+| `ci.yml` | La fiecare push, pe serverele GitHub: instalează tot, rulează linterul și verificarea formatării, cele 195 de teste (cu un PostgreSQL pornit ca serviciu; 20 dintre ele folosesc site-ul într-un browser simulat), plus, separat, cele 15 teste ale aplicației mobile, construiește tot și rulează `npm audit`; separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
 | `android-apk.yml` | Construiește APK-ul. Pornește doar manual (Actions → Android APK → Run workflow); în timpul lucrului, aplicația se încearcă pe telefon cu Expo Go. Pașii: Node 22 și Java 17, construirea pachetelor comune, `expo prebuild` (generează proiectul Android), `gradlew assembleRelease` (compilează; doar arm64, ca fișierul să fie mai mic), apoi copierea APK-ului în `apk/`, încărcarea lui ca artifact și commit-ul pe branch. Câmpul opțional `api_url` leagă APK-ul de un server real. |
 
 ## `packages/crypto/`: criptografia

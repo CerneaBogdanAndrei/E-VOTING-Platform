@@ -201,7 +201,7 @@ E-VOTING-Platform
 | `src/api/index.ts` | Alege serverul: cel real sau cel integrat (cu datele în browser); „Reîncepe demonstrația”. |
 | `src/api/config.ts` | Citește `VITE_API_URL`. |
 | `src/api/admin.ts` | Ține token-ul comisiei în `sessionStorage` și identitatea (nume, rol) autentificată. |
-| `src/components/layout/Layout.tsx` | Bara de sus, meniul, butonul temei (și „Mod demonstrativ”, pe serverul integrat), subsolul. |
+| `src/components/layout/Layout.tsx` | Bara de sus, meniul, butonul temei (și „Mod demonstrativ”, pe serverul integrat). |
 | `src/components/layout/AdminGate.tsx` | Intrarea în panoul comisiei (cu token-ul; în modul demonstrativ, cu un buton). |
 | `src/components/ui/StatusBadge.tsx`, `Hash.tsx`, `Stat.tsx`, `Countdown.tsx`, `Feedback.tsx` | Insigna de stare, hash-ul scurtat, cifrele statistice, „se închide peste…”, mesajele (se încarcă, eroare, confirmare). |
 | `src/components/ui/Icon.tsx`, `BackLink.tsx`, `Turnout.tsx`, `Stamp.tsx`, `Tabs.tsx` | Iconițele desenate, legătura „înapoi”, participarea ca bară cu cvorumul, ștampila „VERIFICAT”, tab-urile (cu săgețile). |

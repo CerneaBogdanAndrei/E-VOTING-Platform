@@ -2,7 +2,7 @@
 
 Panoul comisiei (creare, modificare și ștergere de scrutine, membri cu roluri, token-uri trustees, import eligibili, deschidere/închidere, jurnal de audit) și pagina publică (registrul public, rezultat, verificare publică în browser, audit Benaloh, procesul-verbal de tipărit). React 19 + Vite + React Router; teste cu Vitest, jsdom și Testing Library.
 
-Aspectul e cel al aplicației de telefon: fontul Atkinson Hyperlegible, paleta „cerneală pe hârtie”, tema luminoasă și cea întunecată (butonul din bara de sus), varianta de telefon (de la 720 px în jos) și ștampila „VERIFICAT” când verificarea publică trece. Accesibilitate: „Sari la conținut”, focus vizibil, tab-uri WAI-ARIA cu săgețile, contrast WCAG AA în ambele teme.
+Aspectul e cel al aplicației de telefon: fontul Atkinson Hyperlegible, paleta „cerneală pe hârtie”, tema luminoasă și cea întunecată (după Material Design: #121212, albastrul desaturat; butonul din bara de sus), amprenta de culoare a hash-urilor (`Fingerprint`, aceeași ca în aplicație), varianta de telefon (de la 720 px în jos) și ștampila „VERIFICAT” când verificarea publică trece. Accesibilitate: „Sari la conținut”, focus vizibil, tab-uri WAI-ARIA cu săgețile, contrast WCAG AA în ambele teme.
 
 ```bash
 npm run dev -w @evoting/web                                  # serverul integrat, http://localhost:5173
@@ -17,8 +17,8 @@ npm test -w @evoting/web                                     # 20 de teste, pe s
 | --- | --- |
 | `src/main.tsx`, `src/App.tsx` | Pornirea și lista rutelor; paginile comisiei sunt copiii unei singure rute `comisie`, învelite într-un singur `AdminGate`. |
 | `src/api/` | Serverul (`VITE_API_URL` sau cel integrat, în browser, cu datele în `localStorage`), `demoTools`, `resetDemo`, token-ul comisiei în `sessionStorage`, identitatea autentificată (`useAdmin`, `canEdit`). |
-| `src/components/layout/` | `Layout` („Sari la conținut”, bara de sus cu meniul, „Mod demonstrativ” pe serverul integrat și butonul temei, subsolul), `AdminGate` (intrarea în panoul comisiei: token-ul verificat o dată, uitat doar la 401, „Încearcă din nou” la o eroare de rețea; pe serverul integrat, „Intră în demonstrație”). |
-| `src/components/ui/` | Componente mici: `StatusBadge`, `Hash` (copiază și fără HTTPS), `Stat`, `Countdown` („se închide peste…”), `ContestList`, `Feedback` (`Loading`, `ErrorBox`, `Message`), `Icon` (iconițele desenate), `BackLink`, `Turnout` (participarea cu cvorumul), `Stamp` (ștampila „VERIFICAT”), `Tabs` și `TabPanel` (WAI-ARIA). |
+| `src/components/layout/` | `Layout` („Sari la conținut”, bara de sus cu meniul, „Mod demonstrativ” pe serverul integrat și butonul temei), `AdminGate` (intrarea în panoul comisiei: token-ul verificat o dată, uitat doar la 401, „Încearcă din nou” la o eroare de rețea; același formular pe serverul integrat, cu token-ul `demonstratie` completat). |
+| `src/components/ui/` | Componente mici: `StatusBadge`, `Hash` (copiază și fără HTTPS), `Stat`, `Countdown` („se închide peste…”), `ContestList`, `Feedback` (`Loading`, `ErrorBox`, `Message`), `Icon` (iconițele desenate), `BackLink`, `Turnout` (participarea cu cvorumul), `Stamp` (ștampila „VERIFICAT”), `Tabs` și `TabPanel` (WAI-ARIA), `Fingerprint` (amprenta de culoare a unui hash). |
 | `src/pages/Home.tsx`, `About.tsx` | Pagina de start (ideea, ultimele buletine de pe registru, scrutinele pe etape) și „Cum funcționează”. |
 | `src/pages/commission/` | `CommissionList`, `CommissionNew`, `CommissionEdit`, `ElectionForm` (formularul comun), `CommissionMembers`, `CommissionElection` și bucățile ei în `parts/` (`Steps`, `TrusteeTokens`, `EligibleImport`, `BoardHead`, `AuditLog`, `DemoToolsPanel`). |
 | `src/pages/election/` | `ElectionPublic` (tab-ul ales e în adresă, `?tab=`) și tab-urile ei în `tabs/` (`BoardTab`, `ResultTab`, `VerificationTab`, `BenalohTab`, `ParametersTab`), plus `ProcesVerbal` (`/scrutin/:id/proces-verbal`). |

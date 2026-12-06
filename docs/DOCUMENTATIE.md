@@ -107,7 +107,7 @@ Tehnologiile, conform planului:
 npm install                 # instalează toate pachetele monorepo-ului (fără aplicația mobilă)
 npm run build               # construiește pachetele, backend-ul, CLI-urile și site-ul
 npm run lint && npm run format:check
-npm test                    # 73 + 41 de teste unitare, 60 pentru server (45 end-to-end pe PostgreSQL), 20 pentru site (Vitest)
+npm test                    # 73 + 42 de teste unitare, 60 pentru server (45 end-to-end pe PostgreSQL), 20 pentru site (Vitest)
 (cd apps/mobile && npm test)  # 15 pentru aplicația mobilă (jest-expo)
 ```
 
@@ -629,7 +629,7 @@ Rezultate obținute la rulare:
 | Suită | Teste | Ce acoperă |
 | --- | --- | --- |
 | `packages/crypto` | 73 | `encoding`, `elgamal`, `ballot`, `trustee`, `verifier` (18), `parallel` (10, și `checkBallot`), `dkg` (7: părți, contestații, oricare t din n, Lagrange), `contests` (9: scrutine multiple, revot, autoritatea de înregistrare) |
-| `packages/api` | 41 | `format`, `mock` (18: și cvorumul, anularea, scrutinele multiple, revotul, t-din-n, autoritatea, datele păstrate între porniri, înscrierea deschisă, votul numărat la cerere), `benchmark` (3), `cnp` (5), `mrz`, `dg1` |
+| `packages/api` | 42 | `format` (și amprenta de culoare), `mock` (18: și cvorumul, anularea, scrutinele multiple, revotul, t-din-n, autoritatea, datele păstrate între porniri, înscrierea deschisă, votul numărat la cerere), `benchmark` (3), `cnp` (5), `mrz`, `dg1` |
 | `apps/backend` | 60 | Fără bază (15): `pg-options` (7, și certificatul Supabase), `schema-sql`, `health`, `backup` (2), `master-list` (2). Pe PostgreSQL real (45): fluxul complet, intervalul, comisia (și cvorumul, anularea), baza „ca în producție”, limitarea de rată, CLI-urile (și t-din-n), `advanced` (6: scrutine multiple, revot, t-din-n cu contestație, autoritatea de înregistrare, roluri separate, fire și flux NDJSON) |
 
 | `apps/web` | 20 | Vitest + jsdom + Testing Library: `public` (9, și pagina de start pe etape, tab-urile WAI-ARIA în adresă, urna sigilată, ștampila „VERIFICAT”), `commission` (11, și intrarea în panou, formularul cu scrutine multiple, revot și prag, modificarea care le păstrează, anularea) |
