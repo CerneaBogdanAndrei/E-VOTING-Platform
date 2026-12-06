@@ -172,7 +172,7 @@ export function ProcesVerbal() {
             </tr>
             <tr>
               <th>Cvorum ({quorumLabel(e.quorum)})</th>
-              <td className="num">{e.quorum.numerator > 0 ? `${quorum.required} · ${quorum.reached ? 'atins' : 'neatins'}` : '—'}</td>
+              <td className="num">{e.quorum.numerator > 0 ? `${quorum.required} (${quorum.reached ? 'atins' : 'neatins'})` : '—'}</td>
             </tr>
           </tbody>
         </table>
@@ -253,7 +253,7 @@ export function ProcesVerbal() {
           <ul className="pv-failures">
             {verification.report.steps
               .filter((s) => s.status === 'fail')
-              .flatMap((s) => s.failures.slice(0, 5).map((f, i) => <li key={`${s.id}-${i}`}>{`${s.title} · ${f.where}: ${f.message}`}</li>))}
+              .flatMap((s) => s.failures.slice(0, 5).map((f, i) => <li key={`${s.id}-${i}`}>{`${s.title}, ${f.where}: ${f.message}`}</li>))}
           </ul>
         )}
         <p className="hint">

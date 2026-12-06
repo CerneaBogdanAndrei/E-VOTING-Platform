@@ -94,6 +94,9 @@ code,
 .space-between {
   justify-content: space-between;
 }
+.row-end {
+  justify-content: flex-end;
+}
 .gap-s {
   gap: 8px;
 }

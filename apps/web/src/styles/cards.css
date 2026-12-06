@@ -290,8 +290,25 @@
 }
 .cmd {
   display: grid;
-  gap: 4px;
+  gap: 6px;
   margin-top: 12px;
+}
+/* numele trustee-ului și „Copiază comanda”, pe același rând */
+.cmd-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+/* un token sau un hash de transmis mai departe, cu „Copiază” alături */
+.copy-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.copy-field > code {
+  flex: 1;
+  min-width: 0;
 }
 .cmd code,
 .code-block {

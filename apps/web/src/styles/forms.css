@@ -68,6 +68,16 @@
   width: 40px;
   padding: 0;
 }
+/* „Copiază”: după copiere, aceeași culoare ca un hash copiat */
+.copy-btn {
+  flex: none;
+}
+.copy-done,
+.copy-done:hover:not(:disabled) {
+  border-color: var(--ok-line);
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
 .input {
   width: 100%;
   min-height: 40px;

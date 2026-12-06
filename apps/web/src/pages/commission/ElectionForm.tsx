@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { contestGroups, DEFAULT_QUORUM, MAX_CONTESTS, QUORUM_PRESETS, sameQuorum, type CreateElectionInput, type Election } from '../../api'
+import { Icon } from '../../components/ui'
 
 interface Row {
   key: number
@@ -81,6 +82,8 @@ export function ElectionForm({
   }
   const many = contests.length > 1
   const named = trustees.filter((t) => t.name.trim()).length
+  // pragul ales rămâne valabil doar cât e între 2 și n − 1; dacă se scot trustees, revine la „toți”
+  const effectiveThreshold = threshold > 1 && threshold < named ? threshold : 0
 
   const submit = async (ev: FormEvent) => {
     ev.preventDefault()
@@ -99,7 +102,7 @@ export function ElectionForm({
         allowBlank,
         requireNfc,
         allowRevote,
-        ...(!editing && threshold > 1 && threshold < named ? { threshold } : {}),
+        ...(!editing && effectiveThreshold ? { threshold: effectiveThreshold } : {}),
         ...(quorumIndex >= 0 ? { quorum: QUORUM_PRESETS[quorumIndex].quorum } : {}),
       })
     } catch (err) {
@@ -128,7 +131,7 @@ export function ElectionForm({
           </label>
           <label className="field">
             <span>Închidere</span>
-            <input className="input" type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} required />
+            <input className="input" type="datetime-local" value={closesAt} min={opensAt} onChange={(e) => setClosesAt(e.target.value)} required />
           </label>
         </div>
         <p className="hint">
@@ -157,9 +160,10 @@ export function ElectionForm({
                   type="button"
                   className="btn btn-icon"
                   onClick={() => setContests(contests.filter((x) => x.key !== contest.key))}
-                  aria-label="Scoate scrutinul"
+                  aria-label={`Scoate scrutinul ${k + 1}`}
+                  title="Scoate scrutinul"
                 >
-                  ×
+                  <Icon name="cross" />
                 </button>
               </div>
             ) : (
@@ -172,27 +176,49 @@ export function ElectionForm({
             {rows.map((c, i) => (
               <div key={c.key} className="row-edit">
                 <span className="row-index">{i + 1}</span>
-                <input className="input" placeholder="Nume" value={c.name} onChange={(e) => update(rows, setRows, c.key, { name: e.target.value })} />
                 <input
                   className="input"
+                  placeholder="Nume"
+                  aria-label={`Numele candidatului ${i + 1}`}
+                  value={c.name}
+                  onChange={(e) => update(rows, setRows, c.key, { name: e.target.value })}
+                />
+                <input
+                  className="input"
+                  aria-label={`Descrierea candidatului ${i + 1}`}
                   placeholder="Descriere (ex. Calculatoare, anul III)"
                   value={c.description}
                   onChange={(e) => update(rows, setRows, c.key, { description: e.target.value })}
                 />
-                <button type="button" className="btn btn-icon" onClick={() => move(contest, i, -1)} disabled={i === 0} aria-label="Mută în sus">
-                  ↑
+                <button
+                  type="button"
+                  className="btn btn-icon"
+                  onClick={() => move(contest, i, -1)}
+                  disabled={i === 0}
+                  aria-label={`Mută candidatul ${i + 1} în sus`}
+                  title="Mută în sus"
+                >
+                  <Icon name="up" />
                 </button>
-                <button type="button" className="btn btn-icon" onClick={() => move(contest, i, 1)} disabled={i === rows.length - 1} aria-label="Mută în jos">
-                  ↓
+                <button
+                  type="button"
+                  className="btn btn-icon"
+                  onClick={() => move(contest, i, 1)}
+                  disabled={i === rows.length - 1}
+                  aria-label={`Mută candidatul ${i + 1} în jos`}
+                  title="Mută în jos"
+                >
+                  <Icon name="down" />
                 </button>
                 <button
                   type="button"
                   className="btn btn-icon"
                   onClick={() => setRows(rows.filter((x) => x.key !== c.key))}
                   disabled={rows.length <= 2}
-                  aria-label="Șterge"
+                  aria-label={`Șterge candidatul ${i + 1}`}
+                  title={rows.length <= 2 ? 'Un scrutin are cel puțin doi candidați' : 'Șterge candidatul'}
                 >
-                  ×
+                  <Icon name="cross" />
                 </button>
               </div>
             ))}
@@ -272,15 +298,21 @@ export function ElectionForm({
           {trustees.map((t, i) => (
             <div key={t.key} className="row-edit row-edit-short">
               <span className="row-index">{i + 1}</span>
-              <input className="input" value={t.name} onChange={(e) => update(trustees, setTrustees, t.key, { name: e.target.value })} />
+              <input
+                className="input"
+                aria-label={`Numele trustee-ului ${i + 1}`}
+                value={t.name}
+                onChange={(e) => update(trustees, setTrustees, t.key, { name: e.target.value })}
+              />
               <button
                 type="button"
                 className="btn btn-icon"
                 onClick={() => setTrustees(trustees.filter((x) => x.key !== t.key))}
                 disabled={trustees.length <= 1}
-                aria-label="Șterge"
+                aria-label={`Șterge trustee-ul ${i + 1}`}
+                title="Șterge trustee-ul"
               >
-                ×
+                <Icon name="cross" />
               </button>
             </div>
           ))}
@@ -289,7 +321,7 @@ export function ElectionForm({
           </button>
           <label className="field mt-s">
             <span>Decriptarea rezultatului cere</span>
-            <select className="input" value={threshold} onChange={(e) => setThreshold(Number(e.target.value))}>
+            <select className="input" value={effectiveThreshold} onChange={(e) => setThreshold(Number(e.target.value))}>
               <option value={0}>Toți trustees ({named})</option>
               {Array.from({ length: Math.max(0, named - 2) }, (_, i) => i + 2).map((t) => (
                 <option key={t} value={t}>
@@ -299,8 +331,8 @@ export function ElectionForm({
             </select>
           </label>
           <p className="hint">
-            {threshold > 0
-              ? `Cu ${threshold} din ${named}: dacă un trustee își pierde cheia sau lipsește, rezultatul se poate decripta fără el; ${threshold - 1 === 1 ? 'un singur trustee nu poate' : `${threshold - 1} trustees nu pot`} decripta nimic singuri. Cheia se generează distribuit, în trei runde (keygen, share, confirm).`
+            {effectiveThreshold > 0
+              ? `Cu ${effectiveThreshold} din ${named}: dacă un trustee își pierde cheia sau lipsește, rezultatul se poate decripta fără el; ${effectiveThreshold - 1 === 1 ? 'un singur trustee nu poate' : `${effectiveThreshold - 1} trustees nu pot`} decripta nimic singuri. Cheia se generează distribuit, în trei runde (keygen, share, confirm).`
               : 'Cu toți: un singur trustee cinstit ajunge ca nimeni să nu poată decripta voturi individuale, dar dacă unul își pierde cheia, rezultatul nu mai poate fi decriptat.'}
           </p>
         </div>

@@ -45,8 +45,9 @@ export function About() {
       <h2>4. Registrul public (bulletin board)</h2>
       <p>
         Fiecare buletin intră într-un registru public în care se poate doar adăuga (append-only); fiecare intrare conține hash-ul celei anterioare, deci orice
-        modificare rupe lanțul. Primești codul de urmărire (hash-ul intrării tale) cu care îți găsești buletinul în tab-ul „Registrul public” de pe{' '}
-        <Link to="/">pagina scrutinului</Link>.
+        modificare rupe lanțul. Primești codul de urmărire (hash-ul intrării tale) cu care îți găsești buletinul în tab-ul „Registrul public” de pe pagina
+        scrutinului (toate scrutinele sunt pe <Link to="/">pagina de start</Link>). Lângă cod apare și amprenta lui de culoare, aceeași ca pe chitanța din
+        aplicație.
       </p>
 
       <h2>5. Numărarea homomorfă</h2>

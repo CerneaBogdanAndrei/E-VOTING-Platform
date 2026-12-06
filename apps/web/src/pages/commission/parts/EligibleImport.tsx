@@ -125,21 +125,37 @@ export function EligibleImport({ election, onImported }: { election: Election; o
           {error}
         </div>
       )}
+      {/* rezultatul, rând cu rând; rândurile cu zero lipsesc, în afară de primul */}
       {outcome?.mode === 'add' && (
         <div role="alert" className={`alert mt-s ${outcome.result.invalid.length ? 'alert-warn' : 'alert-ok'}`}>
-          <span>
-            Importați: {outcome.result.imported} · duplicate: {outcome.result.duplicates} · invalide: {outcome.result.invalid.length}
-            {invalidLines(outcome.result.invalid)}
-          </span>
+          <ul className="outcome">
+            <li>Adăugați în listă: {outcome.result.imported}</li>
+            {outcome.result.duplicates > 0 && <li>Erau deja în listă: {outcome.result.duplicates}</li>}
+            {outcome.result.invalid.length > 0 && (
+              <li>
+                CNP-uri invalide: {outcome.result.invalid.length}
+                {invalidLines(outcome.result.invalid)}
+              </li>
+            )}
+          </ul>
         </div>
       )}
       {outcome?.mode === 'remove' && (
         <div role="alert" className={`alert mt-s ${outcome.result.invalid.length || outcome.result.voted ? 'alert-warn' : 'alert-ok'}`}>
-          <span>
-            Scoși: {outcome.result.removed} (dintre care cu înregistrarea ștearsă: {outcome.result.registrationsRemoved}) · nu erau în listă:{' '}
-            {outcome.result.notFound} · păstrați pentru că au votat deja: {outcome.result.voted} · invalide: {outcome.result.invalid.length}
-            {invalidLines(outcome.result.invalid)}
-          </span>
+          <ul className="outcome">
+            <li>
+              Scoși din listă: {outcome.result.removed}
+              {outcome.result.registrationsRemoved > 0 && `, dintre care cu înregistrarea ștearsă: ${outcome.result.registrationsRemoved}`}
+            </li>
+            {outcome.result.notFound > 0 && <li>Nu erau în listă: {outcome.result.notFound}</li>}
+            {outcome.result.voted > 0 && <li>Păstrați, pentru că au votat deja: {outcome.result.voted}</li>}
+            {outcome.result.invalid.length > 0 && (
+              <li>
+                CNP-uri invalide: {outcome.result.invalid.length}
+                {invalidLines(outcome.result.invalid)}
+              </li>
+            )}
+          </ul>
         </div>
       )}
     </div>

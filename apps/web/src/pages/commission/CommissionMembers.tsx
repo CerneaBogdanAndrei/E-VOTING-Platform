@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, type AdminRole, type CreatedMember } from '../../api'
 import { canEdit, useAdmin } from '../../api/admin'
-import { BackLink, ErrorBox, Loading, Message } from '../../components/ui'
+import { BackLink, CopyButton, ErrorBox, Loading, Message, type MessageKind } from '../../components/ui'
 import { usePageTitle } from '../../lib/usePageTitle'
 import { formatDateTime, roleLabel } from '../../lib/format'
 import { useAsync } from '../../lib/useAsync'
@@ -15,31 +15,38 @@ export function CommissionMembers() {
   const [name, setName] = useState('')
   const [role, setRole] = useState<AdminRole>('comisie')
   const [created, setCreated] = useState<CreatedMember>()
-  const [error, setError] = useState<string>()
+  const [message, setMessage] = useState<{ kind: MessageKind; text: string }>()
   const [busy, setBusy] = useState(false)
+  // revocarea e definitivă (token-ul nu mai poate fi reactivat), deci cere a doua apăsare, ca ștergerea unui scrutin
+  const [confirmRevoke, setConfirmRevoke] = useState<string>()
 
   const submit = async (ev: FormEvent) => {
     ev.preventDefault()
     setBusy(true)
-    setError(undefined)
+    setMessage(undefined)
     try {
       setCreated(await api.createMember({ name: name.trim(), role }))
       setName('')
       members.reload()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setMessage({ kind: 'bad', text: err instanceof Error ? err.message : String(err) })
     } finally {
       setBusy(false)
     }
   }
 
-  const revoke = async (id: string) => {
-    setError(undefined)
+  const revoke = async (id: string, memberName: string) => {
+    setMessage(undefined)
+    setBusy(true)
     try {
       await api.revokeMember(id)
+      setMessage({ kind: 'ok', text: `Token-ul lui ${memberName} a fost revocat: nu mai poate intra în panou.` })
       members.reload()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setMessage({ kind: 'bad', text: err instanceof Error ? err.message : String(err) })
+    } finally {
+      setBusy(false)
+      setConfirmRevoke(undefined)
     }
   }
 
@@ -78,13 +85,16 @@ export function CommissionMembers() {
             <div className="card card-warn mt-s">
               <h3>Token-ul lui {created.name}: afișat o singură dată</h3>
               <p className="hint">Trimite-l pe un canal separat. Serverul păstrează doar hash-ul lui.</p>
-              <code className="code-block">{created.token}</code>
+              <div className="copy-field">
+                <code className="code-block">{created.token}</code>
+                <CopyButton text={created.token} />
+              </div>
             </div>
           )}
         </form>
       )}
 
-      {error && <Message kind="bad">{error}</Message>}
+      {message && <Message kind={message.kind}>{message.text}</Message>}
       {members.loading && !members.data && <Loading />}
       {members.error && <ErrorBox error={members.error} onRetry={members.reload} />}
       {members.data && (
@@ -115,10 +125,20 @@ export function CommissionMembers() {
                   <td>{m.revokedAt ? <span className="badge badge-warn">revocat</span> : <span className="badge badge-ok">activ</span>}</td>
                   {canEdit(admin) && (
                     <td className="num">
-                      {!m.revokedAt && (
-                        <button type="button" className="btn btn-small" onClick={() => revoke(m.id)}>
+                      {!m.revokedAt && confirmRevoke !== m.id && (
+                        <button type="button" className="btn btn-small" disabled={busy} onClick={() => setConfirmRevoke(m.id)}>
                           Revocă
                         </button>
+                      )}
+                      {!m.revokedAt && confirmRevoke === m.id && (
+                        <span className="row gap-s row-end">
+                          <button type="button" className="btn btn-small btn-danger" disabled={busy} onClick={() => revoke(m.id, m.name)}>
+                            Da, revocă definitiv
+                          </button>
+                          <button type="button" className="btn btn-small" onClick={() => setConfirmRevoke(undefined)}>
+                            Nu
+                          </button>
+                        </span>
                       )}
                     </td>
                   )}

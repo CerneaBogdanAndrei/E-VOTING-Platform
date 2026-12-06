@@ -234,7 +234,7 @@ export function CommissionElection() {
         <Stat
           label="Au votat"
           value={e.stats.voters}
-          hint={`participare ${percent(e.stats.voters, e.stats.eligible)}${e.stats.ballots > e.stats.voters ? ` · ${plural(e.stats.ballots, 'buletin', 'buletine')}` : ''}`}
+          hint={`participare ${percent(e.stats.voters, e.stats.eligible)}${e.stats.ballots > e.stats.voters ? `, ${plural(e.stats.ballots, 'buletin', 'buletine')} cu revoturi` : ''}`}
         />
         {e.quorum.numerator > 0 ? (
           <Stat label={`Cvorum (${quorumLabel(e.quorum)})`} value={quorum.required} hint={quorum.reached ? 'atins' : `mai trebuie ${quorum.missing}`} />

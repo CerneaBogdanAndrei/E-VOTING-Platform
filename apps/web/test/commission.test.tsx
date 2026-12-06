@@ -1,5 +1,5 @@
-// Panoul comisiei, pe serverul integrat (intrarea în demonstrație, fără token): închiderea cu confirmare,
-// token-urile trustees care nu se pierd, scoaterea din lista de eligibili și scrutinul „doar NFC”.
+// Panoul comisiei, pe serverul integrat (intrat cu token-ul demonstrației): închiderea cu confirmare,
+// token-urile trustees care nu se pierd, scoaterea din lista de eligibili, scrutinul „doar NFC” și membrii.
 
 import { cleanup, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -88,11 +88,11 @@ describe('panoul comisiei', () => {
     // prima apăsare doar cere confirmarea
     expect((await api.getElection(e.id)).stats.eligible).toBe(3)
     await user.click(screen.getByRole('button', { name: 'Da, scoate-i din listă' }))
-    const outcome = await screen.findByText(/Scoși: 1/)
+    const outcome = (await screen.findByText(/Scoși din listă: 1/)).closest('.alert')!
     expect(outcome.textContent).toContain('cu înregistrarea ștearsă: 1')
-    expect(outcome.textContent).toContain('nu erau în listă: 1')
-    expect(outcome.textContent).toContain('păstrați pentru că au votat deja: 1')
-    expect(outcome.textContent).toContain('invalide: 1 (linia 4)')
+    expect(outcome.textContent).toContain('Nu erau în listă: 1')
+    expect(outcome.textContent).toContain('Păstrați, pentru că au votat deja: 1')
+    expect(outcome.textContent).toContain('CNP-uri invalide: 1 (linia 4)')
     expect((await api.getElection(e.id)).stats).toEqual({ eligible: 2, registered: 1, ballots: 1, voters: 1 })
   })
 
@@ -277,6 +277,41 @@ describe('accesul la panoul comisiei', () => {
     // panoul arată pragul și opțiunile grupate pe scrutine
     expect(screen.getByText(/Decriptarea cere oricare 2 din 3 trustees/)).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Senatul' })).toBeTruthy()
+  })
+
+  it('pragul „t din n” revine la „toți” când se scot trustees (înainte, textul rămânea „Cu 3 din 3”)', async () => {
+    const { user } = renderAt('/comisie/nou')
+    await user.click(await screen.findByRole('button', { name: '+ Trustee' }))
+    await user.type(screen.getByLabelText('Numele trustee-ului 4'), 'Rectoratul')
+    const select = screen.getByLabelText('Decriptarea rezultatului cere') as HTMLSelectElement
+    await user.selectOptions(select, 'Oricare 3 din 4')
+    expect(screen.getByText(/^Cu 3 din 4/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Șterge trustee-ul 4' }))
+    expect(select.value).toBe('0')
+    expect(screen.queryByText(/^Cu 3 din/)).toBeNull()
+    expect(screen.getByText(/^Cu toți:/)).toBeTruthy()
+  })
+
+  it('membrii: token-ul nou are „Copiază”; „Revocă” cere confirmare, „Nu” îl lasă activ, „Da” îl revocă', async () => {
+    const { user } = renderAt('/comisie/membri')
+    await user.type(await screen.findByPlaceholderText('ex. Maria Pop'), 'Ion Membru')
+    await user.click(screen.getByRole('button', { name: 'Creează membrul' }))
+    const card = (await screen.findByText(/Token-ul lui Ion Membru: afișat o singură dată/)).closest('.card') as HTMLElement
+    const token = card.querySelector('code')!.textContent!
+    await user.click(within(card).getByRole('button', { name: 'Copiază' }))
+    expect(await within(card).findByRole('button', { name: 'Copiat' })).toBeTruthy()
+    expect(await navigator.clipboard.readText()).toBe(token)
+
+    const active = async () => !(await api.listMembers()).find((m) => m.name === 'Ion Membru')!.revokedAt
+    const row = (await screen.findByRole('cell', { name: 'Ion Membru' })).closest('tr')!
+    await user.click(within(row).getByRole('button', { name: 'Revocă' }))
+    await user.click(within(row).getByRole('button', { name: 'Nu' }))
+    expect(await active()).toBe(true)
+    await user.click(within(row).getByRole('button', { name: 'Revocă' }))
+    await user.click(within(row).getByRole('button', { name: 'Da, revocă definitiv' }))
+    expect(await screen.findByText(/Token-ul lui Ion Membru a fost revocat/)).toBeTruthy()
+    expect(await active()).toBe(false)
+    expect(within(row).getByText('revocat')).toBeTruthy()
   })
 
   it('„Anulează scrutinul”: cere motivul și confirmarea; scrutinul apare anulat, cu motivul', async () => {

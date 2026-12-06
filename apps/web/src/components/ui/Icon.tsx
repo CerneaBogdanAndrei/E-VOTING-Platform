@@ -27,6 +27,14 @@ const paths = {
     </>
   ),
   download: <path d="M10 3.5v9m-4-4l4 4 4-4M4 16h12" />,
+  up: <path d="M10 15.5v-11m-5 5l5-5 5 5" />,
+  down: <path d="M10 4.5v11m-5-5l5 5 5-5" />,
+  copy: (
+    <>
+      <rect x="7.2" y="7.2" width="9.3" height="9.3" rx="1.8" />
+      <path d="M12.8 7.2V5.3a1.8 1.8 0 0 0-1.8-1.8H5.3a1.8 1.8 0 0 0-1.8 1.8V11a1.8 1.8 0 0 0 1.8 1.8h1.9" />
+    </>
+  ),
 }
 
 export type IconName = keyof typeof paths

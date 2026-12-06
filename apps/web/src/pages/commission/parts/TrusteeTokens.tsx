@@ -1,4 +1,5 @@
 import { server, type Election, type TrusteeToken } from '../../../api'
+import { CopyButton } from '../../../components/ui'
 import { keygenCommand, tokensFile } from '../../../lib/trusteeTokens'
 
 /**
@@ -26,12 +27,18 @@ export function TrusteeTokens({ election, tokens, onDone }: { election: Election
         reîncărcare, până apeși „Am transmis token-urile”.
         {server.kind === 'local' && ' În modul demonstrativ, folosește „Trustees își generează cheile” din caseta de demonstrație de mai jos.'}
       </p>
-      {tokens.map((t) => (
-        <div key={t.trusteeId} className="cmd">
-          <strong>{t.name}</strong>
-          <code className="mono">{keygenCommand(base, election.id, t)}</code>
-        </div>
-      ))}
+      {tokens.map((t) => {
+        const command = keygenCommand(base, election.id, t)
+        return (
+          <div key={t.trusteeId} className="cmd">
+            <div className="cmd-head">
+              <strong>{t.name}</strong>
+              <CopyButton text={command} label="Copiază comanda" />
+            </div>
+            <code className="mono">{command}</code>
+          </div>
+        )
+      })}
       <div className="row gap-s mt-s">
         <button type="button" className="btn" onClick={download}>
           Descarcă comenzile (.txt)

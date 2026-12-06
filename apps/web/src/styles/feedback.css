@@ -25,6 +25,13 @@
   border-color: var(--warn-line);
   color: var(--warn);
 }
+/* rezultatul unui import: câte un rând pentru fiecare număr */
+.outcome {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 2px;
+}
 
 /* Tab-urile: pe ecrane înguste se derulează pe orizontală, nu se rup pe două rânduri */
 .tabs {

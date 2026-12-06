@@ -21,9 +21,16 @@ function readPref(): ThemePref {
   }
 }
 
+/** Bara de sus a site-ului (--bar-bg din tokens.css), pentru bara browserului de pe telefon. */
+const BAR_COLOR = { light: '#ffffff', dark: '#272727' }
+
 function apply(pref: ThemePref) {
-  const dark = pref === 'dark' || (pref === 'system' && systemDark())
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  const theme = pref === 'dark' || (pref === 'system' && systemDark()) ? 'dark' : 'light'
+  document.documentElement.dataset.theme = theme
+  // index.html are câte o culoare pentru fiecare temă a sistemului; o temă aleasă de mână le înlocuiește pe amândouă
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
+    meta.content = pref === 'system' ? BAR_COLOR[meta.media.includes('dark') ? 'dark' : 'light'] : BAR_COLOR[theme]
+  })
 }
 
 /** Tema aleasă și trecerea la următoarea (automată → luminoasă → întunecată). */

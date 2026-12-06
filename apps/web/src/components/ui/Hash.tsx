@@ -1,33 +1,7 @@
 import { useState } from 'react'
+import { copyText } from '../../lib/clipboard'
 import { shortHash } from '../../lib/format'
 import { Fingerprint } from './Fingerprint'
-
-/** Copiază un text; pe o adresă fără HTTPS (de exemplu în rețeaua locală) browserul n-are clipboard API, deci altfel. */
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text)
-      return true
-    }
-  } catch {
-    // încearcă varianta veche
-  }
-  const area = document.createElement('textarea')
-  area.value = text
-  area.setAttribute('readonly', '')
-  area.style.position = 'fixed'
-  area.style.opacity = '0'
-  document.body.appendChild(area)
-  area.select()
-  let ok = false
-  try {
-    ok = document.execCommand('copy')
-  } catch {
-    ok = false
-  }
-  area.remove()
-  return ok
-}
 
 /**
  * Hash afișat trunchiat; la click se copiază întreg. `linked`: face parte din perechea evidențiată a lanțului.
