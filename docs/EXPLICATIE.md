@@ -208,6 +208,15 @@ Din punctele slabe găsite de analiză (`ANALIZA.md`) s-au rezolvat cele mai imp
 - **Registrul de pe pagina de start, ca rola unei case de marcat**; subsolul a fost scos.
 - **Intrarea în panou**: același formular cu token pe serverul real și pe cel integrat (acolo, token-ul `demonstratie` e completat; membrii intră cu token-ul lor).
 - Testele: de la 209 la 210. Ghidul complet: 9.55 și întrebările 50–51.
+
+## Pasul 20. Panoul comisiei, mai sigur și mai ușor de folosit (7 decembrie)
+
+- **Revocarea unui membru cere confirmare** („Da, revocă definitiv”), ca ștergerea unui scrutin.
+- **„Copiază”** lângă token-ul unui membru nou, comenzile trustees și hash-ul board-ului (`CopyButton`, `src/lib/clipboard.ts`).
+- **Formularul de scrutin**: iconițe desenate pentru „mută” și „șterge”, cu etichete pentru cititoarele de ecran; pragul „t din n” revine la „toți” când se scot trustees (bug: rămânea ales în ascuns); închiderea nu poate fi înaintea deschiderii.
+- **Fără „·”**: rezultatul importului de eligibili e o listă, cu câte un rând pentru fiecare număr.
+- **Bara browserului pe telefon** are culoarea barei de sus și urmează tema aleasă (rămăsese bleumarinul vechi).
+- Testele: de la 210 la 212. Ghidul complet: 9.56 și întrebarea 52.
 ---
 
 # Partea II: fiecare fișier, pe rând
@@ -241,7 +250,7 @@ Din punctele slabe găsite de analiză (`ANALIZA.md`) s-au rezolvat cele mai imp
 
 | Fișier | Ce face |
 | --- | --- |
-| `ci.yml` | La fiecare push, pe serverele GitHub: instalează tot, rulează linterul și verificarea formatării, cele 195 de teste (cu un PostgreSQL pornit ca serviciu; 20 dintre ele folosesc site-ul într-un browser simulat), plus, separat, cele 15 teste ale aplicației mobile, construiește tot și rulează `npm audit`; separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
+| `ci.yml` | La fiecare push, pe serverele GitHub: instalează tot, rulează linterul și verificarea formatării, cele 197 de teste (cu un PostgreSQL pornit ca serviciu; 22 dintre ele folosesc site-ul într-un browser simulat), plus, separat, cele 15 teste ale aplicației mobile, construiește tot și rulează `npm audit`; separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
 | `android-apk.yml` | Construiește APK-ul. Pornește doar manual (Actions → Android APK → Run workflow); în timpul lucrului, aplicația se încearcă pe telefon cu Expo Go. Pașii: Node 22 și Java 17, construirea pachetelor comune, `expo prebuild` (generează proiectul Android), `gradlew assembleRelease` (compilează; doar arm64, ca fișierul să fie mai mic), apoi copierea APK-ului în `apk/`, încărcarea lui ca artifact și commit-ul pe branch. Câmpul opțional `api_url` leagă APK-ul de un server real. |
 
 ## `packages/crypto/`: criptografia

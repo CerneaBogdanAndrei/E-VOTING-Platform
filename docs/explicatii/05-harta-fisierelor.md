@@ -204,8 +204,8 @@ E-VOTING-Platform
 | `src/components/layout/Layout.tsx` | Bara de sus, meniul, butonul temei (și „Mod demonstrativ”, pe serverul integrat). |
 | `src/components/layout/AdminGate.tsx` | Intrarea în panoul comisiei (cu token-ul; în modul demonstrativ, cu un buton). |
 | `src/components/ui/StatusBadge.tsx`, `Hash.tsx`, `Stat.tsx`, `Countdown.tsx`, `Feedback.tsx` | Insigna de stare, hash-ul scurtat, cifrele statistice, „se închide peste…”, mesajele (se încarcă, eroare, confirmare). |
-| `src/components/ui/Icon.tsx`, `BackLink.tsx`, `Turnout.tsx`, `Stamp.tsx`, `Tabs.tsx` | Iconițele desenate, legătura „înapoi”, participarea ca bară cu cvorumul, ștampila „VERIFICAT”, tab-urile (cu săgețile). |
-| `src/lib/theme.ts`, `useTabParam.ts`, `usePageTitle.ts` | Tema (automată, luminoasă, întunecată), tab-ul ales ținut în adresă, titlul paginii în browser. |
+| `src/components/ui/Icon.tsx`, `BackLink.tsx`, `Turnout.tsx`, `Stamp.tsx`, `Tabs.tsx`, `Fingerprint.tsx`, `CopyButton.tsx` | Iconițele desenate, legătura „înapoi”, participarea ca bară cu cvorumul, ștampila „VERIFICAT”, tab-urile (cu săgețile), amprenta de culoare a unui hash, butonul „Copiază”. |
+| `src/lib/theme.ts`, `useTabParam.ts`, `usePageTitle.ts`, `clipboard.ts` | Tema (automată, luminoasă, întunecată, cu bara browserului de pe telefon), tab-ul ales ținut în adresă, titlul paginii în browser, copierea unui text (și fără HTTPS). |
 | `src/pages/Home.tsx` | Lista scrutinelor. |
 | `src/pages/About.tsx` | „Cum funcționează”, pentru public. |
 | `src/pages/commission/CommissionList.tsx` | Lista scrutinelor pentru comisie. |
