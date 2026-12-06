@@ -1,6 +1,7 @@
 // Scrutinele de demonstrație: unul deschis (cu câteva voturi), unul în configurare
 // și unul numărat. Se generează la prima cerere, cu CNP-uri fictive. Datele sunt
-// relative la „acum”, ca scrutinul deschis să fie mereu în intervalul lui de vot.
+// relative la ziua de azi, ca scrutinul deschis să fie mereu în intervalul lui de vot,
+// iar orele sunt rotunde, ca la un scrutin real (8:00 – 20:00), nu ora la care s-a pornit aplicația.
 
 import { generateCnp } from '../identity/cnp.js'
 import { addEligible, close, simulateKeys, simulateTallyNow, voteRandomly } from './rules.js'
@@ -14,9 +15,18 @@ export interface SeedVoters {
 }
 
 const TRUSTEES = [{ name: 'Comisia electorală' }, { name: 'Observatori independenți' }, { name: 'Reprezentanții candidaților' }]
-const DAY = 24 * 3600_000
 
-const at = (now: number, days: number, hours = 0) => new Date(now + days * DAY + hours * 3600_000).toISOString()
+const HOUR = 3600_000
+
+/** Ziua `days` față de azi, la ora `hour` (ora locală a dispozitivului). */
+function dayAt(now: number, days: number, hour: number): Date {
+  const d = new Date(now)
+  d.setHours(0, 0, 0, 0)
+  d.setDate(d.getDate() + days)
+  d.setHours(hour)
+  return d
+}
+const at = (now: number, days: number, hour: number) => dayAt(now, days, hour).toISOString()
 
 export function seedDemoElections(ctx: MockContext, seedVoters: SeedVoters, now = Date.now()) {
   const cnps = (n: number) => Array.from({ length: n }, () => generateCnp(ctx.rand))
@@ -25,8 +35,8 @@ export function seedDemoElections(ctx: MockContext, seedVoters: SeedVoters, now 
   const consiliu = ctx.newState(
     {
       title: 'Reprezentanți studenți – Consiliul Facultății ACIEE',
-      opensAt: at(now, -3),
-      closesAt: at(now, 4),
+      opensAt: at(now, -3, 8),
+      closesAt: at(now, 4, 20),
       candidates: [
         { name: 'Andrei Munteanu', description: 'Calculatoare, anul III' },
         { name: 'Ioana Dumitrescu', description: 'Automatică, anul II' },
@@ -40,7 +50,7 @@ export function seedDemoElections(ctx: MockContext, seedVoters: SeedVoters, now 
   addEligible(ctx, consiliu, cnps(150))
   simulateKeys(ctx, consiliu)
   consiliu.data.status = 'open'
-  voteRandomly(ctx, consiliu, seedVoters.open, [5, 4, 3, 1], new Date(now - 2 * DAY), 26 * 3600_000, false)
+  voteRandomly(ctx, consiliu, seedVoters.open, [5, 4, 3, 1], dayAt(now, -2, 9), 26 * HOUR, false)
 
   // în configurare, se deschide peste cinci zile
   const senat = ctx.newState(
@@ -62,8 +72,8 @@ export function seedDemoElections(ctx: MockContext, seedVoters: SeedVoters, now 
   const consultare = ctx.newState(
     {
       title: 'Consultare: proiectul finanțat de Liga Studenților',
-      opensAt: at(now, -23),
-      closesAt: at(now, -21),
+      opensAt: at(now, -23, 8),
+      closesAt: at(now, -21, 18),
       candidates: [
         { name: 'Hackathon studențesc', description: 'Eveniment de 48 de ore, premii' },
         { name: 'Sala de lectură', description: 'Renovare și program prelungit' },
@@ -78,9 +88,11 @@ export function seedDemoElections(ctx: MockContext, seedVoters: SeedVoters, now 
   addEligible(ctx, consultare, cnps(60))
   simulateKeys(ctx, consultare)
   consultare.data.status = 'open'
-  voteRandomly(ctx, consultare, seedVoters.tallied, [3, 5, 2], new Date(now - 23 * DAY + 3600_000), 40 * 3600_000, false)
+  voteRandomly(ctx, consultare, seedVoters.tallied, [3, 5, 2], dayAt(now, -23, 9), 48 * HOUR, false)
   close(consultare)
   simulateTallyNow(ctx, consultare)
+  // rezultatul a fost publicat în seara închiderii, nu acum, când se generează demonstrația
+  if (consultare.result) consultare.result.publishedAt = at(now, -21, 20)
 
   for (const s of [consiliu, senat, consultare]) ctx.store.set(s.data.id, s)
 }

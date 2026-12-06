@@ -136,6 +136,7 @@ function Facts({ election: e }: { election: Election }) {
 function DemoFinish({ election: e, onDone }: { election: Election; onDone: () => void }) {
   const styles = useStyles()
   const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState<string>()
   const finish = () =>
     Alert.alert('Încheie votul acum?', 'Mod demonstrativ: votul se închide înainte de termen, iar trustees decriptează împreună totalul.', [
       { text: 'Anulează', style: 'cancel' },
@@ -143,8 +144,12 @@ function DemoFinish({ election: e, onDone }: { election: Election; onDone: () =>
         text: 'Încheie și numără',
         onPress: async () => {
           setBusy(true)
+          setFailed(undefined)
           try {
             await demoTools!.closeAndTally(e.id)
+          } catch (err) {
+            // fără asta, o eroare (de exemplu scrutinul închis între timp) nu se vedea deloc
+            setFailed(friendlyError(err))
           } finally {
             setBusy(false)
             onDone()
@@ -159,6 +164,7 @@ function DemoFinish({ election: e, onDone }: { election: Election; onDone: () =>
         Pe serverul integrat poți vedea tot drumul unui vot fără să aștepți data de închidere: votul se închide, iar rezultatul se calculează din voturile
         criptate.
       </Text>
+      {failed && <Notice tone="bad" text={failed} />}
       <LinkButton title={busy ? 'Se numără…' : 'Încheie votul acum și publică rezultatul'} onPress={finish} />
     </Card>
   )
