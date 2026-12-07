@@ -8,7 +8,7 @@ Aspectul e cel al aplicației de telefon: fontul Atkinson Hyperlegible, paleta �
 npm run dev -w @evoting/web                                  # serverul integrat, http://localhost:5173
 VITE_API_URL=http://localhost:3000 npm run dev -w @evoting/web   # backend real (sau pune VITE_API_URL în .env.local)
 npm run build -w @evoting/web && npm run lint -w @evoting/web
-npm test -w @evoting/web                                     # 22 de teste, pe serverul integrat (după npm run build:packages)
+npm test -w @evoting/web                                     # 24 de teste, pe serverul integrat (după npm run build:packages)
 ```
 
 ## Structura

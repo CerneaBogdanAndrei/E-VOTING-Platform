@@ -2,7 +2,7 @@
 
 Acest fișier explică **tot** proiectul, pas cu pas, pentru cineva care n-a mai văzut codul și nu știe nici criptografie, nici programare web. Explică ce face sistemul, ideile matematice din spate, fiecare tehnologie și de ce a fost aleasă, fiecare folder și fiecare fișier, drumul unui vot prin cod, baza de date, securitatea, testele, cum pornești totul și ce te pot întreba la susținere.
 
-> Starea descrisă: **7 decembrie 2026**, după reorganizarea codului (16 nov.), etapele de dezvoltare din noiembrie, mutarea bazei pe Supabase (2 dec.), runda din 3 decembrie (mai multe scrutine pe același buletin, revotul, trustees t-din-n, autoritatea de înregistrare separată, cvorumul, anularea, certificatele CSCA ale României, scalarea, notificările și testele aplicației; Partea 9, de la 9.29), aplicația refăcută ca produs (3 dec. seara, 9.41), aspectul ei nou (4 dec., 9.47) tema întunecată, cu ștampila „VOTAT” și fontul Atkinson Hyperlegible (4 dec. seara, 9.49) și site-ul refăcut, cu varianta de telefon, tema întunecată și bug-urile reparate (6 dec., 9.52), apoi tema întunecată după Material Design și amprenta de culoare a hash-urilor (6 dec. seara, 9.55) și panoul comisiei mai sigur, cu revocarea confirmată și „Copiază” (7 dec., 9.56). Toate cifrele de aici (teste, tabele, rute) sunt numărate pe codul de acum. Diagramele sunt în `DIAGRAME.md`.
+> Starea descrisă: **7 decembrie 2026**, după reorganizarea codului (16 nov.), etapele de dezvoltare din noiembrie, mutarea bazei pe Supabase (2 dec.), runda din 3 decembrie (mai multe scrutine pe același buletin, revotul, trustees t-din-n, autoritatea de înregistrare separată, cvorumul, anularea, certificatele CSCA ale României, scalarea, notificările și testele aplicației; Partea 9, de la 9.29), aplicația refăcută ca produs (3 dec. seara, 9.41), aspectul ei nou (4 dec., 9.47) tema întunecată, cu ștampila „VOTAT” și fontul Atkinson Hyperlegible (4 dec. seara, 9.49) și site-ul refăcut, cu varianta de telefon, tema întunecată și bug-urile reparate (6 dec., 9.52), apoi tema întunecată după Material Design și amprenta de culoare a hash-urilor (6 dec. seara, 9.55) panoul comisiei mai sigur, cu revocarea confirmată și „Copiază” (7 dec., 9.56), și paginile publice verificate pe ecran, cu verdictul corect pe un scrutin încă deschis (7 dec., 9.57). Toate cifrele de aici (teste, tabele, rute) sunt numărate pe codul de acum. Diagramele sunt în `DIAGRAME.md`.
 
 ## Cum să folosești ghidul
 
@@ -1721,6 +1721,20 @@ Testele: de la 210 la **212** (site 22): pragul care revine la „toți”; memb
 - pe pagina membrilor, tabelul (și mesajul de după revocare) se lipea de cardul „Membru nou”, fără spațiu între ele; acum între un card și tabelul sau mesajul de după el sunt 16 px, ca între două carduri (`styles/cards.css`);
 - „Copiat” e mai scurt decât „Copiază” (și mult mai scurt decât „Copiază comanda”), deci butonul se îngusta la copiere, iar caseta token-ului de lângă el sărea câțiva pixeli. Acum ambele texte stau unul peste altul în buton (`.copy-label`, o grilă cu o singură celulă) și se vede doar cel activ; butonul are lățimea celui mai lung și nu se mai mișcă. Textul ascuns e marcat `aria-hidden`, deci cititorul de ecran îl aude doar pe cel vizibil.
 
+## 9.57 Tot pe 7 decembrie: paginile publice, verificate pe ecran
+
+Autorul a cerut să se caute în continuare probleme și să fie reparate. Paginile publice (pagina de start, cele cinci tab-uri ale fiecărui scrutin, procesul-verbal, „Cum funcționează”, pagina inexistentă) au fost deschise în același Chrome fără fereastră, în ambele teme și la lățimea unui telefon, iar verificarea publică a fost rulată pe fiecare scrutin. Ce s-a găsit și s-a reparat:
+
+- **Bug: verificarea spunea „Rezultatul e corect, matematic” pe un scrutin încă deschis**, deși acolo nu există încă niciun rezultat (agregatul și decriptarea sunt „sărite”). Acum, cât timp lipsește rezultatul, titlul e „Registrul e corect, până acum”, iar textul spune că agregatul și rezultatul se verifică după numărare (la un scrutin anulat: că nu are rezultat). La fel în procesul-verbal („Tot ce se poate verifica acum trece (4 pași trecuți din 6; 2 nu se pot face fără rezultat…)”, în loc de „Toate verificările trec (4 pași trecuți din 6)”) și în verificatorul din linia de comandă („REGISTRUL ESTE VERIFICAT.” în loc de „REZULTATUL ESTE VERIFICAT.”). Ce e verificat e același lucru; s-a schimbat doar ce se afirmă despre el.
+- **Procesul-verbal pe telefon**: în tabelul „Participarea”, eticheta „Buletine pe registrul public (bulletin board)” nu se rupea pe rânduri și lăsa valorii cât un cuvânt („6 (2 / prin / NFC…”). Acum tabelele „etichetă: valoare” au aceeași împărțire a coloanelor în toate secțiunile (`table-layout: fixed`, `.pv-kv`), iar etichetele se rup pe rânduri. Tot acolo, un scrutin fără cvorum scria „Cvorum (fără cvorum)” cu valoarea „—”; acum eticheta e „Cvorum”, iar valoarea, „fără cvorum”.
+- **Meniul de sus**: pe pagina unui scrutin și în procesul-verbal nu era evidențiat nimic; acum e evidențiat „Scrutine”, ca vizitatorul să știe în ce parte a site-ului se află.
+- **„Registru”, nu „board”, în tot ce citește publicul**: pasul de verificare „Lanțul de hash-uri al registrului”, mesajele de eroare ale verificatorului (`packages/crypto`), procesul-verbal („Ultima intrare din registru”), căutarea („Buletinul #6 e în registru”), „Cum funcționează”, panoul comisiei. Documentația folosește în continuare „board” ca termen tehnic (bulletin board).
+- **„Cum funcționează”**: „n-a trișat” și `HMAC-SHA256(k, CNP)` se rupeau la cratimă, pe două rânduri; acum rămân întregi.
+
+Verificate și găsite în regulă: căutarea după codul de urmărire acceptă și litere mari (codul se normalizează înainte de comparare), egalitatea de voturi apare ca „Egalitate: …” pe pagina de start, pagina inexistentă trimite înapoi la scrutine.
+
+Testele: de la 212 la **214** (site 24): verdictul pe un scrutin deschis, în tab și în procesul-verbal; plus cvorumul scris în cuvinte în testul procesului-verbal. Verificatorul din linia de comandă a fost rulat pe datele serverului integrat (un scrutin deschis și unul numărat).
+
 ---
 
 # Partea 10. Cum pornești și folosești totul, pas cu pas
@@ -1768,7 +1782,7 @@ TEST_DATABASE_URL=postgres://evoting:evoting@localhost:5433/evoting_test npm tes
 $env:TEST_DATABASE_URL = "postgres://evoting:evoting@localhost:5433/evoting_test"; npm test
 ```
 
-Rezultatul așteptat: **73 + 42 + 60 = 175 de teste** (criptografie, API, server) **plus 22 de teste ale site-ului** (Vitest), deci **197**, toate trecute; cele 15 ale aplicației mobile se rulează separat (`cd apps/mobile && npm test`). Doar testele site-ului: `npm test -w @evoting/web` (după `npm run build:packages`). Atenție: testele **golesc** baza de test la fiecare rulare, deci nu folosi o bază cu date de păstrat (niciodată baza de pe Supabase).
+Rezultatul așteptat: **73 + 42 + 60 = 175 de teste** (criptografie, API, server) **plus 24 de teste ale site-ului** (Vitest), deci **199**, toate trecute; cele 15 ale aplicației mobile se rulează separat (`cd apps/mobile && npm test`). Doar testele site-ului: `npm test -w @evoting/web` (după `npm run build:packages`). Atenție: testele **golesc** baza de test la fiecare rulare, deci nu folosi o bază cu date de păstrat (niciodată baza de pe Supabase).
 
 ## 10.3 Demonstrație fără server (serverul integrat)
 
@@ -1977,14 +1991,14 @@ DATABASE_URL=... node demos/attacks/dist/tamper-board.js --election <ID> --seq 3
 
 # Partea 11. Testele: ce verifică fiecare
 
-Un **test automat** e un mic program care folosește codul proiectului și verifică un rezultat așteptat („buletinul cu două voturi trebuie respins”). Dacă o modificare strică ceva, testul pică. Proiectul are **212 teste** (175 pentru criptografie, API și server, 22 pentru site, 15 pentru aplicația mobilă), rulate cu `npm test` (aplicația mobilă separat, cu `cd apps/mobile && npm test`) și, la fiecare `git push`, de GitHub Actions.
+Un **test automat** e un mic program care folosește codul proiectului și verifică un rezultat așteptat („buletinul cu două voturi trebuie respins”). Dacă o modificare strică ceva, testul pică. Proiectul are **214 teste** (175 pentru criptografie, API și server, 24 pentru site, 15 pentru aplicația mobilă), rulate cu `npm test` (aplicația mobilă separat, cu `cd apps/mobile && npm test`) și, la fiecare `git push`, de GitHub Actions.
 
 | Suită | Teste | Rulează pe |
 | --- | --- | --- |
 | `packages/crypto` | 73 | doar matematica, fără server (inclusiv t-din-n, scrutinele multiple, revotul, autoritatea de înregistrare și verificarea pe `worker_threads` reale) |
 | `packages/api` | 42 | parserele de identitate, formatările în română (și amprenta de culoare a hash-urilor), măsurătorile de pe telefon și serverul integrat (și datele păstrate între porniri) |
 | `apps/backend` | 60 | serverul real, pornit pe un PostgreSQL real (45); testele CLI rulează programele ca procese separate; 15 teste fără bază (opțiunile conexiunii, scriptul SQL, `/health`, copia de siguranță, lista CSCA) |
-| `apps/web` | 22 | site-ul întreg, cu rutele reale, într-un browser simulat (jsdom), pe serverul integrat |
+| `apps/web` | 24 | site-ul întreg, cu rutele reale, într-un browser simulat (jsdom), pe serverul integrat |
 | `apps/mobile` | 15 | componentele și logica aplicației (jest-expo, React Native Testing Library), pe serverul integrat |
 
 Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, îi trimit cereri HTTP adevărate și verifică inclusiv ce a ajuns în baza de date.
@@ -2253,7 +2267,7 @@ Serverul refuză orice vot după `closesAt`, închide singur scrutinul (verific�
 Criptarea unui buletin durează ~20 ms; serverul validează ~40 de buletine pe secundă pe un fir, iar cu `BALLOT_WORKERS` pe toate nucleele (pe 16 nuclee, votul dus-întors scade de la 487 la 98 ms la 16 voturi simultane); verificarea publică ia ~24 ms per buletin pe un fir (4 minute la 10.000), dar se împarte pe toate nucleele: ~6 s în loc de ~30 s la 1.000 de buletine, pe un PC cu 8 nuclee. Pentru o facultate (10.000 de voturi într-o zi, sub 0,2 pe secundă în medie) e suficient. Cu baza pe Supabase, departe de server, limita o dă latența rețelei: ~2,7 voturi pe secundă per scrutin după optimizare (Partea 12).
 
 **22. Cum ați testat?**
-212 teste automate, dintre care 45 pornesc serverul real pe PostgreSQL (inclusiv conexiuni tăiate intenționat din bază și trustees t-din-n prin CLI-ul real), 10 verifică lucrul în paralel pe fire reale, 22 folosesc site-ul ca un om, într-un browser simulat, iar 15 testează aplicația mobilă; cinci demonstrații de atac; simulări cu 100, 1.000 și 10.000 de alegători, în care rezultatul publicat a fost egal cu voturile simulate și verificatorul a trecut; GitHub Actions rulează totul la fiecare modificare; tot sistemul pornit în Docker, prin HTTPS.
+214 teste automate, dintre care 45 pornesc serverul real pe PostgreSQL (inclusiv conexiuni tăiate intenționat din bază și trustees t-din-n prin CLI-ul real), 10 verifică lucrul în paralel pe fire reale, 24 folosesc site-ul ca un om, într-un browser simulat, iar 15 testează aplicația mobilă; cinci demonstrații de atac; simulări cu 100, 1.000 și 10.000 de alegători, în care rezultatul publicat a fost egal cu voturile simulate și verificatorul a trecut; GitHub Actions rulează totul la fiecare modificare; tot sistemul pornit în Docker, prin HTTPS.
 
 **23. De ce TypeScript peste tot?**
 Ca o dovadă generată pe telefon să fie verificată de exact același cod pe server și la audit. Două implementări ale aceleiași matematici, în limbaje diferite, ar putea diferi într-un detaliu.
@@ -2344,6 +2358,9 @@ Urmează standardul Material Design (Google), apropiat de ghidul Apple: fundal g
 
 **52. Ce faceți dacă un membru al comisiei își pierde token-ul sau pleacă?**
 Din „Membri”, administratorul îi revocă token-ul (cu confirmare, pentru că revocarea e definitivă) și, dacă e nevoie, îi creează unul nou. Serverul păstrează doar hash-ul token-urilor, deci nici administratorul nu poate vedea un token vechi; cel nou se afișează o singură dată, cu butonul „Copiază”, și se transmite pe un canal separat. Jurnalul de audit reține cine a creat și cine a revocat fiecare membru.
+
+**53. Ce arată verificarea publică dacă votul e încă deschis?**
+Verifică tot ce s-a publicat până atunci: cheile trustees, lanțul de hash-uri al registrului, semnăturile și credentialele, dovezile zero-knowledge ale fiecărui buletin. Agregatul și decriptarea nu există încă, deci acești doi pași apar ca „săriți”, iar verdictul e „Registrul e corect, până acum”, nu „Rezultatul e corect”. Oricine poate rula verificarea de mai multe ori în timpul votului; după numărare, aceeași verificare trece prin toți cei șase pași.
 
 ---
 
