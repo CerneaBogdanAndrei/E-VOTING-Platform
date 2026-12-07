@@ -46,7 +46,7 @@ apk/                APK-ul construit de GitHub Actions
 ```bash
 npm install && npm run build
 npm run lint && npm run format:check
-npm test                                   # 73 + 41 de teste unitare, 60 pentru server (45 end-to-end pe PostgreSQL), 17 pentru site
+npm test                                   # 73 + 42 de teste unitare, 60 pentru server (45 end-to-end pe PostgreSQL), 22 pentru site
 
 npm run dev -w @evoting/web                # site-ul, cu serverul integrat: http://localhost:5173
 cd apps/mobile && npm install && npx expo start   # aplicația mobilă (Expo Go)

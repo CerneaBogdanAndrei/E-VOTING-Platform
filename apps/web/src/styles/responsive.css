@@ -1,14 +1,77 @@
-/* Ecrane înguste (telefon): se importă ultimul, ca să suprascrie regulile de mai sus. */
-@media (max-width: 720px) {
-  .topbar-inner {
-    padding: 0 16px;
-    gap: 14px;
+/* Ecrane mai înguste (tabletă, telefon): se importă după celelalte, ca să le suprascrie. */
+@media (max-width: 900px) {
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 28px;
   }
-  .mode {
-    display: none;
+  .election-open {
+    grid-template-columns: 1fr;
+  }
+  .turnout {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+}
+
+@media (max-width: 720px) {
+  /* bara de sus pe două rânduri: marca și tema sus, meniul dedesubt, pe toată lățimea */
+  .topbar-inner {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 10px 16px 0;
+    gap: 6px 12px;
+  }
+  .nav {
+    order: 3;
+    width: calc(100% + 32px);
+    margin: 0 -16px;
+    padding: 0 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-top: 1px solid var(--line);
+  }
+  .nav a {
+    padding: 11px 10px;
+    border-radius: 0;
+    border-bottom: 3px solid transparent;
+  }
+  .nav a.active {
+    background: none;
+    border-bottom-color: var(--accent);
   }
   .page {
-    padding: 20px 16px 48px;
+    padding: 22px 16px 56px;
+  }
+  h1 {
+    font-size: 26px;
+  }
+  .hero-title {
+    font-size: 34px;
+  }
+  .hero-lead {
+    font-size: 16.5px;
+  }
+  .page-head {
+    align-items: stretch;
+  }
+  .card {
+    padding: 18px 16px;
+  }
+  .election-open {
+    padding: 20px 18px;
+  }
+  .election-open h3 {
+    font-size: 21px;
+  }
+  .election-row {
+    grid-template-columns: 1fr;
+    padding: 14px 16px;
+  }
+  .election-row .summary {
+    text-align: left;
+  }
+  .turnout-numbers dd {
+    font-size: 19px;
   }
   .row-edit {
     grid-template-columns: 20px 1fr auto auto auto;
@@ -20,11 +83,50 @@
     grid-column: 2 / -1;
     grid-row: 2;
   }
+  .results {
+    padding: 4px 16px;
+  }
   .result-row {
-    grid-template-columns: 1fr 64px;
+    grid-template-columns: 1fr 72px;
+    gap: 8px 12px;
   }
   .result-bar {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+  /* tab-urile care nu încap se derulează; marginea din dreapta se estompează, ca să se vadă că mai sunt */
+  .tabs {
+    mask-image: linear-gradient(to right, #000 82%, transparent);
+  }
+  /* pe telefon, banda registrului arată doar ultimele două buletine, ca scrutinele să apară mai sus */
+  .tape-entry:nth-child(n + 3) {
+    display: none;
+  }
+  .tape-entry:nth-child(2)::before {
+    bottom: 50%;
+  }
+  /* coloanele de prisos din tabele se ascund; rămân cele după care cauți */
+  .hide-sm {
+    display: none;
+  }
+  .table th,
+  .table td {
+    padding: 9px 10px;
+  }
+  .audit li {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .sealed {
+    grid-template-columns: 1fr;
+  }
+  .verdict {
+    padding: 18px;
+  }
+  .stamp-word {
+    font-size: 24px;
+  }
+  .tape-time {
+    display: none;
   }
 }

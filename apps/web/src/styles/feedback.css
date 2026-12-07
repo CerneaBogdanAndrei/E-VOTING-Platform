@@ -4,46 +4,67 @@
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  padding: 10px 14px;
-  border-radius: 10px;
+  padding: 11px 14px;
+  border-radius: var(--radius-s);
   border: 1px solid;
-  font-size: 14px;
+  font-size: 15px;
   margin-bottom: 14px;
 }
 .alert-ok {
   background: var(--ok-soft);
   border-color: var(--ok-line);
-  color: #0b6b4a;
+  color: var(--ok-ink);
 }
 .alert-bad {
   background: var(--bad-soft);
   border-color: var(--bad-line);
-  color: #9d2632;
+  color: var(--bad-ink);
 }
 .alert-warn {
   background: var(--warn-soft);
   border-color: var(--warn-line);
   color: var(--warn);
 }
+/* rezultatul unui import: câte un rând pentru fiecare număr */
+.outcome {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 2px;
+}
 
+/* Tab-urile: pe ecrane înguste se derulează pe orizontală, nu se rup pe două rânduri */
 .tabs {
   display: flex;
   gap: 2px;
   border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 .tab {
+  flex: none;
   border: none;
   background: none;
-  padding: 10px 14px;
+  padding: 12px 14px;
   font: inherit;
-  font-size: 14.5px;
-  font-weight: 550;
+  font-size: 15.5px;
+  font-weight: 700;
   color: var(--muted);
   cursor: pointer;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+  border-radius: 6px 6px 0 0;
+}
+.tab:hover {
+  color: var(--ink);
 }
 .tab[aria-selected='true'] {
   color: var(--accent-2);
   border-bottom-color: var(--accent);
+}
+.tab:focus-visible {
+  outline-offset: -3px;
 }

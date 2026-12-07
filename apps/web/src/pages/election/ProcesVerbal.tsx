@@ -3,10 +3,11 @@
 // rulată chiar acum, în browser. Nu conține nimic ce nu se poate citi deja de pe site sau din API.
 
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { verifyElection, type VerificationReport } from '@evoting/crypto'
 import { api, contestGroups, quorumLabel, quorumState, thresholdLabel, type BoardHead, type ElectionResult, type PublicRegistration } from '../../api'
-import { ErrorBox, Loading } from '../../components/ui'
+import { BackLink, ErrorBox, Loading } from '../../components/ui'
+import { usePageTitle } from '../../lib/usePageTitle'
 import { candidateLabel, decimal, formatFullDateTime, percent, plural, statusLabel } from '../../lib/format'
 import { useAsync } from '../../lib/useAsync'
 import { browserThreads, createBrowserWork, workersAvailable } from '../../lib/verify-workers'
@@ -20,6 +21,7 @@ interface Extra {
 export function ProcesVerbal() {
   const { id = '' } = useParams()
   const election = useAsync(() => api.getElection(id), [id])
+  usePageTitle(election.data ? `Proces-verbal: ${election.data.title}` : 'Proces-verbal')
   const extra = useAsync<Extra>(async () => {
     const e = await api.getElection(id)
     const [registrations, head, result] = await Promise.all([
@@ -70,9 +72,7 @@ export function ProcesVerbal() {
   return (
     <article className="pv">
       <div className="row space-between no-print">
-        <Link to={`/scrutin/${e.id}`} className="back">
-          ← Pagina scrutinului
-        </Link>
+        <BackLink to={`/scrutin/${e.id}`}>Pagina scrutinului</BackLink>
         <div className="row gap-s">
           <button type="button" className="btn" onClick={verify} disabled={verifying}>
             {verifying ? 'Se verifică…' : verification ? 'Verifică din nou' : 'Rulează verificarea publică'}
@@ -159,7 +159,7 @@ export function ProcesVerbal() {
               </td>
             </tr>
             <tr>
-              <th>Buletine pe bulletin board</th>
+              <th>Buletine pe registrul public (bulletin board)</th>
               <td className="num">{e.stats.ballots}</td>
             </tr>
             <tr>
@@ -172,7 +172,7 @@ export function ProcesVerbal() {
             </tr>
             <tr>
               <th>Cvorum ({quorumLabel(e.quorum)})</th>
-              <td className="num">{e.quorum.numerator > 0 ? `${quorum.required} · ${quorum.reached ? 'atins' : 'neatins'}` : '—'}</td>
+              <td className="num">{e.quorum.numerator > 0 ? `${quorum.required} (${quorum.reached ? 'atins' : 'neatins'})` : '—'}</td>
             </tr>
           </tbody>
         </table>
@@ -239,7 +239,7 @@ export function ProcesVerbal() {
               <td>
                 {verification
                   ? `${verification.report.ok ? 'Toate verificările trec' : 'VERIFICAREA A PICAT'} (${verification.report.steps.filter((s) => s.status === 'ok').length} pași trecuți din ${verification.report.steps.length}, ${verification.report.ballots} buletine), rulată în browser la ${formatFullDateTime(verification.at)}, în ${decimal(verification.seconds)} s, ${verification.threads === 1 ? 'pe un fir' : `pe ${verification.threads} fire`}.`
-                  : 'Nerulată în acest document. Oricine o poate rula: butonul de mai sus, tab-ul „Verificare publică” sau `npx evoting-verify`.'}
+                  : 'Nerulată în acest document. Oricine o poate rula: butonul de mai sus, tab-ul „Verificare publică” sau comanda npx evoting-verify.'}
               </td>
             </tr>
           </tbody>
@@ -253,7 +253,7 @@ export function ProcesVerbal() {
           <ul className="pv-failures">
             {verification.report.steps
               .filter((s) => s.status === 'fail')
-              .flatMap((s) => s.failures.slice(0, 5).map((f, i) => <li key={`${s.id}-${i}`}>{`${s.title} · ${f.where}: ${f.message}`}</li>))}
+              .flatMap((s) => s.failures.slice(0, 5).map((f, i) => <li key={`${s.id}-${i}`}>{`${s.title}, ${f.where}: ${f.message}`}</li>))}
           </ul>
         )}
         <p className="hint">

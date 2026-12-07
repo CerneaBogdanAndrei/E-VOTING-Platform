@@ -1,34 +1,72 @@
-/* Reset, tipografie și clase utilitare mici. */
+/* Reset, tipografie, focus vizibil și clase utilitare mici. */
 * {
   box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 80px;
 }
 
 body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 15px/1.5 var(--sans);
+  font: 16px/1.55 var(--sans);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--accent-line);
+  color: var(--ink);
 }
 
 a {
-  color: var(--accent);
+  color: var(--accent-2);
   text-decoration: none;
+  text-underline-offset: 3px;
+}
+a:hover {
+  text-decoration: underline;
 }
 
+/* Focusul de la tastatură: mereu vizibil, în tuș (mouse-ul nu-l declanșează) */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Scala tipografică: 13 · 15 · 16 · 20 · 25 · 32 · 44 */
 h1 {
-  margin: 4px 0 0;
-  font-size: 26px;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
+  margin: 6px 0 0;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 
-h2,
+h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
 h3 {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
 }
 
+p {
+  text-wrap: pretty;
+}
+
+code,
 .mono {
   font-family: var(--mono);
 }
@@ -36,7 +74,7 @@ h3 {
   color: var(--muted);
 }
 .small {
-  font-size: 13px;
+  font-size: 13.5px;
 }
 .nowrap {
   white-space: nowrap;
@@ -56,12 +94,58 @@ h3 {
 .space-between {
   justify-content: space-between;
 }
+.row-end {
+  justify-content: flex-end;
+}
 .gap-s {
   gap: 8px;
 }
-.mt {
-  margin-top: 18px;
+
+/* Iconițele desenate (bifă, săgeată): moștenesc culoarea textului */
+.icon {
+  flex: none;
+  display: inline-block;
+  vertical-align: -0.15em;
 }
-.mt-s {
-  margin-top: 10px;
+
+/* Doar pentru cititoarele de ecran */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* „Sari la conținut”: apare doar la Tab, primul element al paginii */
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: var(--radius-s);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+.skip:focus {
+  top: 12px;
+  text-decoration: none;
+}
+
+/* „Mai puține animații” din sistem: totul apare direct */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

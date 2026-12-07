@@ -1,8 +1,10 @@
 // Aspectul aplicației: două palete (zi și noapte), fontul și felul în care componentele își iau stilurile.
 //
 // Ideea vizuală: cerneală pe hârtie. Fundalul e „hârtia”, foile albe țin conținutul, iar albastrul e tușul
-// ștampilei de vot. Noaptea, hârtia devine un albastru foarte închis, nu negru, iar tușul se luminează ca
-// să rămână lizibil. Alegerea (automat după telefon, luminos sau întunecat) se păstrează pe telefon.
+// ștampilei de vot. Noaptea, după standardul Material Design (Google): fundal gri foarte închis neutru (#121212),
+// foi mai deschise cu cât sunt mai „ridicate”, tușul desaturat (tonul „200” al albastrului), cu text închis pe el,
+// și albastrul saturat al mărcii doar pe cardul „Poți vota acum”. Alegerea (automat după telefon, luminos sau
+// întunecat) se păstrează pe telefon.
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 import { StyleSheet, useColorScheme } from 'react-native'
@@ -26,8 +28,11 @@ export interface Palette {
   accent2: string
   accentSoft: string
   accentLine: string
-  /** Textul de pe tuș (butoane, cardul „Poți vota acum”). */
+  /** Textul de pe tuș (butoane). */
   onAccent: string
+  /** Albastrul saturat al mărcii (cardul „Poți vota acum”), la fel ziua și noaptea, și textul de pe el. */
+  brand: string
+  onBrand: string
   /** Sigiliul: verificat, votat. */
   ok: string
   okSoft: string
@@ -61,6 +66,8 @@ export const light: Palette = {
   accentSoft: '#ebf0ff',
   accentLine: '#cdd9fc',
   onAccent: '#ffffff',
+  brand: '#2b59e8',
+  onBrand: '#ffffff',
   ok: '#0d8a5d',
   okSoft: '#e5f5ed',
   okLine: '#b9e3cf',
@@ -78,32 +85,34 @@ export const light: Palette = {
 }
 
 export const dark: Palette = {
-  bg: '#0c1120',
-  surface: '#151b2c',
-  surface2: '#1b2235',
-  ink: '#e9ecf5',
-  ink2: '#c2c8d6',
-  muted: '#8c95aa',
-  line: '#252d42',
-  line2: '#36405a',
-  accent: '#4a6ef5',
-  accent2: '#a3b8ff',
-  accentSoft: '#1a2550',
-  accentLine: '#2c3d78',
-  onAccent: '#ffffff',
-  ok: '#4cca91',
-  okSoft: '#10271f',
-  okLine: '#1f4a39',
-  bad: '#ff7b86',
-  badSoft: '#2e1519',
-  badLine: '#5a2630',
-  warn: '#f1b55c',
-  warnSoft: '#2b2110',
-  warnLine: '#57421d',
-  code: '#070b16',
-  codeLine: '#2c3a63',
-  codeInk: '#cfdafd',
-  codeMuted: '#7083c2',
+  bg: '#121212',
+  surface: '#1e1e1e',
+  surface2: '#252525',
+  ink: '#e1e1e1',
+  ink2: '#c7c7c7',
+  muted: '#a0a0a0',
+  line: '#393939',
+  line2: '#4b4b4b',
+  accent: '#a0b4f5',
+  accent2: '#aec0f6',
+  accentSoft: '#333640',
+  accentLine: '#4f5770',
+  onAccent: '#121212',
+  brand: '#2b59e8',
+  onBrand: '#ffffff',
+  ok: '#8fd3a9',
+  okSoft: '#2d3630',
+  okLine: '#42584a',
+  bad: '#cf6679',
+  badSoft: '#37282b',
+  badLine: '#5e383f',
+  warn: '#ffcc80',
+  warnSoft: '#39332a',
+  warnLine: '#62523b',
+  code: '#161616',
+  codeLine: '#393939',
+  codeInk: '#e1e1e1',
+  codeMuted: '#a0b4f5',
   shadow: '#000000',
 }
 

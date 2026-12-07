@@ -6,7 +6,8 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { api, demoTools, quorumLabel, quorumState, thresholdLabel, type TrusteeToken } from '../../api'
 import { canEdit, useAdmin } from '../../api/admin'
-import { ContestList, Countdown, ErrorBox, Hash, Loading, Message, Stat, StatusBadge, type MessageKind } from '../../components/ui'
+import { BackLink, ContestList, Countdown, ErrorBox, Hash, Loading, Message, Stat, StatusBadge, type MessageKind } from '../../components/ui'
+import { usePageTitle } from '../../lib/usePageTitle'
 import { formatFullDateTime, formatInterval, percent, plural } from '../../lib/format'
 import { forgetTrusteeTokens, loadTrusteeTokens, saveTrusteeTokens } from '../../lib/trusteeTokens'
 import { useAsync } from '../../lib/useAsync'
@@ -22,6 +23,7 @@ export function CommissionElection() {
   const admin = useAdmin()
   const navigate = useNavigate()
   const election = useAsync(() => api.getElection(id), [id])
+  usePageTitle(election.data ? `Comisie: ${election.data.title}` : 'Panoul comisiei')
   const location = useLocation()
   const fromCreate = (location.state as { trusteeTokens?: TrusteeToken[] } | null)?.trusteeTokens
   // token-urile vin o singură dată, de la pagina de creare; rămân în acest tab până la „Am transmis”
@@ -85,20 +87,18 @@ export function CommissionElection() {
 
   return (
     <>
-      <Link to="/comisie" className="back">
-        ← Panoul comisiei
-      </Link>
+      <BackLink to="/comisie">Panoul comisiei</BackLink>
       <div className="page-head">
         <div>
           <div className="row gap-s">
             <StatusBadge status={e.status} />
             <span className="muted small">{formatInterval(e.opensAt, e.closesAt)}</span>
-            <span className="muted small mono">{e.id}</span>
+            <span className="muted small mono hide-sm">{e.id}</span>
           </div>
           <h1>{e.title}</h1>
           <Countdown status={e.status} opensAt={e.opensAt} closesAt={e.closesAt} />
         </div>
-        <div className="row gap-s">
+        <div className="page-actions">
           <Link to={`/scrutin/${e.id}`} className="btn">
             Pagina publică
           </Link>
@@ -234,7 +234,7 @@ export function CommissionElection() {
         <Stat
           label="Au votat"
           value={e.stats.voters}
-          hint={`participare ${percent(e.stats.voters, e.stats.eligible)}${e.stats.ballots > e.stats.voters ? ` · ${plural(e.stats.ballots, 'buletin', 'buletine')}` : ''}`}
+          hint={`participare ${percent(e.stats.voters, e.stats.eligible)}${e.stats.ballots > e.stats.voters ? `, ${plural(e.stats.ballots, 'buletin', 'buletine')} cu revoturi` : ''}`}
         />
         {e.quorum.numerator > 0 ? (
           <Stat label={`Cvorum (${quorumLabel(e.quorum)})`} value={quorum.required} hint={quorum.reached ? 'atins' : `mai trebuie ${quorum.missing}`} />

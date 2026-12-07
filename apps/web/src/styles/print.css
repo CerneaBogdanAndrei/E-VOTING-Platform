@@ -13,34 +13,38 @@
 
 .pv-kicker {
   margin: 0;
-  font-size: 13px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 14px;
+  font-weight: 700;
   color: var(--muted);
 }
 
 .pv-section {
-  margin-top: 22px;
+  margin-top: 24px;
   break-inside: avoid;
 }
 
 .pv-section h2 {
-  font-size: 17px;
+  font-size: 18px;
   margin: 0 0 8px;
+}
+
+.pv .table {
+  background: var(--surface);
+  border: 1px solid var(--line);
 }
 
 .pv-table th {
   width: 34%;
   text-align: left;
-  font-weight: 600;
+  font-weight: 700;
   vertical-align: top;
 }
 
 .pv-failures {
   margin: 8px 0 0;
   padding-left: 18px;
-  color: var(--bad);
-  font-size: 13.5px;
+  color: var(--bad-ink);
+  font-size: 14px;
 }
 
 .pv-sign {
@@ -51,6 +55,20 @@
 }
 
 @media print {
+  /* hârtia e albă și cerneala neagră, oricare ar fi tema aleasă pe ecran */
+  :root,
+  :root[data-theme='dark'] {
+    --bg: #fff;
+    --surface: #fff;
+    --surface-2: #fff;
+    --ink: #000;
+    --ink-2: #000;
+    --muted: #333;
+    --line: #999;
+    --line-2: #999;
+    color-scheme: light;
+  }
+
   .topbar,
   .no-print {
     display: none !important;
@@ -59,6 +77,10 @@
   body {
     background: #fff;
     color: #000;
+  }
+
+  .page {
+    padding: 0;
   }
 
   .pv {

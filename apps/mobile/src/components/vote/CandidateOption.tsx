@@ -1,5 +1,6 @@
 // Buletinul de vot, desenat ca pe hârtie: o foaie cu colțuri aproape drepte și o căsuță pentru fiecare
-// opțiune. Atingerea unei căsuțe pune în ea ștampila „VOTAT”; alta mutată, ștampila se mută.
+// opțiune. Căsuța goală e un chenar punctat (locul ștampilei, ca pe buletinul de hârtie), ca să se vadă unde
+// se atinge. Atingerea unei căsuțe pune în ea ștampila „VOTAT”; alta mutată, ștampila se mută.
 
 import type { ReactNode } from 'react'
 import { Platform, Pressable, Vibration, View } from 'react-native'
@@ -40,7 +41,13 @@ export function CandidateOption({ candidate, selected, onSelect }: { candidate: 
         <Text style={[styles.name, blank && styles.blankName]}>{candidateLabel(candidate)}</Text>
         <Text style={styles.meta}>{blank ? 'Niciun candidat; se numără separat' : candidate.description}</Text>
       </View>
-      <View style={styles.stampArea}>{selected && <Stamp paper={colors.surface} onImpact={() => Platform.OS !== 'web' && Vibration.vibrate(18)} />}</View>
+      <View style={styles.stampArea}>
+        {selected ? (
+          <Stamp paper={colors.surface} onImpact={() => Platform.OS !== 'web' && Vibration.vibrate(18)} />
+        ) : (
+          <View style={styles.emptyBox} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+        )}
+      </View>
     </Pressable>
   )
 }
@@ -93,4 +100,6 @@ const useStyles = makeStyles((colors) => ({
   blankName: { color: colors.ink2, fontWeight: '600' },
   meta: { fontSize: 14, lineHeight: 19, color: colors.muted },
   stampArea: { width: 100, height: 52, alignItems: 'center', justifyContent: 'center' },
+  // locul ștampilei: cât ștampila mică (Stamp, „small”), punctat, ca un chenar tipărit pe buletin
+  emptyBox: { width: 88, height: 40, borderRadius: 8, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.line2 },
 }))

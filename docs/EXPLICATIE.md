@@ -192,6 +192,31 @@ Din punctele slabe găsite de analiză (`ANALIZA.md`) s-au rezolvat cele mai imp
 - **Buletinul ca pe hârtie**: atingerea unei căsuțe pune ștampila „VOTAT”; la „Ai votat!”, ștampila mare cu data, în locul confetti. Chitanța arată ca un bon.
 - **APK-ul doar la cerere**; în timpul lucrului, aplicația se încearcă pe telefon cu **Expo Go** (`npm run dev` în `apps/mobile`, apoi codul QR), cu modificările vizibile în câteva secunde.
 - Testele: de la 205 la 206. Ghidul complet: 9.49–9.51.
+
+## Pasul 18. Site-ul refăcut și bug-urile reparate (6 decembrie)
+
+- **Site-ul, cu identitatea aplicației**: fontul Atkinson Hyperlegible, paleta „cerneală pe hârtie”, **tema întunecată** (butonul din dreapta sus) și o **variantă de telefon** care chiar încape pe ecran (bara de sus pe două rânduri, tab-uri care se derulează, coloane ascunse).
+- **Pagina de start** spune ideea într-o frază și arată ultimele buletine de pe registru, ca lanț; scrutinele sunt pe etape. **Pagina scrutinului**: participarea ca bară cu cvorumul, tab-ul ales în adresă, tab-urile cu săgețile, „Registrul public”, „Urna e sigilată” până la numărare, ștampila „VERIFICAT” când verificarea publică trece.
+- **Accesibilitate**: „Sari la conținut”, focus vizibil, contrast WCAG AA în ambele teme, titlul paginii în browser.
+- **Bug-uri reparate**: „Modifică scrutinul” pierdea scrutinele multiple, revotul și cvorumul; jurnalul afișa coduri brute (de exemplu `election.cancel`); copierea hash-urilor pe o adresă fără HTTPS; orele ciudate ale scrutinelor de demonstrație; în aplicație, căsuța goală de pe buletin se vede acum (chenar punctat).
+- Testele: de la 206 la 209. Ghidul complet: 9.52–9.54 și întrebarea 49.
+
+## Pasul 19. Tema întunecată după standard și amprenta de culoare (6 decembrie, seara)
+
+- **Tema întunecată după Material Design** (Google), pe site și în aplicație: fundal gri neutru #121212, suprafețe mai deschise cu cât sunt mai ridicate, albastrul desaturat cu text închis pe butoane; albastrul saturat al mărcii doar pe siglă.
+- **Amprenta de culoare a hash-urilor** (`hashColors`, comună): patru dungi din cod, aceleași pe chitanța din aplicație și în registrul de pe site; lanțul se vede din culori.
+- **Registrul de pe pagina de start, ca rola unei case de marcat**; subsolul a fost scos.
+- **Intrarea în panou**: același formular cu token pe serverul real și pe cel integrat (acolo, token-ul `demonstratie` e completat; membrii intră cu token-ul lor).
+- Testele: de la 209 la 210. Ghidul complet: 9.55 și întrebările 50–51.
+
+## Pasul 20. Panoul comisiei, mai sigur și mai ușor de folosit (7 decembrie)
+
+- **Revocarea unui membru cere confirmare** („Da, revocă definitiv”), ca ștergerea unui scrutin.
+- **„Copiază”** lângă token-ul unui membru nou, comenzile trustees și hash-ul board-ului (`CopyButton`, `src/lib/clipboard.ts`).
+- **Formularul de scrutin**: iconițe desenate pentru „mută” și „șterge”, cu etichete pentru cititoarele de ecran; pragul „t din n” revine la „toți” când se scot trustees (bug: rămânea ales în ascuns); închiderea nu poate fi înaintea deschiderii.
+- **Fără „·”**: rezultatul importului de eligibili e o listă, cu câte un rând pentru fiecare număr.
+- **Bara browserului pe telefon** are culoarea barei de sus și urmează tema aleasă (rămăsese bleumarinul vechi).
+- Testele: de la 210 la 212. Ghidul complet: 9.56 și întrebarea 52.
 ---
 
 # Partea II: fiecare fișier, pe rând
@@ -225,7 +250,7 @@ Din punctele slabe găsite de analiză (`ANALIZA.md`) s-au rezolvat cele mai imp
 
 | Fișier | Ce face |
 | --- | --- |
-| `ci.yml` | La fiecare push, pe serverele GitHub: instalează tot, rulează linterul și verificarea formatării, cele 191 de teste (cu un PostgreSQL pornit ca serviciu; 17 dintre ele folosesc site-ul într-un browser simulat), plus, separat, cele 15 teste ale aplicației mobile, construiește tot și rulează `npm audit`; separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
+| `ci.yml` | La fiecare push, pe serverele GitHub: instalează tot, rulează linterul și verificarea formatării, cele 197 de teste (cu un PostgreSQL pornit ca serviciu; 22 dintre ele folosesc site-ul într-un browser simulat), plus, separat, cele 15 teste ale aplicației mobile, construiește tot și rulează `npm audit`; separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
 | `android-apk.yml` | Construiește APK-ul. Pornește doar manual (Actions → Android APK → Run workflow); în timpul lucrului, aplicația se încearcă pe telefon cu Expo Go. Pașii: Node 22 și Java 17, construirea pachetelor comune, `expo prebuild` (generează proiectul Android), `gradlew assembleRelease` (compilează; doar arm64, ca fișierul să fie mai mic), apoi copierea APK-ului în `apk/`, încărcarea lui ca artifact și commit-ul pe branch. Câmpul opțional `api_url` leagă APK-ul de un server real. |
 
 ## `packages/crypto/`: criptografia
@@ -503,7 +528,7 @@ Un folder per modul; `src/app.module.ts` le enumeră.
 | `src/api/config.ts` | Citește `VITE_API_URL`. |
 | `src/components/layout/Layout.tsx` | Bara de sus: logo, meniu (Scrutine, Comisie, Cum funcționează) și, pe serverul integrat, eticheta „Mod demonstrativ”. |
 | `src/components/layout/AdminGate.tsx` | Ecranul de login al comisiei. Verifică token-ul (rădăcină sau de membru) prin `/admin/check`, o singură dată pentru tot panoul, pune numele și rolul în context și abia apoi arată paginile comisiei. Token-ul se uită doar la 401; la o eroare de rețea apare „Încearcă din nou”. |
-| `src/components/ui/` | Componente mici, una per fișier: `StatusBadge`, `Hash` (hash scurtat, la click se copiază întreg), `Stat`, `Countdown` („se închide peste…”), `Feedback` (`Loading`, `ErrorBox`, `Message`). |
+| `src/components/ui/` | Componente mici, una per fișier: `StatusBadge`, `Hash` (hash scurtat, la click se copiază întreg), `Stat`, `Countdown` („se închide peste…”), `Feedback` (`Loading`, `ErrorBox`, `Message`), `Icon`, `BackLink`, `Turnout` (participarea cu cvorumul), `Stamp` („VERIFICAT”), `Tabs`. |
 | `src/pages/Home.tsx` | Lista scrutinelor, cu numărul de opțiuni (și „+ vot alb”) și cât mai e până la deschidere sau închidere. |
 | `src/pages/About.tsx` | Explicația pentru public, cu formule. |
 | `src/pages/commission/CommissionList.tsx` | Tabelul scrutinelor pentru comisie; cine e autentificat și cu ce rol. |

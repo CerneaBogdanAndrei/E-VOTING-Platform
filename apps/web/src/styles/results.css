@@ -1,16 +1,17 @@
-/* Rezultatul scrutinului: bare proporționale cu numărul de voturi. */
+/* Rezultatul scrutinului: o foaie ca de proces-verbal, cu bare proporționale cu numărul de voturi. */
 .results {
-  background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 8px 20px;
+  border-radius: var(--radius-paper);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-raised);
+  padding: 6px 24px;
 }
 .result-row {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) 2fr 80px;
-  gap: 16px;
+  grid-template-columns: minmax(180px, 1fr) 2fr 92px;
+  gap: 18px;
   align-items: center;
-  padding: 12px 0;
+  padding: 16px 0;
   border-bottom: 1px solid var(--line);
 }
 .result-row:last-child {
@@ -20,26 +21,74 @@
 .result-num {
   display: grid;
 }
+.result-name strong {
+  font-size: 16.5px;
+}
 .result-num {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.result-num strong {
+  font-size: 20px;
+  font-weight: 800;
+}
 .result-bar {
-  height: 12px;
+  height: 14px;
   background: var(--surface-2);
   border-radius: 999px;
   overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .result-fill {
   height: 100%;
-  background: #a9bdf5;
+  background: var(--bar);
   border-radius: 999px;
 }
 .result-lead {
   background: var(--accent);
 }
-
 .result-blank {
   color: var(--muted);
   border-top: 1px dashed var(--line-2);
+}
+.result-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 18px;
+  margin: 0 0 14px;
+}
+.result-summary p {
+  margin: 0;
+}
+
+/* Urna sigilată: rezultatul încă nu există */
+.sealed {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.sealed-icon {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-2);
+}
+.sealed h3 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+.sealed p {
+  margin: 0;
+  color: var(--muted);
+  max-width: 70ch;
 }

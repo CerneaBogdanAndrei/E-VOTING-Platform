@@ -1,11 +1,15 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Outlet } from 'react-router'
-import { ApiError, api, server, type AdminIdentity } from '../../api'
+import { ApiError, DEMO_ADMIN_TOKEN, api, server, type AdminIdentity } from '../../api'
 import { AdminContext, getAdminToken, setAdminToken } from '../../api/admin'
+import { usePageTitle } from '../../lib/usePageTitle'
+import { Icon, Loading } from '../ui'
 
 /**
- * Rutele comisiei cer un token: ADMIN_TOKEN al serverului sau token-ul unui membru. Pe serverul integrat
- * (modul demonstrativ) intrarea se face cu un buton, fără token. Identitatea (nume, rol) ajunge în AdminContext.
+ * Rutele comisiei cer un token: ADMIN_TOKEN al serverului sau token-ul unui membru (afișat o singură dată, la
+ * crearea lui). Intrarea arată și funcționează la fel pe serverul real și pe cel integrat (modul demonstrativ):
+ * acolo, token-ul administratorului e DEMO_ADMIN_TOKEN, deja completat, iar membrii creați în panou intră cu
+ * token-ul lor. Identitatea (nume, rol) ajunge în AdminContext.
  *
  * Gate-ul învelește toate paginile comisiei (ruta-părinte din App), deci token-ul se verifică o dată,
  * nu la fiecare pagină: /admin/check are limita strictă de cereri, iar navigarea prin panou nu trebuie
@@ -15,8 +19,9 @@ import { AdminContext, getAdminToken, setAdminToken } from '../../api/admin'
 export function AdminGate({ children }: { children?: ReactNode }) {
   const [state, setState] = useState<'checking' | 'ok' | 'login' | 'error'>(() => (getAdminToken() ? 'checking' : 'login'))
   const [identity, setIdentity] = useState<AdminIdentity>()
-  const [token, setToken] = useState('')
+  const [token, setToken] = useState(server.kind === 'local' ? DEMO_ADMIN_TOKEN : '')
   const [error, setError] = useState<string>()
+  usePageTitle('Panoul comisiei', state !== 'ok')
 
   useEffect(() => {
     if (state !== 'checking') return
@@ -54,7 +59,7 @@ export function AdminGate({ children }: { children?: ReactNode }) {
   }
 
   if (state === 'ok' && identity) return <AdminContext.Provider value={identity}>{children ?? <Outlet />}</AdminContext.Provider>
-  if (state === 'checking') return <div className="state">Se verifică accesul…</div>
+  if (state === 'checking') return <Loading text="Se verifică accesul…" />
   if (state === 'error') {
     return (
       <div className="login">
@@ -66,47 +71,17 @@ export function AdminGate({ children }: { children?: ReactNode }) {
           <button type="button" className="btn btn-primary" onClick={retry}>
             Încearcă din nou
           </button>
-          {server.kind === 'remote' && (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setAdminToken(null)
-                setError(undefined)
-                setState('login')
-              }}
-            >
-              Intră cu alt token
-            </button>
-          )}
-        </div>
-      </div>
-    )
-  }
-  if (server.kind === 'local') {
-    return (
-      <div className="login">
-        <h1>Panoul comisiei</h1>
-        <p className="lead">
-          Mod demonstrativ: serverul rulează în acest browser. Pe un server real, comisia intră cu token-ul ei (ADMIN_TOKEN sau token-ul de membru).
-        </p>
-        <div className="card">
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn"
             onClick={() => {
-              setAdminToken('demonstratie')
-              setState('checking')
+              setAdminToken(null)
+              setError(undefined)
+              setState('login')
             }}
           >
-            Intră în demonstrație
+            Intră cu alt token
           </button>
-          {error && (
-            <div role="alert" className="alert alert-bad mt-s">
-              {error}
-            </div>
-          )}
-          <p className="hint mt-s">Intri ca administrator al comisiei: poți crea scrutine, importa alegători, deschide și închide votul.</p>
         </div>
       </div>
     )
@@ -114,22 +89,37 @@ export function AdminGate({ children }: { children?: ReactNode }) {
 
   return (
     <div className="login">
-      <h1>Panoul comisiei</h1>
-      <p className="lead">Introdu token-ul comisiei (ADMIN_TOKEN al serverului sau token-ul tău de membru).</p>
-      <form className="card" onSubmit={submit}>
-        <label className="field">
-          <span>Token</span>
-          <input className="input mono" type="password" autoComplete="current-password" value={token} onChange={(e) => setToken(e.target.value)} required />
+      <form className="card login-card" onSubmit={submit}>
+        <span className="login-icon" aria-hidden="true">
+          <Icon name="lock" size={24} strokeWidth={1.8} />
+        </span>
+        <h1>Panoul comisiei</h1>
+        <p className="lead">Intră cu token-ul tău de acces: al administratorului (ADMIN_TOKEN) sau cel primit când ai fost adăugat în comisie.</p>
+        <label className="field mt">
+          <span>Token de acces</span>
+          <input
+            className="input mono"
+            type="password"
+            autoComplete="current-password"
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            required
+            aria-describedby="login-help"
+          />
         </label>
         {error && (
-          <div role="alert" className="alert alert-bad mt-s">
+          <div role="alert" className="alert alert-bad">
             {error}
           </div>
         )}
-        <button className="btn btn-primary mt-s" disabled={!token.trim()}>
+        <button className="btn btn-primary btn-lg login-submit" disabled={!token.trim()}>
           Intră
         </button>
-        <p className="hint mt-s">Token-ul rămâne doar în acest tab. Încercările greșite repetate sunt blocate temporar de server.</p>
+        <p className="hint mt-s" id="login-help">
+          {server.kind === 'local'
+            ? `Mod demonstrativ: token-ul administratorului („${DEMO_ADMIN_TOKEN}”) e deja completat. Membrii adăugați din panou intră cu token-ul lor, iar un observator vede totul, fără să poată schimba ceva.`
+            : 'Token-ul rămâne doar în acest tab. Încercările greșite repetate sunt blocate temporar de server.'}
+        </p>
       </form>
     </div>
   )

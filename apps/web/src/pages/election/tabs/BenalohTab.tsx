@@ -43,6 +43,7 @@ export function BenalohTab({ election }: { election: Election }) {
       </p>
       <textarea
         className="input mono"
+        aria-label="Datele de audit exportate din aplicație"
         rows={8}
         value={text}
         onChange={(ev) => setText(ev.target.value)}
@@ -50,7 +51,7 @@ export function BenalohTab({ election }: { election: Election }) {
         spellCheck={false}
       />
       <div className="row gap-s mt-s">
-        <button type="button" className="btn btn-primary" onClick={check} disabled={!text.trim()}>
+        <button type="button" className="btn btn-primary btn-lg" onClick={check} disabled={!text.trim()}>
           Verifică buletinul auditat
         </button>
       </div>

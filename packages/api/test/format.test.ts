@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { decimal, formatDateTime, formatDuration, formatFullDateTime, intervalPhase, percent, plural } from '../src/index.js'
+import { decimal, formatDateTime, formatDuration, formatFullDateTime, hashColors, intervalPhase, percent, plural } from '../src/index.js'
 
 const MIN = 60_000
 const HOUR = 60 * MIN
@@ -53,5 +53,20 @@ describe('formatări în română', () => {
     assert.deepEqual(intervalPhase(opens, closes, Date.parse(opens) - HOUR), { phase: 'before', remainingMs: HOUR })
     assert.deepEqual(intervalPhase(opens, closes, Date.parse(closes)), { phase: 'during', remainingMs: 0 })
     assert.deepEqual(intervalPhase(opens, closes, Date.parse(closes) + 1), { phase: 'after', remainingMs: 0 })
+  })
+
+  it('amprenta de culoare: aceeași pentru același hash, alta pentru alt hash, culori valide în ambele teme', () => {
+    const a = 'ee5396a8' + '0'.repeat(56)
+    const b = '84e27785' + '0'.repeat(56)
+    assert.deepEqual(hashColors(a), hashColors(a))
+    assert.notDeepEqual(hashColors(a), hashColors(b))
+    for (const scheme of ['light', 'dark'] as const) {
+      const colors = hashColors(a, scheme)
+      assert.equal(colors.length, 4)
+      for (const c of colors) assert.match(c, /^#[0-9a-f]{6}$/)
+    }
+    // noaptea, culorile sunt mai deschise (se văd pe fundalul închis)
+    const lum = (c: string) => parseInt(c.slice(1, 3), 16) + parseInt(c.slice(3, 5), 16) + parseInt(c.slice(5, 7), 16)
+    assert.ok(lum(hashColors(a, 'dark')[0]) > lum(hashColors(a, 'light')[0]))
   })
 })

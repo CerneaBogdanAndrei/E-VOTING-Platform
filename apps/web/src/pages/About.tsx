@@ -1,8 +1,10 @@
 import { Link } from 'react-router'
 import { resetDemo, server } from '../api'
+import { usePageTitle } from '../lib/usePageTitle'
 
 /** Explicația publică a sistemului, pentru alegători și observatori. */
 export function About() {
+  usePageTitle('Cum funcționează')
   return (
     <article className="prose">
       <h1>Cum funcționează votul verificabil</h1>
@@ -40,10 +42,12 @@ export function About() {
         verificator independent confirmă că s-a criptat opțiunea aleasă; buletinul auditat se aruncă și votul se recriptează.
       </p>
 
-      <h2>4. Bulletin board-ul</h2>
+      <h2>4. Registrul public (bulletin board)</h2>
       <p>
-        Fiecare buletin intră într-un registru public append-only; fiecare intrare conține hash-ul celei anterioare, deci orice modificare rupe lanțul. Primești
-        codul de urmărire (hash-ul intrării tale) cu care îți găsești buletinul pe <Link to="/">pagina scrutinului</Link>.
+        Fiecare buletin intră într-un registru public în care se poate doar adăuga (append-only); fiecare intrare conține hash-ul celei anterioare, deci orice
+        modificare rupe lanțul. Primești codul de urmărire (hash-ul intrării tale) cu care îți găsești buletinul în tab-ul „Registrul public” de pe pagina
+        scrutinului (toate scrutinele sunt pe <Link to="/">pagina de start</Link>). Lângă cod apare și amprenta lui de culoare, aceeași ca pe chitanța din
+        aplicație.
       </p>
 
       <h2>5. Numărarea homomorfă</h2>

@@ -1,10 +1,10 @@
-// Panoul comisiei, pe serverul integrat (intrarea în demonstrație, fără token): închiderea cu confirmare,
-// token-urile trustees care nu se pierd, scoaterea din lista de eligibili și scrutinul „doar NFC”.
+// Panoul comisiei, pe serverul integrat (intrat cu token-ul demonstrației): închiderea cu confirmare,
+// token-urile trustees care nu se pierd, scoaterea din lista de eligibili, scrutinul „doar NFC” și membrii.
 
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { generateCredential } from '@evoting/crypto'
-import { ApiError, api, demoTools, prepareBallot, submitBallot, type Election } from '../src/api'
+import { ApiError, DEMO_ADMIN_TOKEN, api, demoTools, prepareBallot, submitBallot, type Election } from '../src/api'
 import { renderAt } from './render'
 
 const HOUR = 3600_000
@@ -88,11 +88,11 @@ describe('panoul comisiei', () => {
     // prima apăsare doar cere confirmarea
     expect((await api.getElection(e.id)).stats.eligible).toBe(3)
     await user.click(screen.getByRole('button', { name: 'Da, scoate-i din listă' }))
-    const outcome = await screen.findByText(/Scoși: 1/)
+    const outcome = (await screen.findByText(/Scoși din listă: 1/)).closest('.alert')!
     expect(outcome.textContent).toContain('cu înregistrarea ștearsă: 1')
-    expect(outcome.textContent).toContain('nu erau în listă: 1')
-    expect(outcome.textContent).toContain('păstrați pentru că au votat deja: 1')
-    expect(outcome.textContent).toContain('invalide: 1 (linia 4)')
+    expect(outcome.textContent).toContain('Nu erau în listă: 1')
+    expect(outcome.textContent).toContain('Păstrați, pentru că au votat deja: 1')
+    expect(outcome.textContent).toContain('CNP-uri invalide: 1 (linia 4)')
     expect((await api.getElection(e.id)).stats).toEqual({ eligible: 2, registered: 1, ballots: 1, voters: 1 })
   })
 
@@ -123,6 +123,45 @@ describe('panoul comisiei', () => {
     await again.user.click(screen.getByRole('button', { name: 'Salvează modificările' }))
     expect(await screen.findByText(/prin scanarea buletinului \(OCR\) sau prin NFC/)).toBeTruthy()
     expect((await api.getElection(election.id)).requireNfc).toBe(false)
+  })
+
+  it('„Modifică scrutinul” păstrează scrutinele de pe buletin, revotul și cvorumul (înainte se pierdeau la salvare)', async () => {
+    const { election } = await api.createElection({
+      title: 'Două scrutine de modificat',
+      opensAt: new Date(Date.now() + HOUR).toISOString(),
+      closesAt: new Date(Date.now() + 24 * HOUR).toISOString(),
+      contests: [
+        {
+          title: 'Consiliu',
+          candidates: [
+            { name: 'Ana', description: '' },
+            { name: 'Bogdan', description: '' },
+          ],
+        },
+        {
+          title: 'Senat',
+          candidates: [
+            { name: 'Corina', description: '' },
+            { name: 'Dan', description: '' },
+          ],
+        },
+      ],
+      trustees: [{ name: 'T1' }],
+    })
+    expect([election.allowRevote, election.quorum]).toEqual([false, { numerator: 1, denominator: 3 }])
+    const { user } = renderAt(`/comisie/${election.id}/editare`)
+    const names = await screen.findAllByPlaceholderText('Nume')
+    expect(names).toHaveLength(4)
+    await user.clear(names[3])
+    await user.type(names[3], 'Daniel')
+    await user.click(screen.getByLabelText(/Ultimul vot contează/))
+    await user.selectOptions(screen.getByLabelText(/Câți alegători trebuie să voteze/), 'Jumătate din eligibili + 1')
+    await user.click(screen.getByRole('button', { name: 'Salvează modificările' }))
+    expect(await screen.findByRole('heading', { name: 'Senat' })).toBeTruthy()
+    const e = await api.getElection(election.id)
+    expect(e.contests.map((c) => c.title)).toEqual(['Consiliu', 'Senat'])
+    expect(e.candidates.map((c) => c.name)).toEqual(['Ana', 'Bogdan', 'Corina', 'Daniel'])
+    expect([e.allowRevote, e.quorum]).toEqual([true, { numerator: 1, denominator: 2 }])
   })
 
   it('scrutin „doar NFC”: bifa din formular ajunge la scrutin, OCR-ul e refuzat, setarea e publică', async () => {
@@ -157,18 +196,18 @@ describe('accesul la panoul comisiei', () => {
     const { user } = renderAt('/comisie')
     await user.click(await screen.findByRole('link', { name: 'Membri' }))
     expect(await screen.findByRole('heading', { name: 'Membrii comisiei' })).toBeTruthy()
-    await user.click(screen.getByRole('link', { name: '← Panoul comisiei' }))
+    await user.click(within(screen.getByRole('main')).getByRole('link', { name: 'Panoul comisiei' }))
     await user.click(await screen.findByRole('link', { name: 'Scrutin nou' }))
     expect(await screen.findByRole('heading', { name: 'Scrutin nou' })).toBeTruthy()
     expect(check).toHaveBeenCalledTimes(1)
   })
 
   it('o eroare de rețea nu deloghează: token-ul rămâne și „Încearcă din nou” intră; doar 401 cere alt token', async () => {
-    sessionStorage.setItem('evoting.adminToken', 'token-de-test')
+    sessionStorage.setItem('evoting.adminToken', DEMO_ADMIN_TOKEN)
     const check = vi.spyOn(api, 'checkAdmin').mockRejectedValueOnce(new ApiError(0, 'Backend-ul nu răspunde'))
     const { user } = renderAt('/comisie')
     expect(await screen.findByText(/Accesul nu a putut fi verificat: Backend-ul nu răspunde/)).toBeTruthy()
-    expect(sessionStorage.getItem('evoting.adminToken')).toBe('token-de-test')
+    expect(sessionStorage.getItem('evoting.adminToken')).toBe(DEMO_ADMIN_TOKEN)
     await user.click(screen.getByRole('button', { name: 'Încearcă din nou' }))
     // lista scrutinelor (cu butonul „Scrutin nou”) apare doar după ce accesul a fost confirmat
     expect(await screen.findByRole('link', { name: 'Scrutin nou' })).toBeTruthy()
@@ -178,17 +217,35 @@ describe('accesul la panoul comisiei', () => {
     check.mockRejectedValueOnce(new ApiError(401, 'Token de comisie lipsă sau greșit'))
     renderAt('/comisie')
     expect(await screen.findByText('Token de comisie lipsă sau greșit')).toBeTruthy()
-    // pe serverul integrat, din nou intrarea în demonstrație (pe un server real, câmpul pentru token)
-    expect(screen.getByRole('button', { name: 'Intră în demonstrație' })).toBeTruthy()
+    // din nou formularul de intrare, cu câmpul pentru token (la fel pe serverul real și pe cel integrat)
+    expect(screen.getByLabelText('Token de acces')).toBeTruthy()
     expect(sessionStorage.getItem('evoting.adminToken')).toBeNull()
   })
 
-  it('fără token, panoul cere intrarea; în modul demonstrativ, cu un buton', async () => {
+  it('fără token, panoul cere token-ul: unul greșit e refuzat, al administratorului intră, un observator doar citește', async () => {
     sessionStorage.clear()
     const { user } = renderAt('/comisie')
-    await user.click(await screen.findByRole('button', { name: 'Intră în demonstrație' }))
+    const field = (await screen.findByLabelText('Token de acces')) as HTMLInputElement
+    // modul demonstrativ: token-ul administratorului e deja completat
+    expect(field.value).toBe(DEMO_ADMIN_TOKEN)
+    await user.clear(field)
+    await user.type(field, 'token-gresit')
+    await user.click(screen.getByRole('button', { name: 'Intră' }))
+    expect(await screen.findByText('Token de comisie lipsă sau greșit')).toBeTruthy()
+    const again = screen.getByLabelText('Token de acces')
+    await user.clear(again)
+    await user.type(again, DEMO_ADMIN_TOKEN)
+    await user.click(screen.getByRole('button', { name: 'Intră' }))
     expect(await screen.findByRole('link', { name: 'Scrutin nou' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Ieșire' })).toBeTruthy()
+
+    // un observator adăugat din panou intră cu token-ul lui și nu vede butoanele care schimbă ceva
+    const member = await api.createMember({ name: 'Ana Observatoare', role: 'observator' })
+    cleanup()
+    sessionStorage.setItem('evoting.adminToken', member.token)
+    renderAt('/comisie')
+    expect(await screen.findByText(/Ana Observatoare, observator/)).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Scrutin nou' })).toBeNull()
   })
 
   it('formularul: două scrutine pe același buletin, revotul și pragul „2 din 3” ajung în scrutinul creat', async () => {
@@ -222,6 +279,41 @@ describe('accesul la panoul comisiei', () => {
     expect(screen.getByRole('heading', { name: 'Senatul' })).toBeTruthy()
   })
 
+  it('pragul „t din n” revine la „toți” când se scot trustees (înainte, textul rămânea „Cu 3 din 3”)', async () => {
+    const { user } = renderAt('/comisie/nou')
+    await user.click(await screen.findByRole('button', { name: '+ Trustee' }))
+    await user.type(screen.getByLabelText('Numele trustee-ului 4'), 'Rectoratul')
+    const select = screen.getByLabelText('Decriptarea rezultatului cere') as HTMLSelectElement
+    await user.selectOptions(select, 'Oricare 3 din 4')
+    expect(screen.getByText(/^Cu 3 din 4/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Șterge trustee-ul 4' }))
+    expect(select.value).toBe('0')
+    expect(screen.queryByText(/^Cu 3 din/)).toBeNull()
+    expect(screen.getByText(/^Cu toți:/)).toBeTruthy()
+  })
+
+  it('membrii: token-ul nou are „Copiază”; „Revocă” cere confirmare, „Nu” îl lasă activ, „Da” îl revocă', async () => {
+    const { user } = renderAt('/comisie/membri')
+    await user.type(await screen.findByPlaceholderText('ex. Maria Pop'), 'Ion Membru')
+    await user.click(screen.getByRole('button', { name: 'Creează membrul' }))
+    const card = (await screen.findByText(/Token-ul lui Ion Membru: afișat o singură dată/)).closest('.card') as HTMLElement
+    const token = card.querySelector('code')!.textContent!
+    await user.click(within(card).getByRole('button', { name: 'Copiază' }))
+    expect(await within(card).findByRole('button', { name: 'Copiat' })).toBeTruthy()
+    expect(await navigator.clipboard.readText()).toBe(token)
+
+    const active = async () => !(await api.listMembers()).find((m) => m.name === 'Ion Membru')!.revokedAt
+    const row = (await screen.findByRole('cell', { name: 'Ion Membru' })).closest('tr')!
+    await user.click(within(row).getByRole('button', { name: 'Revocă' }))
+    await user.click(within(row).getByRole('button', { name: 'Nu' }))
+    expect(await active()).toBe(true)
+    await user.click(within(row).getByRole('button', { name: 'Revocă' }))
+    await user.click(within(row).getByRole('button', { name: 'Da, revocă definitiv' }))
+    expect(await screen.findByText(/Token-ul lui Ion Membru a fost revocat/)).toBeTruthy()
+    expect(await active()).toBe(false)
+    expect(within(row).getByText('revocat')).toBeTruthy()
+  })
+
   it('„Anulează scrutinul”: cere motivul și confirmarea; scrutinul apare anulat, cu motivul', async () => {
     const e = await openElection('Anulare din panou', ['5040312170018'])
     const { user } = renderAt(`/comisie/${e.id}`)
@@ -234,5 +326,10 @@ describe('accesul la panoul comisiei', () => {
     expect(screen.getByText(/Motivul: Lista de candidați era greșită/)).toBeTruthy()
     expect((await api.getElection(e.id)).status).toBe('cancelled')
     expect(screen.queryByRole('button', { name: 'Închide votul' })).toBeNull()
+    // jurnalul arată anularea cu numele ei și motivul (înainte apărea codul brut „election.cancel”)
+    await user.click(screen.getByRole('button', { name: 'Arată' }))
+    expect(await screen.findByText('Scrutin anulat')).toBeTruthy()
+    expect(screen.getByText(/motivul: Lista de candidați era greșită/)).toBeTruthy()
+    expect(screen.queryByText('election.cancel')).toBeNull()
   })
 })

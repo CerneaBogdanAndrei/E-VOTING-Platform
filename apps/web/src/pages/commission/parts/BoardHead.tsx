@@ -1,10 +1,12 @@
 import { api, type Election } from '../../../api'
+import { CopyButton } from '../../../components/ui'
 import { useAsync } from '../../../lib/useAsync'
 
 /** Hash-ul ultimei intrări, de publicat periodic într-un loc independent (de exemplu pe site-ul facultății). */
 export function BoardHead({ election }: { election: Election }) {
   const head = useAsync(() => api.getBoardHead(election.id), [election.id, election.stats.ballots])
   if (!head.data) return null
+  const value = `${head.data.seq}:${head.data.hash}`
   return (
     <div className="card">
       <h3>Hash-ul board-ului de publicat independent</h3>
@@ -14,9 +16,10 @@ export function BoardHead({ election }: { election: Election }) {
       </p>
       <div className="kv">
         <span>Intrarea #{head.data.seq}</span>
-        <code className="mono wrap">
-          {head.data.seq}:{head.data.hash}
-        </code>
+        <span className="copy-field">
+          <code className="mono wrap">{value}</code>
+          <CopyButton text={value} />
+        </span>
       </div>
     </div>
   )

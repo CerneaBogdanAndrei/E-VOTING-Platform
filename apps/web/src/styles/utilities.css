@@ -1,0 +1,17 @@
+/* Distanțele de sus: se importă după componente, ca o clasă .mt pusă pe un .hint (sau pe orice altceva) să câștige. */
+.mt,
+.hint.mt {
+  margin-top: 20px;
+}
+.mt-s,
+.hint.mt-s {
+  margin-top: 12px;
+}
+
+/* O casetă de bifat urmată de explicația ei */
+.check + .hint {
+  margin-top: 8px;
+}
+.pv-section .hint {
+  margin-top: 10px;
+}

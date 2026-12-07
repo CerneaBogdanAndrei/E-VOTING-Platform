@@ -196,14 +196,16 @@ E-VOTING-Platform
 | `src/main.tsx` | Punctul de intrare: pornește React. |
 | `src/App.tsx` | Lista paginilor și adresele lor. |
 | `src/styles/index.css` | Importă celelalte fișiere CSS, în ordine. |
-| `src/styles/tokens.css` | Culorile și fonturile. |
-| `src/styles/base.css`, `layout.css`, `cards.css`, `forms.css`, `feedback.css`, `tables.css`, `results.css`, `verification.css`, `responsive.css` | Stilurile, pe teme: tipografie, bara de sus și pagina, carduri și insigne, butoane și câmpuri, alerte și tab-uri, tabele, rezultatul, raportul de verificare, telefon. |
+| `src/styles/tokens.css` | Fontul (Atkinson Hyperlegible, din `src/assets/fonts`) și culorile, pentru zi și pentru noapte. |
+| `src/styles/base.css`, `layout.css`, `cards.css`, `home.css`, `forms.css`, `feedback.css`, `tables.css`, `results.css`, `verification.css`, `utilities.css`, `responsive.css`, `print.css` | Stilurile, pe teme: tipografie și focus, bara de sus, pagina și subsolul, carduri, insigne și participarea, pagina de start, butoane și câmpuri, alerte și tab-uri, tabele, rezultatul, verificarea și ștampila, distanțe, tabletă și telefon, tipărire. |
 | `src/api/index.ts` | Alege serverul: cel real sau cel integrat (cu datele în browser); „Reîncepe demonstrația”. |
 | `src/api/config.ts` | Citește `VITE_API_URL`. |
 | `src/api/admin.ts` | Ține token-ul comisiei în `sessionStorage` și identitatea (nume, rol) autentificată. |
-| `src/components/layout/Layout.tsx` | Bara de sus și meniul (și „Mod demonstrativ”, pe serverul integrat). |
+| `src/components/layout/Layout.tsx` | Bara de sus, meniul, butonul temei (și „Mod demonstrativ”, pe serverul integrat). |
 | `src/components/layout/AdminGate.tsx` | Intrarea în panoul comisiei (cu token-ul; în modul demonstrativ, cu un buton). |
 | `src/components/ui/StatusBadge.tsx`, `Hash.tsx`, `Stat.tsx`, `Countdown.tsx`, `Feedback.tsx` | Insigna de stare, hash-ul scurtat, cifrele statistice, „se închide peste…”, mesajele (se încarcă, eroare, confirmare). |
+| `src/components/ui/Icon.tsx`, `BackLink.tsx`, `Turnout.tsx`, `Stamp.tsx`, `Tabs.tsx`, `Fingerprint.tsx`, `CopyButton.tsx` | Iconițele desenate, legătura „înapoi”, participarea ca bară cu cvorumul, ștampila „VERIFICAT”, tab-urile (cu săgețile), amprenta de culoare a unui hash, butonul „Copiază”. |
+| `src/lib/theme.ts`, `useTabParam.ts`, `usePageTitle.ts`, `clipboard.ts` | Tema (automată, luminoasă, întunecată, cu bara browserului de pe telefon), tab-ul ales ținut în adresă, titlul paginii în browser, copierea unui text (și fără HTTPS). |
 | `src/pages/Home.tsx` | Lista scrutinelor. |
 | `src/pages/About.tsx` | „Cum funcționează”, pentru public. |
 | `src/pages/commission/CommissionList.tsx` | Lista scrutinelor pentru comisie. |
@@ -219,7 +221,7 @@ E-VOTING-Platform
 | `src/pages/commission/parts/AuditLog.tsx` | Jurnalul de audit. |
 | `src/pages/commission/parts/DemoToolsPanel.tsx` | Caseta de demonstrație: trustees și alegători de test (doar pe serverul integrat). |
 | `src/pages/election/ElectionPublic.tsx` | Pagina publică: statisticile și tab-urile. |
-| `src/pages/election/tabs/BoardTab.tsx` | Bulletin board-ul, pe pagini, și căutarea după cod. |
+| `src/pages/election/tabs/BoardTab.tsx` | „Registrul public” (bulletin board-ul), pe pagini, și căutarea după cod. |
 | `src/pages/election/tabs/ResultTab.tsx` | Rezultatul. |
 | `src/pages/election/tabs/VerificationTab.tsx` | Verificarea publică în browser. |
 | `src/pages/election/tabs/BenalohTab.tsx` | Auditul unui buletin (Benaloh). |

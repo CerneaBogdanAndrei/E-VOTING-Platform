@@ -1,14 +1,15 @@
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { api } from '../../api'
+import { BackLink } from '../../components/ui'
+import { usePageTitle } from '../../lib/usePageTitle'
 import { ElectionForm } from './ElectionForm'
 
 export function CommissionNew() {
   const navigate = useNavigate()
+  usePageTitle('Scrutin nou')
   return (
     <>
-      <Link to="/comisie" className="back">
-        ← Panoul comisiei
-      </Link>
+      <BackLink to="/comisie">Panoul comisiei</BackLink>
       <div className="page-head">
         <h1>Scrutin nou</h1>
       </div>

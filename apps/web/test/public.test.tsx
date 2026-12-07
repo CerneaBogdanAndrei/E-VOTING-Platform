@@ -11,6 +11,11 @@ describe('pagina de start', () => {
   it('arată scrutinele de demonstrație, cu starea fiecăruia', async () => {
     renderAt('/')
     expect(await screen.findByText('Vot deschis')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Numărătoarea e publică')
+    // scrutinele, pe etape, și ultimele buletine de pe registru (lanțul de hash-uri)
+    expect(screen.getByRole('heading', { name: /Se votează acum/ })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: /Încheiate/ })).toBeTruthy()
+    expect(await screen.findByRole('complementary', { name: 'Ultimele buletine de pe registrul public' })).toBeTruthy()
     expect(screen.getByText('În configurare')).toBeTruthy()
     expect(screen.getByText('Rezultat publicat')).toBeTruthy()
     // serverul integrat se vede doar ca „Mod demonstrativ”, cu explicația în „Cum funcționează”
@@ -18,16 +23,46 @@ describe('pagina de start', () => {
   })
 })
 
+describe('pagina scrutinului', () => {
+  it('scrutinul numărat se deschide pe rezultat; tab-urile merg cu săgețile și rămân în adresă', async () => {
+    const e = await demoElection('tallied')
+    const { user } = renderAt(`/scrutin/${e.id}`)
+    const result = await screen.findByRole('tab', { name: 'Rezultat' })
+    expect(result.getAttribute('aria-selected')).toBe('true')
+    expect(await screen.findByText(/buletine numărate/)).toBeTruthy()
+    // modelul WAI-ARIA: un singur tab în ordinea Tab, săgeata dreapta trece la următorul
+    expect(screen.getAllByRole('tab').filter((t) => t.tabIndex === 0)).toHaveLength(1)
+    result.focus()
+    await user.keyboard('{ArrowRight}')
+    const board = screen.getByRole('tab', { name: 'Registrul public' })
+    expect(board.getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(board)
+    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(board.id)
+    expect(await screen.findByPlaceholderText('Cod de urmărire (64 de caractere hex)')).toBeTruthy()
+  })
+
+  it('scrutinul deschis: rezultatul e „urna sigilată”, iar participarea are bara cu cvorumul', async () => {
+    const e = await demoElection('open')
+    renderAt(`/scrutin/${e.id}?tab=rezultat`)
+    expect(await screen.findByText('Urna e sigilată până la închidere')).toBeTruthy()
+    const meter = screen.getByRole('img', { name: /^Participare/ })
+    expect(meter.getAttribute('aria-label')).toContain(`din ${e.stats.eligible} alegători`)
+    expect(meter.getAttribute('aria-label')).toContain('Cvorum')
+  })
+})
+
 describe('board-ul public', () => {
   it('după o căutare reușită, editarea câmpului NU produce o alarmă falsă de „conținut modificat”', async () => {
     const e = await demoElection('tallied')
     const code = (await api.getBoardPage(e.id, 1, 1)).entries[0].hash
-    const { user } = renderAt(`/scrutin/${e.id}`)
+    const { user } = renderAt(`/scrutin/${e.id}?tab=registru`)
     const input = await screen.findByPlaceholderText('Cod de urmărire (64 de caractere hex)')
     await user.type(input, code)
     await user.click(screen.getByRole('button', { name: 'Caută' }))
     const ok = await screen.findByText(/Hash-ul recalculat în browser corespunde codului/)
-    expect(ok.className).toContain('alert-ok')
+    expect(ok.closest('.alert')!.className).toContain('alert-ok')
+    // amprenta de culoare a codului găsit, aceeași ca pe chitanța din aplicație
+    expect(ok.closest('.alert')!.querySelectorAll('.fp i')).toHaveLength(4)
     // bug-ul reparat: o tastă în plus schimba mesajul verde într-o acuzație de manipulare
     await user.type(input, '{Backspace}{Backspace}')
     expect(screen.queryByText(/conținutul a fost modificat/)).toBeNull()
@@ -36,7 +71,7 @@ describe('board-ul public', () => {
 
   it('un cod inexistent e raportat ca negăsit', async () => {
     const e = await demoElection('tallied')
-    const { user } = renderAt(`/scrutin/${e.id}`)
+    const { user } = renderAt(`/scrutin/${e.id}?tab=registru`)
     await user.type(await screen.findByPlaceholderText('Cod de urmărire (64 de caractere hex)'), 'ab'.repeat(32))
     await user.click(screen.getByRole('button', { name: 'Caută' }))
     expect(await screen.findByText('Niciun buletin cu acest cod de urmărire')).toBeTruthy()
@@ -88,6 +123,8 @@ describe('verificatorul public', () => {
     const alert = await screen.findByText(/Toate verificările trec/)
     expect(alert.textContent).toContain('pe un fir')
     expect(document.querySelectorAll('.report-ok')).toHaveLength(6)
+    // ștampila „VERIFICAT” apare doar când totul trece
+    expect(document.querySelector('.stamp')?.textContent).toContain('VERIFICAT')
   })
 
   it('un hash publicat independent greșit face verificarea să pice exact la lanț', async () => {
@@ -97,6 +134,7 @@ describe('verificatorul public', () => {
     await user.type(screen.getByPlaceholderText(/SEQ:HASH/), `1:${'0'.repeat(64)}`)
     await user.click(screen.getByRole('button', { name: 'Verifică tot' }))
     expect(await screen.findByText(/Verificarea a picat/)).toBeTruthy()
+    expect(document.querySelector('.stamp')).toBeNull()
     const failed = document.querySelector('.report-fail')!
     expect(within(failed as HTMLElement).getByText(/istoria a fost rescrisă/)).toBeTruthy()
   })
