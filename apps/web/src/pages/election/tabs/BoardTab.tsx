@@ -61,7 +61,7 @@ export function BoardTab({ election }: { election: Election }) {
         <div role="alert" className={`alert ${found.check.ok ? 'alert-ok' : 'alert-bad'}`}>
           <span>
             {found.check.ok
-              ? `Buletinul #${found.entry.seq} e pe board, primit la ${formatDateTime(found.entry.receivedAt)}. Hash-ul recalculat în browser corespunde codului.`
+              ? `Buletinul #${found.entry.seq} e în registru, primit la ${formatDateTime(found.entry.receivedAt)}. Hash-ul recalculat în browser corespunde codului.`
               : 'Intrarea găsită nu corespunde codului: conținutul a fost modificat. Raportează comisiei.'}
           </span>
           {found.check.ok && (

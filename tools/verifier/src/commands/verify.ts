@@ -102,9 +102,17 @@ export async function verify(options: VerifyOptions) {
       for (const d of s.details) console.log(`     ${d}`)
       for (const f of s.failures) console.log(`     ${RED(`${f.where}:`)} ${f.message}`)
     })
-    console.log(`\nUltimul hash al board-ului: ${report.head}`)
+    console.log(`\nUltimul hash al registrului: ${report.head}`)
     console.log(`Verificare completă în ${decimal(total / 1000, 2)} s, pe ${threads === 1 ? 'un fir' : `${threads} fire`}`)
-    console.log(report.ok ? `\n${GREEN('REZULTATUL ESTE VERIFICAT.')}` : `\n${RED('VERIFICAREA A PICAT: rezultatul nu este de încredere.')}`)
+    // cât timp votul e deschis (sau dacă scrutinul a fost anulat) nu există rezultat: se verifică doar ce s-a publicat
+    const partial = report.steps.some((s) => s.status === 'skipped')
+    console.log(
+      !report.ok
+        ? `\n${RED('VERIFICAREA A PICAT: rezultatul nu este de încredere.')}`
+        : partial
+          ? `\n${GREEN('REGISTRUL ESTE VERIFICAT.')} Rezultatul nu e publicat; se verifică după numărare.`
+          : `\n${GREEN('REZULTATUL ESTE VERIFICAT.')}`,
+    )
   }
   if (!report.ok) throw new CliExit(1)
 }

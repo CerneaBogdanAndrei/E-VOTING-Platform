@@ -92,7 +92,7 @@ export function EligibleImport({ election, onImported }: { election: Election; o
         {plural(election.stats.eligible, 'eligibil', 'eligibili')}.
         {mode === 'add' && election.status === 'open' && ' Votul e deschis: cei adăugați acum se pot înregistra imediat.'}
         {mode === 'remove' &&
-          ' Cine e scos nu se mai poate înregistra; dacă s-a înregistrat, dar n-a votat, înregistrarea lui se șterge și ea. Cine a votat deja rămâne: votul de pe board nu se mai scoate. Totul apare în jurnal, fără CNP-uri.'}
+          ' Cine e scos nu se mai poate înregistra; dacă s-a înregistrat, dar n-a votat, înregistrarea lui se șterge și ea. Cine a votat deja rămâne: votul din registru nu se mai scoate. Totul apare în jurnal, fără CNP-uri.'}
       </p>
       <textarea
         className="input mono"

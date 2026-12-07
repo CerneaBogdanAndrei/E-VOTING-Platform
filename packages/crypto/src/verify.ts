@@ -88,7 +88,7 @@ export interface VerifyOptions {
 
 export const STEP_TITLES: Record<StepId, string> = {
   keys: 'Cheile trustees și cheia scrutinului',
-  chain: 'Lanțul de hash-uri al board-ului',
+  chain: 'Lanțul de hash-uri al registrului',
   credentials: 'Semnăturile și credentialele înregistrate',
   proofs: 'Dovezile zero-knowledge ale buletinelor',
   aggregate: 'Agregatul homomorf, recalculat de la zero',
@@ -229,8 +229,8 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
   if (options.publishedHead) {
     const { seq, hash } = options.publishedHead
     const entry = seq === 0 ? { hash: genesisHash(election.id) } : board[seq - 1]
-    if (!entry) fail(chain, `intrarea #${seq}`, 'Hash-ul publicat independent se referă la o intrare care nu mai există pe board')
-    else if (entry?.hash !== hash.toLowerCase()) fail(chain, `intrarea #${seq}`, 'Board-ul diferă de hash-ul publicat independent: istoria a fost rescrisă')
+    if (!entry) fail(chain, `intrarea #${seq}`, 'Hash-ul publicat independent se referă la o intrare care nu mai există în registru')
+    else if (entry?.hash !== hash.toLowerCase()) fail(chain, `intrarea #${seq}`, 'Registrul diferă de hash-ul publicat independent: istoria a fost rescrisă')
     else chain.details.push(`Intrarea #${seq} corespunde hash-ului publicat independent`)
   }
   if (chain.status === 'ok') chain.details.push(`${board.length} intrări legate corect; ultimul hash ${head.slice(0, 16)}…`)
@@ -304,7 +304,7 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
   try {
     recomputed = await work.aggregate(n, counted, (done) => progress('aggregate', done, counted.length))
   } catch (err) {
-    fail(aggregateStep, 'board', err instanceof Error ? err.message : String(err))
+    fail(aggregateStep, 'registrul', err instanceof Error ? err.message : String(err))
   }
   const cancelled = election.status === 'cancelled'
   if (!published) {
@@ -317,7 +317,7 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
     else
       recomputed.forEach((ct, j) => {
         if (ct.a !== published[j].a || ct.b !== published[j].b) {
-          fail(aggregateStep, `candidatul ${optionName(j)}`, 'Agregatul publicat nu e suma criptotextelor de pe board')
+          fail(aggregateStep, `candidatul ${optionName(j)}`, 'Agregatul publicat nu e suma criptotextelor din registru')
         }
       })
     if (aggregateStep.status === 'ok') {
@@ -384,7 +384,7 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
           if (claimed !== votes) fail(dec, `candidatul ${c.name ?? c.id}`, `Rezultatul publicat spune ${claimed ?? '—'}, decriptarea dă ${votes}`)
         })
         if (result.totalBallots !== counted.length) {
-          fail(dec, 'total buletine', `Publicat ${result.totalBallots}, numărate pe board ${counted.length}`)
+          fail(dec, 'total buletine', `Publicat ${result.totalBallots}, numărate în registru ${counted.length}`)
         }
         // fiecare buletin numărat are exact un vot în fiecare scrutin de pe el
         ranges.forEach(([from, to], k) => {
