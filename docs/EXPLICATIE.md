@@ -217,6 +217,13 @@ Din punctele slabe găsite de analiză (`ANALIZA.md`) s-au rezolvat cele mai imp
 - **Fără „·”**: rezultatul importului de eligibili e o listă, cu câte un rând pentru fiecare număr.
 - **Bara browserului pe telefon** are culoarea barei de sus și urmează tema aleasă (rămăsese bleumarinul vechi).
 - Testele: de la 210 la 212. Ghidul complet: 9.56 și întrebarea 52.
+
+## Pasul 21. Paginile publice, verificate pe ecran (7 decembrie)
+
+- **Verdictul corect pe un scrutin încă deschis**: verificarea publică spunea „Rezultatul e corect” înainte să existe un rezultat; acum spune „Registrul e corect, până acum” (pe site, în procesul-verbal și în verificatorul din linia de comandă).
+- **Procesul-verbal pe telefon**: coloanele tabelelor nu mai strivesc valorile; „Cvorum: fără cvorum” în loc de „Cvorum (fără cvorum): —”.
+- **Meniul** evidențiază „Scrutine” și pe pagina unui scrutin; **„registru”** în loc de „board” în tot ce citește publicul.
+- Testele: de la 212 la 214. Ghidul complet: 9.57 și întrebarea 53.
 ---
 
 # Partea II: fiecare fișier, pe rând
@@ -250,7 +257,7 @@ Din punctele slabe găsite de analiză (`ANALIZA.md`) s-au rezolvat cele mai imp
 
 | Fișier | Ce face |
 | --- | --- |
-| `ci.yml` | La fiecare push, pe serverele GitHub: instalează tot, rulează linterul și verificarea formatării, cele 197 de teste (cu un PostgreSQL pornit ca serviciu; 22 dintre ele folosesc site-ul într-un browser simulat), plus, separat, cele 15 teste ale aplicației mobile, construiește tot și rulează `npm audit`; separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
+| `ci.yml` | La fiecare push, pe serverele GitHub: instalează tot, rulează linterul și verificarea formatării, cele 199 de teste (cu un PostgreSQL pornit ca serviciu; 22 dintre ele folosesc site-ul într-un browser simulat), plus, separat, cele 15 teste ale aplicației mobile, construiește tot și rulează `npm audit`; separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
 | `android-apk.yml` | Construiește APK-ul. Pornește doar manual (Actions → Android APK → Run workflow); în timpul lucrului, aplicația se încearcă pe telefon cu Expo Go. Pașii: Node 22 și Java 17, construirea pachetelor comune, `expo prebuild` (generează proiectul Android), `gradlew assembleRelease` (compilează; doar arm64, ca fișierul să fie mai mic), apoi copierea APK-ului în `apk/`, încărcarea lui ca artifact și commit-ul pe branch. Câmpul opțional `api_url` leagă APK-ul de un server real. |
 
 ## `packages/crypto/`: criptografia
