@@ -39,6 +39,19 @@
   font-weight: 700;
   vertical-align: top;
 }
+/* tabelele „etichetă: valoare”: coloana etichetelor are aceeași lățime în toate secțiunile, iar etichetele lungi se rup pe rânduri
+   (altfel „Buletine pe registrul public” lăsa valorii, pe telefon, cât un cuvânt) */
+.pv-kv {
+  table-layout: fixed;
+}
+.pv-kv th {
+  white-space: normal;
+}
+@media (max-width: 600px) {
+  .pv-kv th {
+    width: 42%;
+  }
+}
 
 .pv-failures {
   margin: 8px 0 0;

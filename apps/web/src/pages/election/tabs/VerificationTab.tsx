@@ -53,6 +53,8 @@ export function VerificationTab({ election }: { election: Election }) {
     }
   }
 
+  const partial = report?.steps.some((s) => s.status === 'skipped') ?? false
+
   const download = async () => {
     setError(undefined)
     try {
@@ -120,10 +122,15 @@ export function VerificationTab({ election }: { election: Election }) {
           {report.ok ? (
             <div className="verdict" role="alert">
               <div className="verdict-text">
-                <h3>Rezultatul e corect, matematic</h3>
+                {/* cât timp votul e deschis (sau dacă scrutinul a fost anulat) nu există rezultat: se verifică doar ce s-a publicat */}
+                <h3>{partial ? 'Registrul e corect, până acum' : 'Rezultatul e corect, matematic'}</h3>
                 <p>
-                  Toate verificările trec ({report.ballots} buletine, {decimal(elapsed / 1000)} s, {usedThreads === 1 ? 'pe un fir' : `pe ${usedThreads} fire`}
-                  ).
+                  {partial ? 'Tot ce se poate verifica acum trece' : 'Toate verificările trec'} ({report.ballots} buletine, {decimal(elapsed / 1000)} s,{' '}
+                  {usedThreads === 1 ? 'pe un fir' : `pe ${usedThreads} fire`}).
+                  {partial &&
+                    (election.status === 'cancelled'
+                      ? ' Scrutinul a fost anulat, deci nu are rezultat.'
+                      : ' Agregatul și rezultatul se verifică după numărare, când sunt publicate.')}
                 </p>
               </div>
               <Stamp word="VERIFICAT" caption={finishedAt ? formatDateTime(finishedAt) : undefined} />

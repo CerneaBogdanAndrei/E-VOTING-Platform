@@ -9,9 +9,9 @@ export function BoardHead({ election }: { election: Election }) {
   const value = `${head.data.seq}:${head.data.hash}`
   return (
     <div className="card">
-      <h3>Hash-ul board-ului de publicat independent</h3>
+      <h3>Hash-ul registrului, de publicat independent</h3>
       <p className="hint">
-        Publică periodic această valoare pe site-ul facultății sau într-un anunț semnat. Dacă serverul ar rescrie ulterior istoria board-ului, verificatorul ar
+        Publică periodic această valoare pe site-ul facultății sau într-un anunț semnat. Dacă serverul ar rescrie ulterior istoria registrului, verificatorul ar
         observa nepotrivirea cu valoarea publicată.
       </p>
       <div className="kv">

@@ -189,7 +189,7 @@ export function CommissionElection() {
         >
           <h3>Anularea scrutinului</h3>
           <p className="hint">
-            Anularea e definitivă: votul se oprește, buletinele nu se mai decriptează și nu se publică rezultat. Board-ul și înregistrările rămân publice, ca
+            Anularea e definitivă: votul se oprește, buletinele nu se mai decriptează și nu se publică rezultat. Registrul și înregistrările rămân publice, ca
             oricine să vadă ce s-a anulat. Motivul apare pe pagina publică, în procesul-verbal și în jurnal.
           </p>
           <label className="field">

@@ -69,8 +69,8 @@ export type EntryCheck = { ok: true } | { ok: false; reason: string }
  */
 export function checkOwnEntry(electionId: string, entry: BoardEntry, expected: { trackingCode: string; ballotHash?: string }): EntryCheck {
   const bh = ballotHash(entryToBallot(electionId, entry))
-  if (bh !== entry.ballotHash) return { ok: false, reason: 'Conținutul buletinului de pe board nu corespunde hash-ului său' }
-  if (expected.ballotHash && bh !== expected.ballotHash) return { ok: false, reason: 'Buletinul de pe board diferă de cel trimis de pe acest telefon' }
+  if (bh !== entry.ballotHash) return { ok: false, reason: 'Conținutul buletinului din registru nu corespunde hash-ului său' }
+  if (expected.ballotHash && bh !== expected.ballotHash) return { ok: false, reason: 'Buletinul din registru diferă de cel trimis de pe acest telefon' }
   const h = computeEntryHash({ electionId, seq: entry.seq, prevHash: entry.prevHash, ballotHash: bh, receivedAt: entry.receivedAt })
   if (h !== entry.hash || h !== normalizeTrackingCode(expected.trackingCode)) {
     return { ok: false, reason: 'Hash-ul intrării nu corespunde codului de urmărire' }

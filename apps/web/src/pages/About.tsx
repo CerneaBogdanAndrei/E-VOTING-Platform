@@ -10,14 +10,14 @@ export function About() {
       <h1>Cum funcționează votul verificabil</h1>
       <p className="lead">
         Votul se criptează pe telefonul alegătorului, totul se publică criptat, voturile se adună fără să fie decriptate individual și se decriptează doar
-        totalul. Oricine poate verifica matematic că nimeni n-a trișat.
+        totalul. Oricine poate verifica matematic că nimeni <span className="nowrap">n-a trișat</span>.
       </p>
 
       <h2>1. Configurarea</h2>
       <p>
-        Comisia creează scrutinul și importă lista alegătorilor eligibili. Serverul păstrează doar <code>HMAC-SHA256(k, CNP)</code>, cu o cheie k care nu se
-        află în baza de date, deci lista nu dezvăluie niciun CNP. Fiecare trustee (de exemplu trei membri ai comisiei) își generează local o cheie secretă xᵢ și
-        publică doar Yᵢ = xᵢG. Cheia scrutinului e suma lor:
+        Comisia creează scrutinul și importă lista alegătorilor eligibili. Serverul păstrează doar <code className="nowrap">HMAC-SHA256(k, CNP)</code>, cu o
+        cheie k care nu se află în baza de date, deci lista nu dezvăluie niciun CNP. Fiecare trustee (de exemplu trei membri ai comisiei) își generează local o
+        cheie secretă xᵢ și publică doar Yᵢ = xᵢG. Cheia scrutinului e suma lor:
       </p>
       <span className="formula">Y = Y₁ + Y₂ + … + Yₙ = (x₁ + x₂ + … + xₙ)·G</span>
       <p>
@@ -60,7 +60,7 @@ export function About() {
 
       <h2>6. Verificarea publică</h2>
       <p>
-        Oricine descarcă board-ul și reface: lanțul de hash-uri, semnăturile, dovezile fiecărui buletin, agregatul și decriptarea. E verificabilitate
+        Oricine descarcă registrul și reface: lanțul de hash-uri, semnăturile, dovezile fiecărui buletin, agregatul și decriptarea. E verificabilitate
         end-to-end: votul e criptat cum ai vrut, înregistrat cum l-ai trimis și numărat cum a fost înregistrat. Tab-ul „Verificare publică” de pe pagina
         fiecărui scrutin rulează verificatorul direct în browser.
       </p>
