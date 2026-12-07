@@ -72,6 +72,16 @@
 .copy-btn {
   flex: none;
 }
+/* „Copiază” și „Copiat” în aceeași celulă: se vede doar cel activ, iar lățimea e a celui mai lung */
+.copy-label {
+  display: inline-grid;
+}
+.copy-label > span {
+  grid-area: 1 / 1;
+}
+.copy-label > [aria-hidden='true'] {
+  visibility: hidden;
+}
 .copy-done,
 .copy-done:hover:not(:disabled) {
   border-color: var(--ok-line);

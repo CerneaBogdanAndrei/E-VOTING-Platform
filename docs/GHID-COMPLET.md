@@ -1714,7 +1714,12 @@ Autorul a cerut să continue lucrul la interfață. Runda a trecut prin paginile
 - **Culoarea barei browserului pe telefon** (`theme-color`) rămăsese bleumarinul vechi al temei întunecate. Acum e culoarea barei de sus a site-ului (alb ziua, #272727 noaptea) și se schimbă odată cu tema aleasă din buton (`src/lib/theme.ts`).
 - **„Cum funcționează”**: legătura „pagina scrutinului” ducea, de fapt, la lista scrutinelor; textul spune acum „pagina de start” și pomenește amprenta de culoare de lângă codul de urmărire.
 
-Testele: de la 210 la **212** (site 22): pragul care revine la „toți”; membrii (token-ul nou se copiază, „Revocă” cere confirmare, „Nu” îl lasă activ, „Da” îl revocă). Testul copierii a găsit și o verificare în plus: `navigator.clipboard` există doar pe paginile sigure, deci condiția `isSecureContext` nu mai era necesară. Au trecut tipurile, lint-ul, formatarea și build-ul. Calculatorul avea puțină memorie liberă, așa că runda nu a mai pornit serverul site-ului pentru capturi; schimbările de aspect sunt mici (butoane și liste) și folosesc stilurile deja verificate.
+Testele: de la 210 la **212** (site 22): pragul care revine la „toți”; membrii (token-ul nou se copiază, „Revocă” cere confirmare, „Nu” îl lasă activ, „Da” îl revocă). Testul copierii a găsit și o verificare în plus: `navigator.clipboard` există doar pe paginile sigure, deci condiția `isSecureContext` nu mai era necesară. Au trecut tipurile, lint-ul, formatarea și build-ul.
+
+**Verificarea pe ecran (a doua zi dimineață).** Paginile comisiei au fost deschise într-un Chrome fără fereastră, comandat din Node prin protocolul de depanare (CDP), cu tema luminoasă, cu cea întunecată și la lățimea unui telefon (390 px): s-au creat membri, s-au revocat, s-a copiat token-ul cu un clic real de mouse (clipboard-ul a primit exact token-ul), iar pragul „2 din 3” a revenit la „toți” după scoaterea unui trustee. Capturile au arătat două lucruri, reparate pe loc:
+
+- pe pagina membrilor, tabelul (și mesajul de după revocare) se lipea de cardul „Membru nou”, fără spațiu între ele; acum între un card și tabelul sau mesajul de după el sunt 16 px, ca între două carduri (`styles/cards.css`);
+- „Copiat” e mai scurt decât „Copiază” (și mult mai scurt decât „Copiază comanda”), deci butonul se îngusta la copiere, iar caseta token-ului de lângă el sărea câțiva pixeli. Acum ambele texte stau unul peste altul în buton (`.copy-label`, o grilă cu o singură celulă) și se vede doar cel activ; butonul are lățimea celui mai lung și nu se mai mișcă. Textul ascuns e marcat `aria-hidden`, deci cititorul de ecran îl aude doar pe cel vizibil.
 
 ---
 

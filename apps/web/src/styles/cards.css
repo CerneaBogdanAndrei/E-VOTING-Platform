@@ -8,7 +8,9 @@
 }
 .card + .card,
 .grid-2 + .card,
-.card + .grid-2 {
+.card + .grid-2,
+.card + .table-wrap,
+.card + .alert {
   margin-top: 16px;
 }
 .contests {

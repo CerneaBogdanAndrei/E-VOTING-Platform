@@ -18,7 +18,11 @@ export function CopyButton({ text, label = 'Copiază' }: { text: string; label?:
     <>
       <button type="button" className={`btn btn-small copy-btn${copied ? ' copy-done' : ''}`} onClick={copy}>
         <Icon name={copied ? 'check' : 'copy'} size={16} />
-        {copied ? 'Copiat' : label}
+        {/* ambele texte stau unul peste altul, ca butonul să aibă lățimea celui mai lung și să nu se miște la „Copiat” */}
+        <span className="copy-label">
+          <span aria-hidden={copied}>{label}</span>
+          <span aria-hidden={!copied}>Copiat</span>
+        </span>
       </button>
       <span className="sr-only" role="status">
         {copied ? 'Copiat în clipboard' : ''}
