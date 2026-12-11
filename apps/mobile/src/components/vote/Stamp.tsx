@@ -76,9 +76,13 @@ export function Stamp({
     >
       <View style={[styles.outer, { borderColor: ink, borderWidth: s.outer, borderRadius: s.radius, padding: s.gap }]}>
         <View style={[styles.inner, { borderColor: ink, borderWidth: s.inner, borderRadius: Math.max(2, s.radius - s.gap) }]}>
-          <Text style={{ color: ink, fontSize: s.text, lineHeight: s.text * 1.05, fontWeight: '800', letterSpacing: s.spacing }}>VOTAT</Text>
+          <Text allowFontScaling={false} style={{ color: ink, fontSize: s.text, lineHeight: s.text * 1.05, fontWeight: '800', letterSpacing: s.spacing }}>
+            VOTAT
+          </Text>
           {s.caption > 0 && caption ? (
-            <Text style={{ color: ink, fontSize: s.caption, fontWeight: '700', letterSpacing: 1.5, marginTop: 2 }}>{caption}</Text>
+            <Text allowFontScaling={false} style={{ color: ink, fontSize: s.caption, fontWeight: '700', letterSpacing: 1.5, marginTop: 2 }}>
+              {caption}
+            </Text>
           ) : null}
         </View>
       </View>

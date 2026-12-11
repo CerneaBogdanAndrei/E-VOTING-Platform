@@ -1,5 +1,6 @@
 import { View } from 'react-native'
 import { CheckMark, Text } from '../ui'
+import { SMALL_TEXT_SCALE } from '../ui/Text'
 import type { VoterSession } from '../../lib/session'
 import { makeStyles, useTheme } from '../../lib/theme'
 
@@ -14,7 +15,24 @@ export function ProgressSteps({ session }: { session: VoterSession }) {
   ]
   const current = steps.findIndex((s) => !s.done)
   return (
-    <View style={styles.row} accessibilityRole="progressbar" accessibilityLabel={`Pasul ${current === -1 ? 3 : current + 1} din 3`}>
+    <View
+      style={styles.row}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={
+        current === -1
+          ? 'Toți pașii sunt făcuți: înscriere, vot, verificare'
+          : `Pasul ${current + 1} din 3: ${steps[current].label}${
+              current > 0
+                ? `. Făcut: ${steps
+                    .slice(0, current)
+                    .map((s) => s.label.toLowerCase())
+                    .join(', ')}`
+                : ''
+            }`
+      }
+      accessibilityValue={{ min: 0, max: 3, now: current === -1 ? 3 : current }}
+    >
       {steps.map((s, i) => (
         <View key={s.label} style={styles.step}>
           <View style={styles.track}>
@@ -23,7 +41,9 @@ export function ProgressSteps({ session }: { session: VoterSession }) {
               {s.done ? (
                 <CheckMark size={12} color={colors.surface} />
               ) : (
-                <Text style={[styles.dotText, i === current && { color: colors.accent2 }]}>{i + 1}</Text>
+                <Text style={[styles.dotText, i === current && { color: colors.accent2 }]} maxFontSizeMultiplier={SMALL_TEXT_SCALE}>
+                  {i + 1}
+                </Text>
               )}
             </View>
             <View style={[styles.line, i === steps.length - 1 && styles.hidden, s.done && styles.lineOn]} />

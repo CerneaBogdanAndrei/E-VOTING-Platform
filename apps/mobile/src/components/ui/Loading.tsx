@@ -4,7 +4,7 @@ import { useTheme } from '../../lib/theme'
 export function Loading() {
   const { colors } = useTheme()
   return (
-    <View style={styles.center}>
+    <View style={styles.center} accessible accessibilityLabel="Se încarcă" accessibilityLiveRegion="polite">
       <ActivityIndicator color={colors.accent} />
     </View>
   )

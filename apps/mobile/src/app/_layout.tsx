@@ -69,6 +69,7 @@ function App() {
               <Stack.Screen name="bun-venit" options={{ headerShown: false }} />
               <Stack.Screen name="profil-nou/index" options={{ title: 'Profilul tău' }} />
               <Stack.Screen name="profil-nou/nfc" options={{ title: 'Cartea electronică' }} />
+              <Stack.Screen name="profil-nou/ajutor-nfc" options={{ title: 'Cum citești cipul' }} />
               <Stack.Screen name="profil-nou/scanare" options={{ title: 'Scanează buletinul' }} />
               <Stack.Screen name="profil-nou/manual" options={{ title: 'Datele de pe buletin' }} />
               <Stack.Screen name="profil-nou/confirma" options={{ title: 'Verifică datele' }} />

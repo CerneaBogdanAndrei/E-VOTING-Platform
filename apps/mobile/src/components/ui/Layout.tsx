@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Pressable, Switch, View } from 'react-native'
-import { Text } from './Text'
+import { SMALL_TEXT_SCALE, Text } from './Text'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { makeStyles, radius, useTheme } from '../../lib/theme'
 
@@ -85,6 +85,7 @@ export function SwitchRow({
         onValueChange={onChange}
         disabled={disabled}
         accessibilityLabel={title}
+        accessibilityHint={subtitle}
         trackColor={{ true: colors.accent, false: colors.line2 }}
         thumbColor="#fff"
       />
@@ -119,9 +120,11 @@ export function Footer({ children }: { children: ReactNode }) {
 export function Step({ n, title, text }: { n: number | string; title: string; text?: string }) {
   const styles = useStyles()
   return (
-    <View style={styles.step}>
+    <View style={styles.step} accessible accessibilityLabel={[`Pasul ${n}: ${title}`, text].filter(Boolean).join('. ')}>
       <View style={styles.stepDot}>
-        <Text style={styles.stepNum}>{n}</Text>
+        <Text style={styles.stepNum} maxFontSizeMultiplier={SMALL_TEXT_SCALE}>
+          {n}
+        </Text>
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.stepTitle}>{title}</Text>
