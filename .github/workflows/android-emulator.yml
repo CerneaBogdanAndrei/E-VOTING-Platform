@@ -4,13 +4,17 @@ name: Android pe emulator
 # păstrează ce s-a întâmplat: jurnalul (logcat), jurnalul închiderilor și o captură de ecran. O aplicație care
 # se închide la pornire („… keeps stopping”) se vede aici cu mesajul ei, fără telefon și fără cablu.
 #
-# Rulează la cerere (Actions → Android pe emulator → Run workflow) și singur când se schimbă acest fișier.
+# Rulează singur când se schimbă aplicația sau pachetele comune, și la cerere (Actions → Android pe emulator →
+# Run workflow). Pică (✗) dacă aplicația nu mai rulează după 30 de secunde: așa a fost găsită închiderea din
+# 12 decembrie (crypto folosit înaintea completărilor pentru Hermes), pe care testele din Node și browser n-o văd.
 # Rezultatul: artifactul „emulator”, iar în jurnalul pasului „Pornește aplicația”, erorile găsite.
 
 on:
   workflow_dispatch:
   push:
     paths:
+      - apps/mobile/**
+      - packages/**
       - .github/workflows/android-emulator.yml
 
 jobs:
@@ -74,6 +78,7 @@ jobs:
             cat emulator/proces.txt
             cat emulator/inchideri.txt
             sh -c 'grep -E "AndroidRuntime|ReactNativeJS|FATAL|DEBUG  :|libc  |SoLoader|ExpoModules|ReactHost|ro.udjg.evoting" emulator/logcat.txt | tail -250 || true'
+            sh -c 'adb shell pidof ro.udjg.evoting > /dev/null || { echo "::error::Aplicația s-a închis la pornire (vezi inchideri.txt în artifactul emulator)"; exit 1; }'
 
       - uses: actions/upload-artifact@v4
         if: always()

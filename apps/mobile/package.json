@@ -1,7 +1,7 @@
 {
   "name": "@evoting/mobile",
   "version": "1.0.0",
-  "main": "expo-router/entry",
+  "main": "index.ts",
   "dependencies": {
     "@evoting/api": "file:../../packages/api",
     "@evoting/crypto": "file:../../packages/crypto",
