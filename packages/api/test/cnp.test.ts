@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { checkCnp, cnpBirthDate, generateCnp, parseCnpList } from '../src/index.js'
+import { checkCnp, cnpBirthDate, generateCnp, parseCnpList, parseCnpRows } from '../src/index.js'
 
 describe('CNP', () => {
   it('validează cifra de control și data', () => {
@@ -37,5 +37,10 @@ describe('CNP', () => {
       ],
     })
     assert.deepEqual(parseCnpList(''), { valid: [], invalid: [] })
+    // aceleași CNP-uri, cu linia lor din fișier (pentru lista celor care au votat electronic)
+    assert.deepEqual(parseCnpRows(csv).rows, [
+      { line: 2, cnp: '1960101400011' },
+      { line: 4, cnp: '5040312170018' },
+    ])
   })
 })

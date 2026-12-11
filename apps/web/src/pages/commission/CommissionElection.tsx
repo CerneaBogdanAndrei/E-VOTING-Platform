@@ -14,6 +14,7 @@ import { useAsync } from '../../lib/useAsync'
 import { AuditLog } from './parts/AuditLog'
 import { BoardHead } from './parts/BoardHead'
 import { EligibleImport } from './parts/EligibleImport'
+import { ElectronicVoters } from './parts/ElectronicVoters'
 import { DemoToolsPanel } from './parts/DemoToolsPanel'
 import { Steps } from './parts/Steps'
 import { TrusteeTokens } from './parts/TrusteeTokens'
@@ -303,6 +304,8 @@ export function CommissionElection() {
       </div>
 
       {(e.status === 'draft' || e.status === 'open') && editable && <EligibleImport election={e} onImported={election.reload} />}
+
+      {(e.status === 'closed' || e.status === 'tallied') && editable && <ElectronicVoters election={e} />}
 
       {e.status !== 'draft' && <BoardHead election={e} />}
 

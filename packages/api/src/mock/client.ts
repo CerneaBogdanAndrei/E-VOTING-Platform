@@ -16,6 +16,7 @@ import {
   enrollOnRegistration,
   importCsv,
   removeCsv,
+  electronicVotersCsv,
   openElection,
   register,
   submitDealing,
@@ -134,6 +135,7 @@ export function createMockClient(ctx: MockContext, run: Run, { openEnrollment = 
     deleteElection: (id) => run(() => deleteElection(ctx, ctx.get(id))),
     importEligible: (id, csv) => run(() => importCsv(ctx, ctx.get(id), csv)),
     removeEligible: (id, csv) => run(() => removeCsv(ctx, ctx.get(id), csv)),
+    checkElectronicVoters: (id, csv) => run(() => electronicVotersCsv(ctx, ctx.get(id), csv)),
     openElection: (id) =>
       run(() => {
         const s = ctx.get(id)

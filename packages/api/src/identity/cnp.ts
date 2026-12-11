@@ -54,15 +54,24 @@ export function cnpBirthDate(value: string): string | null {
  * și la scoaterea eligibililor, identic pe serverul real și pe cel integrat.
  */
 export function parseCnpList(csv: string): { valid: string[]; invalid: { line: number; value: string }[] } {
-  const valid: string[] = []
+  const { rows, invalid } = parseCnpRows(csv)
+  return { valid: rows.map((r) => r.cnp), invalid }
+}
+
+/**
+ * Ca `parseCnpList`, dar fiecare CNP valid vine cu linia lui din fișier (numerotată de la 1). Restul liniei
+ * (numele, de exemplu) rămâne la cine a trimis fișierul: așa se arată, din răspuns, rândurile din lista lui.
+ */
+export function parseCnpRows(csv: string): { rows: { line: number; cnp: string }[]; invalid: { line: number; value: string }[] } {
+  const rows: { line: number; cnp: string }[] = []
   const invalid: { line: number; value: string }[] = []
   for (const [i, raw] of csv.split(/\r?\n/).entries()) {
     const value = raw.split(/[,;]/)[0].trim().replace(/^"|"$/g, '')
     if (!value || (i === 0 && /^cnp$/i.test(value))) continue
-    if (isValidCnp(value)) valid.push(value)
+    if (isValidCnp(value)) rows.push({ line: i + 1, cnp: value })
     else invalid.push({ line: i + 1, value })
   }
-  return { valid, invalid }
+  return { rows, invalid }
 }
 
 const pad = (n: number, width: number) => String(n).padStart(width, '0')

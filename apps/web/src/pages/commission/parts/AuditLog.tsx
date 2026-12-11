@@ -26,6 +26,7 @@ const ACTIONS: Record<string, string> = {
   'tally.result': 'Rezultat publicat',
   'member.create': 'Membru al comisiei creat',
   'member.revoke': 'Membru al comisiei revocat',
+  'voters.electronic': 'Verificat cine a votat electronic (lista de la secție)',
 }
 
 /** „2 scoși, 1 cu înregistrarea ștearsă”: ce a făcut o scoatere din listă, doar ca numere. */
@@ -35,6 +36,12 @@ function removedSummary(payload: unknown) {
   if (p.registrationsRemoved) parts.push(`${p.registrationsRemoved} cu înregistrarea ștearsă`)
   if (p.voted) parts.push(`${plural(p.voted, 'păstrat', 'păstrați')} (${p.voted === 1 ? 'a votat' : 'au votat'})`)
   return parts.join(', ')
+}
+
+/** „12 verificați, 3 au votat electronic”: ce a aflat comisia, doar ca numere. */
+function electronicSummary(payload: unknown) {
+  const p = (payload ?? {}) as { checked?: number; voted?: number }
+  return `${plural(p.checked ?? 0, 'verificat', 'verificați')}, ${p.voted ?? 0} ${p.voted === 1 ? 'a votat' : 'au votat'} electronic`
 }
 
 /** Jurnalul de audit al scrutinului (pentru comisie și observatori). Înregistrările alegătorilor sunt doar numărate. */
@@ -63,6 +70,7 @@ export function AuditLog({ election }: { election: Election }) {
                   <span className="muted small"> (automat, la ora închiderii)</span>
                 )}
                 {x.action === 'eligible.remove' && <span className="muted small"> ({removedSummary(x.payload)})</span>}
+                {x.action === 'voters.electronic' && <span className="muted small"> ({electronicSummary(x.payload)})</span>}
                 {x.action === 'election.cancel' && (x.payload as { reason?: string } | null)?.reason && (
                   <span className="muted small"> (motivul: {(x.payload as { reason: string }).reason})</span>
                 )}

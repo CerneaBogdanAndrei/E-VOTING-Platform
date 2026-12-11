@@ -4,7 +4,15 @@
 import type { Ballot, BoardEntry, DkgComplaint, DkgDealing, PartialDecryption, TrusteePublicKey } from '@evoting/crypto'
 import type { AdminIdentity, CommissionMember, CreateMemberInput, CreatedMember } from './admin.js'
 import type { AuditBundleResponse, AuditLogEntry, BoardHead, BoardPage, ElectionResult, TallyInfo } from './board.js'
-import type { CreateElectionInput, CreatedElection, Election, EligibleImportResult, EligibleRemoveResult, UpdateElectionInput } from './election.js'
+import type {
+  CreateElectionInput,
+  CreatedElection,
+  Election,
+  ElectronicVotersResult,
+  EligibleImportResult,
+  EligibleRemoveResult,
+  UpdateElectionInput,
+} from './election.js'
 import type { AuthChallenge, AuthSession, BallotReceipt, PublicRegistration, RegisterNfcInput, RegisterOcrInput, Registration } from './voter.js'
 
 export interface ApiClient {
@@ -36,6 +44,11 @@ export interface ApiClient {
   importEligible(id: string, csv: string): Promise<EligibleImportResult>
   /** În `draft` sau `open`: scoate CNP-urile din listă (și înregistrarea lor, dacă n-au votat). */
   removeEligible(id: string, csv: string): Promise<EligibleRemoveResult>
+  /**
+   * Doar după închiderea votului electronic (`closed` sau `tallied`), doar rolul `comisie`: care dintre CNP-urile
+   * din CSV au votat electronic (lista de la secție, ca nimeni să nu voteze de două ori).
+   */
+  checkElectronicVoters(id: string, csv: string): Promise<ElectronicVotersResult>
   openElection(id: string): Promise<Election>
   closeElection(id: string): Promise<Election>
   /** Scrutin deschis sau închis (înainte de rezultat): devine `cancelled`, cu motivul dat; nu se mai votează și nu se numără. */

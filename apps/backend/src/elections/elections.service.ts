@@ -1,5 +1,6 @@
 // Acțiunile comisiei asupra unui scrutin: creare, modificare și ștergere (în configurare),
-// importul și scoaterea eligibililor, deschiderea și închiderea votului (cu publicarea agregatului).
+// importul și scoaterea eligibililor, deschiderea și închiderea votului (cu publicarea agregatului),
+// lista celor care au votat electronic (pentru lista de la secție).
 
 import { ConflictException, Inject, Injectable, Logger } from '@nestjs/common'
 import {
@@ -7,7 +8,9 @@ import {
   buildBallot,
   contestsInput,
   DEFAULT_QUORUM,
+  electronicVotersRefusal,
   parseCnpList,
+  parseCnpRows,
   parseQuorum,
   parseThreshold,
   plural,
@@ -18,6 +21,7 @@ import {
   type CreateElectionInput,
   type CreatedElection,
   type Election,
+  type ElectronicVotersResult,
   type EligibleImportResult,
   type EligibleRemoveResult,
   type UpdateElectionInput,
@@ -71,6 +75,11 @@ function quorumOf(value: unknown): Quorum {
   } catch (err) {
     throw bad(err instanceof ApiError ? err.message : 'Cvorum invalid')
   }
+}
+
+/** Liniile invalide din CSV, cu valoarea mascată, ca un CNP greșit să nu ajungă în loguri. */
+function masked(invalid: { line: number; value: string }[]) {
+  return invalid.slice(0, MAX_INVALID_REPORTED).map(({ line, value }) => ({ line, value: value.length > 4 ? `${value.slice(0, 2)}…${value.slice(-2)}` : '…' }))
 }
 
 @Injectable()
@@ -231,12 +240,7 @@ export class ElectionsService {
   private hmacsFromCsv(csv: unknown): { hmacs: string[]; invalid: { line: number; value: string }[] } {
     if (typeof csv !== 'string') throw bad('Se așteaptă un fișier CSV (Content-Type: text/csv)')
     const { valid, invalid } = parseCnpList(csv)
-    return {
-      hmacs: valid.map((cnp) => cnpHmac(this.config.cnpHmacKey, cnp)),
-      invalid: invalid
-        .slice(0, MAX_INVALID_REPORTED)
-        .map(({ line, value }) => ({ line, value: value.length > 4 ? `${value.slice(0, 2)}…${value.slice(-2)}` : '…' })),
-    }
+    return { hmacs: valid.map((cnp) => cnpHmac(this.config.cnpHmacKey, cnp)), invalid: masked(invalid) }
   }
 
   /** CSV cu un CNP pe linie; în bază intră doar HMAC(CNP). */
@@ -303,6 +307,42 @@ export class ElectionsService {
       await this.audit.log(adminActor(by), 'eligible.remove', id, { ...result, invalid: invalid.length }, client)
     })
     return result
+  }
+
+  /**
+   * Cine a votat electronic, dintr-un CSV trimis de comisie (lista de la secție): votul electronic e un canal în plus,
+   * iar cine l-a folosit e tăiat de pe lista de la secție. Doar după închiderea votului electronic, ca în timpul
+   * votului nimeni să nu poată urmări cine a votat. Răspunsul spune doar cine a votat, niciodată cu cine; CNP-urile
+   * nu se salvează, iar în jurnal intră doar numerele.
+   */
+  async electronicVoters(id: string, csv: unknown, by: AdminIdentity): Promise<ElectronicVotersResult> {
+    if (typeof csv !== 'string') throw bad('Se așteaptă un fișier CSV (Content-Type: text/csv)')
+    const { rows, invalid } = parseCnpRows(csv)
+    const hmacOf = new Map(rows.map(({ cnp }) => [cnp, cnpHmac(this.config.cnpHmacKey, cnp)]))
+    const unique = [...new Set(hmacOf.values())]
+    return this.db.transaction(async (client) => {
+      const e = await this.elections.lock(client, id, 'share')
+      const refusal = electronicVotersRefusal(e.status)
+      if (refusal) throw new ConflictException(refusal)
+      const voted = new Set<string>()
+      for (let k = 0; k < unique.length; k += IMPORT_CHUNK) {
+        const found = await client.query<{ cnp_hmac: string }>(
+          `SELECT DISTINCT r.cnp_hmac FROM registrations r
+           JOIN ballots b ON b.election_id = r.election_id AND b.credential_pubkey = r.credential_pubkey
+           WHERE r.election_id = $1 AND r.cnp_hmac = ANY($2::text[])`,
+          [id, unique.slice(k, k + IMPORT_CHUNK)],
+        )
+        for (const r of found.rows) voted.add(r.cnp_hmac)
+      }
+      const result: ElectronicVotersResult = {
+        checked: unique.length,
+        voted: voted.size,
+        votedLines: rows.filter(({ cnp }) => voted.has(hmacOf.get(cnp)!)).map(({ line }) => line),
+        invalid: masked(invalid),
+      }
+      await this.audit.log(adminActor(by), 'voters.electronic', id, { checked: result.checked, voted: result.voted, invalid: invalid.length }, client)
+      return result
+    })
   }
 
   /** Deschiderea cere toate cheile trustees, o listă de eligibili nevidă și o dată de închidere încă în viitor. */

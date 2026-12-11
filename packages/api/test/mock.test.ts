@@ -205,6 +205,35 @@ describe('backend-ul simulat, cu criptografie reală', () => {
     await assert.rejects(api.removeEligible(election.id, '5040312170018'), status(409))
   })
 
+  it('cine a votat electronic: doar după închidere, cu liniile din lista de la secție', { timeout: 60_000 }, async () => {
+    const { client: api, tools } = createMockBackend({ latency: false, seedVoters: { open: 1, tallied: 1 } })
+    const { election } = await api.createElection(input())
+    await tools.simulateTrusteeKeys(election.id)
+    await api.importEligible(election.id, '5040312170018\n6050101400015\n1960101400011')
+    const opened = await api.openElection(election.id)
+    const voter = generateCredential()
+    await api.registerOcr(election.id, { cnp: '5040312170018', credentialPubkey: voter.publicKey })
+    await api.registerOcr(election.id, { cnp: '6050101400015', credentialPubkey: generateCredential().publicKey })
+    await submitBallot(api, opened, voter, prepareBallot(opened, voter, 0))
+    const list = ['cnp;nume', '5040312170018;Ana', '6050101400015;Bogdan', '1960101400011;Cristi', '123;X', '5040312170018;Ana'].join('\n')
+    // în timpul votului, lista ar arăta cine a votat deja
+    await assert.rejects(api.checkElectronicVoters(election.id, list), status(409))
+    await api.closeElection(election.id)
+    const result = await api.checkElectronicVoters(election.id, list)
+    assert.deepEqual({ ...result, invalid: result.invalid.map((x) => x.line) }, { checked: 3, voted: 1, votedLines: [2, 6], invalid: [5] })
+    const log = await api.getAuditLog(election.id)
+    assert.deepEqual(log.find((x) => x.action === 'voters.electronic')?.payload, { checked: 3, voted: 1, invalid: 1 })
+    assert.equal(JSON.stringify(log).includes('5040312170018'), false)
+
+    // anulat: niciun vot electronic nu contează, deci nu există listă
+    const { election: other } = await api.createElection(input())
+    await tools.simulateTrusteeKeys(other.id)
+    await api.importEligible(other.id, '5040312170018')
+    await api.openElection(other.id)
+    await api.cancelElection(other.id, 'Eroare în lista de eligibili')
+    await assert.rejects(api.checkElectronicVoters(other.id, list), status(409))
+  })
+
   it('scrutinul „doar NFC”: OCR-ul refuzat, NFC acceptat, alegătorii simulați trec prin NFC', { timeout: 60_000 }, async () => {
     const { client: api, tools } = createMockBackend({ latency: false, seedVoters: { open: 1, tallied: 1 } })
     const { election } = await api.createElection(input({ requireNfc: true }))

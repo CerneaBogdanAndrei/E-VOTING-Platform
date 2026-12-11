@@ -34,6 +34,7 @@ import {
   type Election,
   type EligibleImportResult,
   type EligibleRemoveResult,
+  type ElectronicVotersResult,
   type Registration,
   type RegistrationMethod,
   type TrustLevel,
@@ -42,7 +43,8 @@ import {
 import { plural } from '../format.js'
 import { buildBallot, contestGroups, contestsInput } from '../contests.js'
 import { parseQuorum } from '../quorum.js'
-import { isValidCnp, parseCnpList } from '../identity/cnp.js'
+import { electronicVotersRefusal } from '../electronic-voters.js'
+import { isValidCnp, parseCnpList, parseCnpRows } from '../identity/cnp.js'
 import { electionParams, prepareBallot } from '../voter.js'
 import { pickWeighted } from './random.js'
 import { contestInputs, type ElectionState, type MockContext } from './state.js'
@@ -307,6 +309,29 @@ export function removeCsv(ctx: MockContext, s: ElectionState, csv: string): Elig
     result.removed++
   }
   ctx.log(s, 'comisie', 'eligible.remove', { ...result, invalid: invalid.length })
+  return result
+}
+
+/** Cine a votat electronic, ca la serverul real: doar după închiderea votului electronic; în jurnal, doar numerele. */
+export function electronicVotersCsv(ctx: MockContext, s: ElectionState, csv: string): ElectronicVotersResult {
+  const refusal = electronicVotersRefusal(s.data.status)
+  if (refusal) throw new ApiError(409, refusal)
+  const { rows, invalid } = parseCnpRows(csv)
+  const voters = new Set(s.board.map((e) => e.credentialPubkey))
+  const votedHmacs = new Set<string>()
+  const checked = new Set<string>()
+  const votedLines: number[] = []
+  for (const { line, cnp } of rows) {
+    const h = ctx.hmac(cnp)
+    checked.add(h)
+    const credential = s.registeredHmacs.get(h)
+    if (credential && voters.has(credential)) {
+      votedLines.push(line)
+      votedHmacs.add(h)
+    }
+  }
+  const result: ElectronicVotersResult = { checked: checked.size, voted: votedHmacs.size, votedLines, invalid }
+  ctx.log(s, 'comisie', 'voters.electronic', { checked: result.checked, voted: result.voted, invalid: invalid.length })
   return result
 }
 
