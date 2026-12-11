@@ -8,7 +8,7 @@ npm run dev                            # Expo Go pe telefon, prin Wi-Fi (expo st
 npx expo start                         # Expo Go sau web (fără cip și OCR)
 npx expo run:android                   # development build cu NFC, OCR și amprentă (cere Android SDK)
 npx tsc --noEmit                       # verificarea tipurilor
-npm test                               # 20 de teste (jest-expo, React Native Testing Library), pe serverul integrat
+npm test                               # 23 de teste (jest-expo, React Native Testing Library), pe serverul integrat
 python scripts/iconite.py              # redesenează iconițele din assets/ (Python cu Pillow)
 ```
 
@@ -33,9 +33,10 @@ python scripts/iconite.py              # redesenează iconițele din assets/ (Py
 | `src/components/election/` | `ElectionCard` și `VoteNowCard`, `ProgressSteps`, `PrimaryAction` (`actionPlan`), `CandidateList`, `ResultCard`, `Turnout`, `Reminders`. |
 | `src/components/identity/` | `IdentityCard`, `MrzSummary`, `KeyValueRow`. |
 | `src/components/vote/` | `CandidateOption.tsx` (`BallotSheet`, `CandidateOption`, `ChosenOption`: buletinul ca pe hârtie), `Stamp` (ștampila „VOTAT”), `BallotReview`, `CipherPreview` („Ce primește serverul”), `VoteSuccess` („Ai votat!”), `VerifiedSteps`, `Ticket` (chitanța), `BenalohAudit`. |
-| `src/lib/` | `profile.tsx` (profilul, `registerWithProfile`), `lock.tsx` (blocarea, `expo-local-authentication`), `session.tsx` (credential, înregistrare, chitanță, separat pe server), `storage.ts` (SecureStore), `local-server.ts` (datele serverului integrat, `expo-file-system`), `election-view.ts`, `errors.ts`, `pending-identity.ts`, `polyfills.ts`, `native.ts`, `notifications.ts`, `theme.tsx` (paletele de zi și de noapte, `makeStyles`, `useTheme`, fontul), `format.ts`, `useAsync.ts`, `useNow.ts`. |
+| `src/lib/` | `profile.tsx` (profilul, `registerWithProfile`), `lock.tsx` (blocarea, `expo-local-authentication`), `session.tsx` (credential, înregistrare, chitanță, separat pe server), `storage.ts` (SecureStore), `local-server.ts` (datele serverului integrat, `expo-file-system`), `election-view.ts`, `errors.ts`, `pending-identity.ts`, `polyfills.ts`, `crash.tsx` (ecranul de eroare), `native.ts`, `notifications.ts`, `theme.tsx` (paletele de zi și de noapte, `makeStyles`, `useTheme`, fontul), `format.ts`, `useAsync.ts`, `useNow.ts`. |
 | `src/api/` | Serverul ales (`config.ts`: setarea din aplicație, `EXPO_PUBLIC_API_URL` sau cel integrat; adresa verificată; `/health`) și clientul (`index.ts`). |
-| `test/` | `components.test.tsx` (15) și `accessibility.test.tsx` (5: textul mărit, TalkBack, ajutorul pentru cip): 20 de teste (jest-expo). |
+| `index.ts` | Intrarea aplicației: întâi `src/lib/polyfills.ts` (crypto pentru Hermes, ecranul de eroare), apoi Expo Router. |
+| `test/` | `components.test.tsx` (15), `accessibility.test.tsx` (5: textul mărit, TalkBack, ajutorul pentru cip) și `crash.test.tsx` (3: ecranul de eroare): 23 de teste (jest-expo). |
 | `modules/evoting-nfc/` | Kotlin + JMRTD: PACE cu CAN, citirea DG1 și SOD. |
 | `modules/evoting-ocr/` | Kotlin + ML Kit: textul din fotografia MRZ-ului. |
 

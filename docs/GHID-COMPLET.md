@@ -573,7 +573,7 @@ Folosesc `pg` (demonstrația 5 modifică direct baza de date) și pachetele comu
 | **Docker Compose** | Pornește mai multe containere legate între ele, descrise în `docker-compose.yml`: PostgreSQL, serverul, site-ul și Caddy. | Tot sistemul pornește cu o comandă. |
 | **nginx** | Server web care livrează fișierele statice ale site-ului, în containerul `web`. | Mic, rapid, standard pentru site-uri statice. |
 | **Caddy** | **Reverse proxy** cu **HTTPS automat**: primește cererile pe portul 443, le criptează cu TLS și le trimite site-ului sau serverului (`/api`). | Obține și reînnoiește singur certificatele (Let's Encrypt pentru un domeniu real, un certificat local pentru `localhost`). Configurarea are 17 rânduri. |
-| **GitHub Actions** | Rulează automat, la fiecare `git push`, lint-ul, formatarea, toate testele și build-ul (`ci.yml`), plus, la cerere, construirea APK-ului Android (`android-apk.yml`). | Orice greșeală e prinsă înainte să ajungă în versiunea finală. |
+| **GitHub Actions** | Rulează automat, la fiecare `git push`, lint-ul, formatarea, toate testele și build-ul (`ci.yml`), plus, la cerere, construirea APK-ului Android (`android-apk.yml`), iar la fiecare schimbare a aplicației, pornirea ei pe un emulator Android (`android-emulator.yml`). | Orice greșeală e prinsă înainte să ajungă în versiunea finală. |
 
 ## 3.4 Ce nu s-a folosit, și de ce
 
@@ -628,6 +628,7 @@ Pentru că toate pachetele se compilează din `src/` în `dist/`, importurile di
 | `infra/Caddyfile` | Configurarea lui Caddy: certificat local pentru `localhost`, `/api/*` trimis la server (fără prefix), restul la site. Pentru un domeniu real se schimbă adresa și se scoate `tls internal`. |
 | `.github/workflows/ci.yml` | La fiecare `git push`: instalare, lint, verificarea formatării, toate testele (cu un PostgreSQL pornit ca serviciu), build, `npm audit`; separat, tipurile aplicației mobile și împachetarea ei pentru Android. |
 | `.github/workflows/android-apk.yml` | Construiește APK-ul Android pe serverele GitHub (care au Android SDK) și îl pune în `apk/`. Rulează doar la cerere (Actions → Run workflow), opțional cu adresa unui server real. |
+| `.github/workflows/android-emulator.yml` | Construiește aplicația ca release (pentru x86_64), o pornește pe un emulator Android și păstrează jurnalul (logcat), jurnalul închiderilor și o captură de ecran (artifactul `emulator`). Rulează singur la fiecare schimbare din `apps/mobile` sau `packages`, și la cerere; pică dacă aplicația nu mai rulează după 30 de secunde. |
 | `apk/vot-verificabil.apk` | Aplicația de instalat pe telefon, construită de workflow-ul de mai sus. Fără adresă de server, folosește serverul integrat. |
 
 ## 4.3 `packages/crypto`: matematica
@@ -882,6 +883,7 @@ Expo SDK 57 + React Native + Expo Router, plus două module native Kotlin.
 | Fișier | Ce face |
 | --- | --- |
 | `package.json`, `package-lock.json` | Dependențele aplicației, instalate separat de restul monorepo-ului (`cd apps/mobile && npm install`); testele cu `npm test` (jest-expo). |
+| `index.ts` | Intrarea aplicației (`main`): întâi `src/lib/polyfills.ts` (numerele aleatoare pentru Hermes și ecranul de eroare), apoi Expo Router. Altfel, un layout încărcat înaintea celui principal ar folosi `crypto` înainte să existe (9.58). |
 | `app.json` | Configurarea Expo: numele „Vot verificabil”, pachetul Android `ro.udjg.evoting`, permisiunile (cameră, NFC, vibrația), aspectul automat (zi sau noapte, după telefon), iconițele, fontul (`expo-font`), pluginurile (router, camera cu textul permisiunii, SecureStore, notificările, deblocarea cu amprentă/față, excluderile Android, HTTP în rețeaua locală). |
 | `metro.config.js` | Metro (unealta care împachetează JavaScript-ul aplicației) urmărește și `packages/`, ca pachetele comune să fie văzute. |
 | `tsconfig.json` | TypeScript pentru Expo. |
@@ -930,11 +932,13 @@ Expo SDK 57 + React Native + Expo Router, plus două module native Kotlin.
 | `src/lib/local-server.ts` | Unde își ține serverul integrat datele: un fișier JSON în folderul privat al aplicației (`expo-file-system`); ștergerea lui la „Reîncepe demonstrația”. |
 | `src/lib/election-view.ts`, `errors.ts`, `pending-identity.ts` | Timpul spus pe înțeles („Se închide peste 4 zile”) și gruparea scrutinelor; erorile serverului pe înțeles; buletinul citit, ținut în memorie până la confirmare. |
 | `src/lib/theme.tsx` | **Aspectul**: paletele de zi și de noapte, `ThemeProvider` (automat după telefon sau ales în Profil, păstrat), `useTheme`, `makeStyles` (stilurile unei componente pentru paleta curentă, create o dată per paletă), fontul (`fontFiles`, `fontFamilyFor`). |
-| `src/lib/polyfills.ts`, `native.ts`, `notifications.ts`, `format.ts`, `useAsync.ts`, `useNow.ts` | Numerele aleatoare în Hermes, modulele native (lipsesc în Expo Go și pe web), amintirile locale (`expo-notifications`), formatările comune, hook-ul de încărcare și ora curentă actualizată la 30 s (timpul rămas scade singur). |
+| `src/lib/crash.tsx` | Ecranul de eroare (`CrashScreen`, la rădăcină) și handler-ul global (`installCrashHandler`): o eroare neprinsă apare pe ecran, cu mesajul și „Încearcă din nou”, în loc să închidă aplicația. |
+| `src/lib/polyfills.ts`, `native.ts`, `notifications.ts`, `format.ts`, `useAsync.ts`, `useNow.ts` | Numerele aleatoare în Hermes (și pornirea handler-ului de erori), modulele native (lipsesc în Expo Go și pe web), amintirile locale (`expo-notifications`), formatările comune, hook-ul de încărcare și ora curentă actualizată la 30 s (timpul rămas scade singur). |
 | `src/api/config.ts` | Serverul ales: setarea din aplicație, apoi `EXPO_PUBLIC_API_URL`, altfel cel integrat; `checkServerUrl` (HTTPS, sau HTTP doar pe adrese din rețeaua locală), `checkServerHealth`. |
 | `src/api/index.ts` | Clientul HTTP spre serverul ales sau serverul integrat (datele în `local-server.ts`, înscrierea deschisă, uneltele demonstrative `demoTools`). |
 | `test/components.test.tsx` | 15 teste (jest-expo, React Native Testing Library, pe serverul integrat): vezi 11.4.1. |
 | `test/accessibility.test.tsx` | 5 teste: textul mărit, etichetele pentru TalkBack, ajutorul pentru citirea cipului (11.4.1). |
+| `test/crash.test.tsx` | 3 teste: ecranul de eroare (11.4.1). |
 
 ## 4.8 `tools`: programele din linia de comandă
 
@@ -1793,9 +1797,12 @@ Autorul s-a pregătit pentru două întrebări probabile la susținere: „De ce
 - **Ajutorul pentru cip:** ecranul nou „Cum citești cipul” (`profil-nou/ajutor-nfc.tsx`), deschis din ecranul cipului („Prima dată? Vezi pașii, pe rând”) și după o eroare („Nu merge? Vezi ce poți încerca”). Când profilul există deja și i se adaugă cipul (de obicei pentru un scrutin care îl cere), în locul variantelor fără cip apare votul la secție.
 - **Ecranul cipului** spune acum „cu spatele pe buletin” și „când simți o vibrație”, nu „cu partea de sus pe cip”: antena NFC e de obicei la mijlocul spatelui telefonului.
 - **Reparațiile din 9.57 au ajuns abia acum în master:** cele două commit-uri fuseseră urcate după ce PR-ul #11 fusese deja acceptat, deci au intrat în PR-ul acestei runde.
+- **APK-ul se închidea la pornire** („Vot verificabil keeps stopping”), înainte de primul ecran. Cauza a fost găsită pe un emulator Android pornit pe GitHub (`android-emulator.yml`): `ReferenceError: Property 'crypto' doesn't exist`, în `randomToken`, la crearea serverului integrat. Hermes nu are `crypto.getRandomValues`, iar `src/lib/polyfills.ts`, care îl adaugă, era primul import din `app/_layout.tsx`. Expo Router încarcă însă layout-urile în ordinea fișierelor, deci `(tabs)/_layout.tsx` (care aduce profilul, apoi serverul integrat, cu cheile lui aleatoare) se încărca înaintea lui. În browser și în testele din Node, `crypto` există, de aceea nu s-a văzut. Reparația: intrarea aplicației e acum `index.ts`, care încarcă întâi `polyfills.ts`, apoi Expo Router.
+- **Ecranul de eroare** (`src/lib/crash.tsx`): o eroare neprinsă din codul aplicației apare pe ecran, cu mesajul, începutul stivei și „Încearcă din nou”, în loc să închidă aplicația. Ecranul nu folosește tema sau fontul (chiar ele ar putea fi stricate). În dezvoltare rămâne ecranul roșu al React Native.
+- **Verificarea pe emulator** (`android-emulator.yml`) rulează acum la fiecare schimbare a aplicației și pică dacă aplicația se închide la pornire.
 - **Expo Go:** Magazin Play are acum Expo Go pentru SDK 58, iar proiectul e pe SDK 57, deci aplicația din magazin spune „Something went wrong”. Soluția, fără nicio schimbare de cod, e în 10.10.
 
-Testele: de la 214 la **222**. API 43: lista celor care au votat electronic pe serverul integrat (refuzată cu votul deschis și la un scrutin anulat; liniile din fișier; jurnalul fără CNP-uri) și `parseCnpRows`. Server 61: aceeași listă pe PostgreSQL (409 cu votul deschis, 403 pentru observator, 401 fără token, liniile, jurnalul, și după rezultat). Site 25: cardul apare doar după închidere, arată rândurile și descarcă CSV-ul. Aplicație 20: `accessibility.test.tsx` (5).
+Testele: de la 214 la **225**. API 43: lista celor care au votat electronic pe serverul integrat (refuzată cu votul deschis și la un scrutin anulat; liniile din fișier; jurnalul fără CNP-uri) și `parseCnpRows`. Server 61: aceeași listă pe PostgreSQL (409 cu votul deschis, 403 pentru observator, 401 fără token, liniile, jurnalul, și după rezultat). Site 25: cardul apare doar după închidere, arată rândurile și descarcă CSV-ul. Aplicație 23: `accessibility.test.tsx` (5) și `crash.test.tsx` (3).
 
 ---
 
@@ -1844,7 +1851,7 @@ TEST_DATABASE_URL=postgres://evoting:evoting@localhost:5433/evoting_test npm tes
 $env:TEST_DATABASE_URL = "postgres://evoting:evoting@localhost:5433/evoting_test"; npm test
 ```
 
-Rezultatul așteptat: **73 + 43 + 61 = 177 de teste** (criptografie, API, server) **plus 25 de teste ale site-ului** (Vitest), deci **202**, toate trecute; cele 20 ale aplicației mobile se rulează separat (`cd apps/mobile && npm test`). Doar testele site-ului: `npm test -w @evoting/web` (după `npm run build:packages`). Atenție: testele **golesc** baza de test la fiecare rulare, deci nu folosi o bază cu date de păstrat (niciodată baza de pe Supabase).
+Rezultatul așteptat: **73 + 43 + 61 = 177 de teste** (criptografie, API, server) **plus 25 de teste ale site-ului** (Vitest), deci **202**, toate trecute; cele 23 ale aplicației mobile se rulează separat (`cd apps/mobile && npm test`). Doar testele site-ului: `npm test -w @evoting/web` (după `npm run build:packages`). Atenție: testele **golesc** baza de test la fiecare rulare, deci nu folosi o bază cu date de păstrat (niciodată baza de pe Supabase).
 
 ## 10.3 Demonstrație fără server (serverul integrat)
 
@@ -2071,7 +2078,7 @@ Ca să se vadă pe proiector cum votul de pe telefon ajunge în panoul comisiei,
 
 # Partea 11. Testele: ce verifică fiecare
 
-Un **test automat** e un mic program care folosește codul proiectului și verifică un rezultat așteptat („buletinul cu două voturi trebuie respins”). Dacă o modificare strică ceva, testul pică. Proiectul are **222 de teste** (177 pentru criptografie, API și server, 25 pentru site, 20 pentru aplicația mobilă), rulate cu `npm test` (aplicația mobilă separat, cu `cd apps/mobile && npm test`) și, la fiecare `git push`, de GitHub Actions.
+Un **test automat** e un mic program care folosește codul proiectului și verifică un rezultat așteptat („buletinul cu două voturi trebuie respins”). Dacă o modificare strică ceva, testul pică. Proiectul are **225 de teste** (177 pentru criptografie, API și server, 25 pentru site, 23 pentru aplicația mobilă), rulate cu `npm test` (aplicația mobilă separat, cu `cd apps/mobile && npm test`) și, la fiecare `git push`, de GitHub Actions.
 
 | Suită | Teste | Rulează pe |
 | --- | --- | --- |
@@ -2079,7 +2086,7 @@ Un **test automat** e un mic program care folosește codul proiectului și verif
 | `packages/api` | 43 | parserele de identitate, formatările în română (și amprenta de culoare a hash-urilor), măsurătorile de pe telefon și serverul integrat (și datele păstrate între porniri, cine a votat electronic) |
 | `apps/backend` | 61 | serverul real, pornit pe un PostgreSQL real (46); testele CLI rulează programele ca procese separate; 15 teste fără bază (opțiunile conexiunii, scriptul SQL, `/health`, copia de siguranță, lista CSCA) |
 | `apps/web` | 25 | site-ul întreg, cu rutele reale, într-un browser simulat (jsdom), pe serverul integrat |
-| `apps/mobile` | 20 | componentele și logica aplicației (jest-expo, React Native Testing Library), pe serverul integrat, plus accesibilitatea (textul mărit, TalkBack, ajutorul pentru cip) |
+| `apps/mobile` | 23 | componentele și logica aplicației (jest-expo, React Native Testing Library), pe serverul integrat, plus accesibilitatea (textul mărit, TalkBack, ajutorul pentru cip) și ecranul de eroare |
 
 Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, îi trimit cereri HTTP adevărate și verifică inclusiv ce a ajuns în baza de date.
 
@@ -2159,15 +2166,17 @@ Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, �
 
 **`commission.test.tsx` (14):** fără token, panoul cere token-ul (în modul demonstrativ, cel al administratorului e completat): unul greșit e refuzat, al administratorului intră (apoi „Ieșire”), al unui observator adăugat din panou intră fără butoanele care schimbă ceva; formularul cu două scrutine pe buletin, revotul și pragul „2 din 3” ajung în scrutinul creat; „Anulează scrutinul” cere motivul și confirmarea, iar jurnalul arată „Scrutin anulat”, cu motivul; „Închide votul” cere confirmare, „Nu” lasă votul deschis, „Da” îl închide; token-urile trustees rămân după „Modifică → Renunță” și după reîncărcare, până la „Am transmis”; „Scoate” din lista de eligibili cere confirmare și raportează scoși, păstrați, absenți, invalide; „Cine a votat electronic” apare doar după închidere, arată rândurile din lista de la secție ale celor care au votat și le descarcă în CSV; „Modifică scrutinul” salvează bifa „doar NFC” (și debifarea) și păstrează scrutinele de pe buletin, revotul și cvorumul; scrutinul „doar NFC”: bifa din formular ajunge la scrutin, OCR-ul e refuzat, setarea apare în parametrii publici; token-ul comisiei se verifică o singură dată, oricâte pagini ale panoului se deschid; o eroare de rețea nu deloghează (token-ul rămâne, „Încearcă din nou” intră), doar 401 cere din nou intrarea; pragul „Oricare 3 din 4” revine la „toți” când se scoate un trustee (înainte, textul rămânea „Cu 3 din 3”); token-ul unui membru nou se copiază cu „Copiază”, iar „Revocă” cere confirmare: „Nu” îl lasă activ, „Da, revocă definitiv” îl revocă.
 
-## 11.4.1 `apps/mobile` (20, jest-expo)
+## 11.4.1 `apps/mobile` (23, jest-expo)
 
 **`components.test.tsx` (15):** acțiunea următoare după stare (`actionPlan`: „Votează” cu înscrierea automată, revotul, cipul cerut la „doar NFC”, înscrierea de acum în configurare, scrutin anulat, rezultat); profilul din buletin: înscrierea dintr-o atingere (optic, și cu cip la „doar NFC”; profilul fără cip refuzat) și votul cu cheia ei; cardul buletinului (numele, CNP-ul ascuns, „Verificat cu cipul”); adresa serverului (HTTPS pe internet, HTTP doar în rețeaua locală); gruparea scrutinelor și timpul pe înțeles; erorile serverului pe înțeles; lista candidaților pe scrutine; alegerea unei opțiuni și ștampila „VOTAT” în căsuța aleasă; aspectul (automat, luminos sau întunecat; culoarea și fontul textului, după paletă și greutate); verificarea alegerii (criptarea în curs, apoi trimiterea; detaliile tehnice); „Ce primește serverul” (cifrele afișate sunt chiar începutul criptotextelor din buletin, iar numele ales nu apare) și „Ai votat!” (ștampila mare, vibrația la impact); participarea (câți au votat, cât mai lipsește pentru cvorum, apoi „cvorum atins”); rezultatul după încheierea votului la cerere; `useAsync`; momentele amintirilor.
 
 **`accessibility.test.tsx` (5):** textul mărit din setările telefonului crește până la dublu, iar cifrele din cercurile pașilor doar până la 1,3; câmpurile își anunță eticheta odată cu câmpul, explicația ca indiciu și eroarea ca alertă; pașii alegătorului și bara de progres se citesc ca progres („Pasul 2 din 3: Vot. Făcut: înscriere”); ajutorul pentru cip are cei șapte pași, butonul spre setările NFC și variantele fără cip; când scrutinul cere cipul, în locul lor apare votul la secție.
 
+**`crash.test.tsx` (3):** o eroare la randare apare pe ecranul de eroare, cu mesajul, iar „Încearcă din nou” redă aplicația; o eroare fatală din afara randării ajunge pe același ecran, iar cele nefatale merg mai departe la handler-ul de dinainte; în dezvoltare, handler-ul nu se schimbă (rămâne ecranul roșu al React Native).
+
 ## 11.5 Ce nu e testat automat
 
-Ecranele întregi ale aplicației mobile (cu navigarea Expo Router), modulele native, blocarea cu amprentă, notificările reale și aspectul animațiilor nu au teste automate; componentele și logica au (11.4.1), iar fluxul complet a fost parcurs în varianta web a aplicației (9.46, 9.48). Site-ul are testele de mai sus; în plus, a fost verificat cap-coadă în Chrome (18–19 nov.). Modulele Kotlin s-au verificat pe un telefon real (citirea unei CEI), nu automat. Simulatorul nu are test propriu, dar rularea lui e ea însăși un test complet (rezultatul publicat trebuie să fie egal cu voturile simulate, iar verificatorul trebuie să treacă).
+Pornirea aplicației construite ca release e verificată pe un emulator Android (`android-emulator.yml`), nu în testele de mai sus. Ecranele întregi ale aplicației mobile (cu navigarea Expo Router), modulele native, blocarea cu amprentă, notificările reale și aspectul animațiilor nu au teste automate; componentele și logica au (11.4.1), iar fluxul complet a fost parcurs în varianta web a aplicației (9.46, 9.48). Site-ul are testele de mai sus; în plus, a fost verificat cap-coadă în Chrome (18–19 nov.). Modulele Kotlin s-au verificat pe un telefon real (citirea unei CEI), nu automat. Simulatorul nu are test propriu, dar rularea lui e ea însăși un test complet (rezultatul publicat trebuie să fie egal cu voturile simulate, iar verificatorul trebuie să treacă).
 
 ---
 
@@ -2354,7 +2363,7 @@ Serverul refuză orice vot după `closesAt`, închide singur scrutinul (verific�
 Criptarea unui buletin durează ~20 ms; serverul validează ~40 de buletine pe secundă pe un fir, iar cu `BALLOT_WORKERS` pe toate nucleele (pe 16 nuclee, votul dus-întors scade de la 487 la 98 ms la 16 voturi simultane); verificarea publică ia ~24 ms per buletin pe un fir (4 minute la 10.000), dar se împarte pe toate nucleele: ~6 s în loc de ~30 s la 1.000 de buletine, pe un PC cu 8 nuclee. Pentru o facultate (10.000 de voturi într-o zi, sub 0,2 pe secundă în medie) e suficient. Cu baza pe Supabase, departe de server, limita o dă latența rețelei: ~2,7 voturi pe secundă per scrutin după optimizare (Partea 12).
 
 **22. Cum ați testat?**
-222 de teste automate, dintre care 46 pornesc serverul real pe PostgreSQL (inclusiv conexiuni tăiate intenționat din bază și trustees t-din-n prin CLI-ul real), 10 verifică lucrul în paralel pe fire reale, 24 folosesc site-ul ca un om, într-un browser simulat, iar 15 testează aplicația mobilă; cinci demonstrații de atac; simulări cu 100, 1.000 și 10.000 de alegători, în care rezultatul publicat a fost egal cu voturile simulate și verificatorul a trecut; GitHub Actions rulează totul la fiecare modificare; tot sistemul pornit în Docker, prin HTTPS.
+225 de teste automate, dintre care 46 pornesc serverul real pe PostgreSQL (inclusiv conexiuni tăiate intenționat din bază și trustees t-din-n prin CLI-ul real), 10 verifică lucrul în paralel pe fire reale, 24 folosesc site-ul ca un om, într-un browser simulat, iar 15 testează aplicația mobilă; cinci demonstrații de atac; simulări cu 100, 1.000 și 10.000 de alegători, în care rezultatul publicat a fost egal cu voturile simulate și verificatorul a trecut; GitHub Actions rulează totul la fiecare modificare; tot sistemul pornit în Docker, prin HTTPS.
 
 **23. De ce TypeScript peste tot?**
 Ca o dovadă generată pe telefon să fie verificată de exact același cod pe server și la audit. Două implementări ale aceleiași matematici, în limbaje diferite, ar putea diferi într-un detaliu.

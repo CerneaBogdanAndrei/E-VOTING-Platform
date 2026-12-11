@@ -638,7 +638,7 @@ Rezultate obținute la rulare:
 Pe lângă acestea, verificări manuale:
 
 - **Site:** testat cu Playwright, contra backend-ului real și în mod simulat; pe 18 nov., din nou cap-coadă în Chrome (comisie, membri și roluri, import, trustees cu CLI-ul, vot, închidere cu confirmare, decriptare, verificare pe unul și pe 16 fire, Benaloh).
-- **Aplicația mobilă** (pe lângă cele 20 de teste automate):
+- **Aplicația mobilă** (pe lângă cele 23 de teste automate):
   - verificarea de tipuri;
   - bundle-ul Android compilat în bytecode Hermes;
   - fluxul complet al alegătorului, testat cu Playwright pe build-ul web (scanare MRZ de test, înregistrare, criptare, Benaloh, trimitere, verificare, persistența sesiunii).
