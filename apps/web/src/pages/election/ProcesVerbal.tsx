@@ -18,6 +18,18 @@ interface Extra {
   result: ElectionResult | null
 }
 
+/**
+ * Verdictul verificării, pe un rând. Cât timp votul e deschis (sau dacă scrutinul a fost anulat), agregatul și decriptarea
+ * nu se pot verifica: atunci nu scrie „toate verificările trec”, ci că trece tot ce se poate verifica acum.
+ */
+function verdict(report: VerificationReport) {
+  const passed = report.steps.filter((s) => s.status === 'ok').length
+  const skipped = report.steps.filter((s) => s.status === 'skipped').length
+  const counts = `${passed} pași trecuți din ${report.steps.length}${skipped ? `; ${skipped} nu se pot face fără rezultat` : ''}, ${report.ballots} buletine`
+  if (!report.ok) return `VERIFICAREA A PICAT (${counts})`
+  return `${skipped ? 'Tot ce se poate verifica acum trece' : 'Toate verificările trec'} (${counts})`
+}
+
 export function ProcesVerbal() {
   const { id = '' } = useParams()
   const election = useAsync(() => api.getElection(id), [id])
@@ -91,7 +103,7 @@ export function ProcesVerbal() {
 
       <section className="pv-section">
         <h2>1. Date generale</h2>
-        <table className="table pv-table">
+        <table className="table pv-table pv-kv">
           <tbody>
             <tr>
               <th>Starea</th>
@@ -146,7 +158,7 @@ export function ProcesVerbal() {
 
       <section className="pv-section">
         <h2>2. Participarea</h2>
-        <table className="table pv-table">
+        <table className="table pv-table pv-kv">
           <tbody>
             <tr>
               <th>Alegători eligibili</th>
@@ -171,8 +183,8 @@ export function ProcesVerbal() {
               <td className="num">{percent(e.stats.voters, e.stats.eligible)}</td>
             </tr>
             <tr>
-              <th>Cvorum ({quorumLabel(e.quorum)})</th>
-              <td className="num">{e.quorum.numerator > 0 ? `${quorum.required} (${quorum.reached ? 'atins' : 'neatins'})` : '—'}</td>
+              <th>{e.quorum.numerator > 0 ? `Cvorum (${quorumLabel(e.quorum)})` : 'Cvorum'}</th>
+              <td className="num">{e.quorum.numerator > 0 ? `${quorum.required} (${quorum.reached ? 'atins' : 'neatins'})` : 'fără cvorum'}</td>
             </tr>
           </tbody>
         </table>
@@ -226,10 +238,10 @@ export function ProcesVerbal() {
 
       <section className="pv-section">
         <h2>4. Integritatea</h2>
-        <table className="table pv-table">
+        <table className="table pv-table pv-kv">
           <tbody>
             <tr>
-              <th>Ultima intrare de pe board</th>
+              <th>Ultima intrare din registru</th>
               <td className="mono wrap">
                 {head.seq}:{head.hash}
               </td>
@@ -238,7 +250,7 @@ export function ProcesVerbal() {
               <th>Verificarea publică</th>
               <td>
                 {verification
-                  ? `${verification.report.ok ? 'Toate verificările trec' : 'VERIFICAREA A PICAT'} (${verification.report.steps.filter((s) => s.status === 'ok').length} pași trecuți din ${verification.report.steps.length}, ${verification.report.ballots} buletine), rulată în browser la ${formatFullDateTime(verification.at)}, în ${decimal(verification.seconds)} s, ${verification.threads === 1 ? 'pe un fir' : `pe ${verification.threads} fire`}.`
+                  ? `${verdict(verification.report)}, rulată în browser la ${formatFullDateTime(verification.at)}, în ${decimal(verification.seconds)} s, ${verification.threads === 1 ? 'pe un fir' : `pe ${verification.threads} fire`}.`
                   : 'Nerulată în acest document. Oricine o poate rula: butonul de mai sus, tab-ul „Verificare publică” sau comanda npx evoting-verify.'}
               </td>
             </tr>
@@ -257,7 +269,7 @@ export function ProcesVerbal() {
           </ul>
         )}
         <p className="hint">
-          Valoarea „poziție:hash” se publică independent (de exemplu pe site-ul facultății). Dacă istoria board-ului ar fi rescrisă ulterior, verificatorul,
+          Valoarea „poziție:hash” se publică independent (de exemplu pe site-ul facultății). Dacă istoria registrului ar fi rescrisă ulterior, verificatorul,
           primind această valoare, ar semnala diferența.
         </p>
       </section>

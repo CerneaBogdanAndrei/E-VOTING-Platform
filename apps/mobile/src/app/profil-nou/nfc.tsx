@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import { Text } from '../../components/ui/Text'
 import { base64ToBytes, mrzFromDg1, parseMrz } from '../../api'
-import { Button, Details, Field, Notice, Screen, Step } from '../../components/ui'
+import { Button, Details, Field, LinkButton, Notice, Screen, Step } from '../../components/ui'
 import { errorMessage } from '../../lib/format'
 import { nfcModule } from '../../lib/native'
 import { setPendingIdentity } from '../../lib/pending-identity'
@@ -49,15 +49,23 @@ export default function NfcProfileScreen() {
         )
       }
     >
-      <View style={styles.hero}>
+      {/* desenul doar ilustrează textul de dedesubt: TalkBack citește textul */}
+      <View style={styles.hero} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <View style={styles.card}>
           <View style={styles.chip} />
-          <Text style={styles.cardText}>CEI</Text>
+          <Text style={styles.cardText} allowFontScaling={false}>
+            CEI
+          </Text>
         </View>
-        <Text style={styles.waves}>)))</Text>
+        <Text style={styles.waves} allowFontScaling={false}>
+          )))
+        </Text>
         <View style={styles.phone} />
       </View>
-      <Text style={styles.heroText}>Pune buletinul pe masă și așază telefonul peste el, cu partea de sus pe cip. Ține-l nemișcat câteva secunde.</Text>
+      <Text style={styles.heroText}>
+        Pune buletinul pe masă și așază telefonul peste el, cu spatele pe buletin. Când simți o vibrație, ține-l nemișcat câteva secunde.
+      </Text>
+      {supported && <LinkButton title="Prima dată? Vezi pașii, pe rând" onPress={() => router.push({ pathname: '/profil-nou/ajutor-nfc', params })} />}
 
       {!supported && (
         <Notice
@@ -82,6 +90,7 @@ export default function NfcProfileScreen() {
       />
 
       {error && <Notice tone="bad" text={error} />}
+      {error && supported && <LinkButton title="Nu merge? Vezi ce poți încerca" onPress={() => router.push({ pathname: '/profil-nou/ajutor-nfc', params })} />}
 
       <Details title="Ce se întâmplă la citire">
         <Step n={1} title="Canal securizat cu cipul" text="Telefonul și cipul deschid o conexiune criptată (PACE), pe baza CAN-ului." />

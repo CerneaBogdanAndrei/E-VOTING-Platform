@@ -84,7 +84,7 @@ export function Meter({
     return () => anim.stop()
   }, [t, target, delay, reduced])
   return (
-    <View style={{ height }}>
+    <View style={{ height }} accessible accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(target * 100) }}>
       <View
         style={[styles.track, { height, borderRadius: height / 2, backgroundColor: track ?? colors.line }]}
         onLayout={(ev) => setWidth(ev.nativeEvent.layout.width)}

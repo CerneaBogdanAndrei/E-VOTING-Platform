@@ -150,6 +150,17 @@ export class ElectionsController {
     return this.commission.removeEligible(id, body, admin)
   }
 
+  /**
+   * Cine a votat electronic, dintr-un CSV cu CNP-uri (lista de la secție): doar după închidere, doar rolul `comisie`,
+   * pentru că spune despre persoane dacă au votat (niciodată cu cine).
+   */
+  @Post(':id/electronic-voters')
+  @HttpCode(200)
+  @UseGuards(CommissionGuard)
+  electronicVoters(@Param('id') id: string, @Body() body: unknown, @Admin() admin: AdminIdentity) {
+    return this.commission.electronicVoters(id, body, admin)
+  }
+
   @Post(':id/open')
   @HttpCode(200)
   @UseGuards(CommissionGuard)

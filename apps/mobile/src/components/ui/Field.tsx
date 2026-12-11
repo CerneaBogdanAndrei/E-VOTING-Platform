@@ -8,9 +8,24 @@ export function Field({ label, hint, error, ...input }: TextInputProps & { label
   const { colors } = useTheme()
   return (
     <View style={{ gap: 6 }}>
-      <Text style={styles.label}>{label}</Text>
-      <TextInput placeholderTextColor={colors.muted} {...input} style={[styles.input, error ? { borderColor: colors.bad } : null, input.style]} />
-      {error ? <Text style={styles.fieldError}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      {/* cititorul de ecran (TalkBack) anunță eticheta odată cu câmpul, nu separat */}
+      <Text style={styles.label} importantForAccessibility="no" accessibilityElementsHidden>
+        {label}
+      </Text>
+      <TextInput
+        placeholderTextColor={colors.muted}
+        accessibilityLabel={label}
+        accessibilityHint={error ?? hint}
+        {...input}
+        style={[styles.input, error ? { borderColor: colors.bad } : null, input.style]}
+      />
+      {error ? (
+        <Text style={styles.fieldError} accessibilityRole="alert" accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : hint ? (
+        <Text style={styles.hint}>{hint}</Text>
+      ) : null}
     </View>
   )
 }

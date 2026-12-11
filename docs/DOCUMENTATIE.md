@@ -107,7 +107,7 @@ Tehnologiile, conform planului:
 npm install                 # instalează toate pachetele monorepo-ului (fără aplicația mobilă)
 npm run build               # construiește pachetele, backend-ul, CLI-urile și site-ul
 npm run lint && npm run format:check
-npm test                    # 73 + 42 de teste unitare, 60 pentru server (45 end-to-end pe PostgreSQL), 22 pentru site (Vitest)
+npm test                    # 73 + 43 de teste unitare, 61 pentru server (46 end-to-end pe PostgreSQL), 25 pentru site (Vitest)
 (cd apps/mobile && npm test)  # 15 pentru aplicația mobilă (jest-expo)
 ```
 
@@ -530,7 +530,7 @@ Migrările `006`–`010` (3 dec.) adaugă cvorumul și anularea, tabela `contest
 | GET | `/elections/:id/registrations`, `/tally`, `/result`, `/audit-bundle`, `/audit-bundle/stream` (NDJSON) | oricine | – |
 | POST | `/elections` (cu `candidates` sau `contests`, `allowBlank`, `requireNfc`, `quorum`, `allowRevote`, `threshold`) | comisia | rolul `comisie` |
 | PATCH, DELETE | `/elections/:id` (doar în `draft`) | comisia | rolul `comisie` |
-| POST | `/elections/:id/eligible` (text/csv), `/eligible/remove` (text/csv), `/open`, `/close`, `/cancel` | comisia | rolul `comisie` |
+| POST | `/elections/:id/eligible` (text/csv), `/eligible/remove` (text/csv), `/electronic-voters` (text/csv, doar după închidere), `/open`, `/close`, `/cancel` | comisia | rolul `comisie` |
 | GET | `/elections/:id/audit-log`, `/admin/members` | comisia | orice rol (și observatorii) |
 | GET | `/admin/check` | comisia | orice rol, limită strictă |
 | POST, DELETE | `/admin/members`, `/admin/members/:id` | comisia | rolul `comisie` (creare cu limită strictă) |
@@ -629,16 +629,16 @@ Rezultate obținute la rulare:
 | Suită | Teste | Ce acoperă |
 | --- | --- | --- |
 | `packages/crypto` | 73 | `encoding`, `elgamal`, `ballot`, `trustee`, `verifier` (18), `parallel` (10, și `checkBallot`), `dkg` (7: părți, contestații, oricare t din n, Lagrange), `contests` (9: scrutine multiple, revot, autoritatea de înregistrare) |
-| `packages/api` | 42 | `format` (și amprenta de culoare), `mock` (18: și cvorumul, anularea, scrutinele multiple, revotul, t-din-n, autoritatea, datele păstrate între porniri, înscrierea deschisă, votul numărat la cerere), `benchmark` (3), `cnp` (5), `mrz`, `dg1` |
-| `apps/backend` | 60 | Fără bază (15): `pg-options` (7, și certificatul Supabase), `schema-sql`, `health`, `backup` (2), `master-list` (2). Pe PostgreSQL real (45): fluxul complet, intervalul, comisia (și cvorumul, anularea), baza „ca în producție”, limitarea de rată, CLI-urile (și t-din-n), `advanced` (6: scrutine multiple, revot, t-din-n cu contestație, autoritatea de înregistrare, roluri separate, fire și flux NDJSON) |
+| `packages/api` | 43 | `format` (și amprenta de culoare), `mock` (19: și cine a votat electronic, cvorumul, anularea, scrutinele multiple, revotul, t-din-n, autoritatea, datele păstrate între porniri, înscrierea deschisă, votul numărat la cerere), `benchmark` (3), `cnp` (5), `mrz`, `dg1` |
+| `apps/backend` | 61 | Fără bază (15): `pg-options` (7, și certificatul Supabase), `schema-sql`, `health`, `backup` (2), `master-list` (2). Pe PostgreSQL real (46): fluxul complet, intervalul, comisia (și cvorumul, anularea, cine a votat electronic), baza „ca în producție”, limitarea de rată, CLI-urile (și t-din-n), `advanced` (6: scrutine multiple, revot, t-din-n cu contestație, autoritatea de înregistrare, roluri separate, fire și flux NDJSON) |
 
-| `apps/web` | 22 | Vitest + jsdom + Testing Library: `public` (9, și pagina de start pe etape, tab-urile WAI-ARIA în adresă, urna sigilată, ștampila „VERIFICAT”), `commission` (13, și intrarea în panou, formularul cu scrutine multiple, revot și prag, modificarea care le păstrează, anularea, membrii cu revocarea confirmată) |
+| `apps/web` | 24 | Vitest + jsdom + Testing Library: `public` (11, și pagina de start pe etape, tab-urile WAI-ARIA în adresă, urna sigilată, ștampila „VERIFICAT”, verdictul pe un scrutin încă deschis), `commission` (13, și intrarea în panou, formularul cu scrutine multiple, revot și prag, modificarea care le păstrează, anularea, membrii cu revocarea confirmată) |
 | `apps/mobile` | 15 | jest-expo + React Native Testing Library: acțiunea următoare după stare, profilul din buletin și înscrierea dintr-o atingere, adresa serverului, gruparea scrutinelor, erorile pe înțeles, scrutinele multiple, ștampila pe buletin, aspectul (zi și noapte), verificarea alegerii, „Ce primește serverul” și „Ai votat!”, participarea cu cvorumul, rezultatul, `useAsync`, amintirile |
 
 Pe lângă acestea, verificări manuale:
 
 - **Site:** testat cu Playwright, contra backend-ului real și în mod simulat; pe 18 nov., din nou cap-coadă în Chrome (comisie, membri și roluri, import, trustees cu CLI-ul, vot, închidere cu confirmare, decriptare, verificare pe unul și pe 16 fire, Benaloh).
-- **Aplicația mobilă** (pe lângă cele 15 teste automate):
+- **Aplicația mobilă** (pe lângă cele 20 de teste automate):
   - verificarea de tipuri;
   - bundle-ul Android compilat în bytecode Hermes;
   - fluxul complet al alegătorului, testat cu Playwright pe build-ul web (scanare MRZ de test, înregistrare, criptare, Benaloh, trimitere, verificare, persistența sesiunii).

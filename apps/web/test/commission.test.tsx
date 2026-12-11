@@ -96,6 +96,39 @@ describe('panoul comisiei', () => {
     expect((await api.getElection(e.id)).stats).toEqual({ eligible: 2, registered: 1, ballots: 1, voters: 1 })
   })
 
+  it('„Cine a votat electronic”: apare doar după închidere; arată rândurile din lista de la secție și se poate descărca', async () => {
+    const e = await openElection('Lista de la secție', ['5040312170018', '6050101400015', '1960101400011'])
+    const voter = generateCredential()
+    await api.registerOcr(e.id, { cnp: '5040312170018', credentialPubkey: voter.publicKey })
+    await submitBallot(api, e, voter, prepareBallot(e, voter, 0))
+
+    // cu votul deschis, secțiunea nu există: lista ar arăta cine a votat deja
+    const first = renderAt(`/comisie/${e.id}`)
+    expect(await screen.findByRole('button', { name: 'Închide votul' })).toBeTruthy()
+    expect(screen.queryByText('Cine a votat electronic')).toBeNull()
+    first.unmount()
+
+    await api.closeElection(e.id)
+    const { user } = renderAt(`/comisie/${e.id}`)
+    await user.click(await screen.findByLabelText('Lista de la secție (CNP-uri)'))
+    await user.paste(['cnp;nume', '5040312170018;Popescu Ana', '6050101400015;Ionescu Bogdan', '123;Greșit'].join('\n'))
+    await user.click(screen.getByRole('button', { name: 'Verifică lista' }))
+    const status = await screen.findByText(/Au votat electronic: 1 din 2 persoane verificate/)
+    expect(status.closest('.alert')!.textContent).toContain('CNP-uri invalide: 1 (linia 4)')
+    const rows = within(screen.getByRole('table')).getAllByRole('row')
+    expect(rows.map((r) => r.textContent)).toEqual(['LiniaRândul din listă', '25040312170018;Popescu Ana'])
+
+    const created: Blob[] = []
+    const createObjectURL = vi.fn((b: Blob) => (created.push(b), 'blob:lista'))
+    const revokeObjectURL = vi.fn()
+    Object.assign(URL, { createObjectURL, revokeObjectURL })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    await user.click(screen.getByRole('button', { name: 'Descarcă lista (CSV)' }))
+    expect(click).toHaveBeenCalled()
+    expect(await created[0].text()).toBe('cnp;nume\r\n5040312170018;Popescu Ana\r\n')
+    click.mockRestore()
+  })
+
   it('„Modifică scrutinul” salvează și bifa „doar NFC” (înainte se pierdea la salvare)', async () => {
     const { election } = await api.createElection({
       title: 'NFC schimbat la modificare',

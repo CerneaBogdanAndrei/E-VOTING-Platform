@@ -2,7 +2,7 @@
 
 Acest fișier explică **tot** proiectul, pas cu pas, pentru cineva care n-a mai văzut codul și nu știe nici criptografie, nici programare web. Explică ce face sistemul, ideile matematice din spate, fiecare tehnologie și de ce a fost aleasă, fiecare folder și fiecare fișier, drumul unui vot prin cod, baza de date, securitatea, testele, cum pornești totul și ce te pot întreba la susținere.
 
-> Starea descrisă: **7 decembrie 2026**, după reorganizarea codului (16 nov.), etapele de dezvoltare din noiembrie, mutarea bazei pe Supabase (2 dec.), runda din 3 decembrie (mai multe scrutine pe același buletin, revotul, trustees t-din-n, autoritatea de înregistrare separată, cvorumul, anularea, certificatele CSCA ale României, scalarea, notificările și testele aplicației; Partea 9, de la 9.29), aplicația refăcută ca produs (3 dec. seara, 9.41), aspectul ei nou (4 dec., 9.47) tema întunecată, cu ștampila „VOTAT” și fontul Atkinson Hyperlegible (4 dec. seara, 9.49) și site-ul refăcut, cu varianta de telefon, tema întunecată și bug-urile reparate (6 dec., 9.52), apoi tema întunecată după Material Design și amprenta de culoare a hash-urilor (6 dec. seara, 9.55) și panoul comisiei mai sigur, cu revocarea confirmată și „Copiază” (7 dec., 9.56). Toate cifrele de aici (teste, tabele, rute) sunt numărate pe codul de acum. Diagramele sunt în `DIAGRAME.md`.
+> Starea descrisă: **12 decembrie 2026**, după reorganizarea codului (16 nov.), etapele de dezvoltare din noiembrie, mutarea bazei pe Supabase (2 dec.), runda din 3 decembrie (mai multe scrutine pe același buletin, revotul, trustees t-din-n, autoritatea de înregistrare separată, cvorumul, anularea, certificatele CSCA ale României, scalarea, notificările și testele aplicației; Partea 9, de la 9.29), aplicația refăcută ca produs (3 dec. seara, 9.41), aspectul ei nou (4 dec., 9.47) tema întunecată, cu ștampila „VOTAT” și fontul Atkinson Hyperlegible (4 dec. seara, 9.49) și site-ul refăcut, cu varianta de telefon, tema întunecată și bug-urile reparate (6 dec., 9.52), apoi tema întunecată după Material Design și amprenta de culoare a hash-urilor (6 dec. seara, 9.55) panoul comisiei mai sigur, cu revocarea confirmată și „Copiază” (7 dec., 9.56), și paginile publice verificate pe ecran, cu verdictul corect pe un scrutin încă deschis (7 dec., 9.57), apoi votul electronic ca un canal în plus pe lângă votul la secție, cu lista celor care au votat electronic, și accesibilitatea aplicației (12 dec., 2.22 și 9.58). Toate cifrele de aici (teste, tabele, rute) sunt numărate pe codul de acum. Diagramele sunt în `DIAGRAME.md`.
 
 ## Cum să folosești ghidul
 
@@ -28,7 +28,7 @@ Celelalte documente din `docs/` rămân valabile și intră mai adânc în anumi
 6. [Baza de date: cele douăsprezece tabele](#partea-6-baza-de-date-cele-douăsprezece-tabele)
 7. [API-ul: toate rutele serverului](#partea-7-api-ul-toate-rutele-serverului)
 8. [Securitatea: cine ar putea trișa și ce îl oprește](#partea-8-securitatea-cine-ar-putea-trișa-și-ce-îl-oprește)
-9. [Ce s-a schimbat în ultima etapă (16 nov. – 6 dec. 2026)](#partea-9-ce-s-a-schimbat-în-ultima-etapă-16-nov--6-dec-2026)
+9. [Ce s-a schimbat în ultima etapă (16 nov. – 12 dec. 2026)](#partea-9-ce-s-a-schimbat-în-ultima-etapă-16-nov--12-dec-2026)
 10. [Cum pornești și folosești totul, pas cu pas](#partea-10-cum-pornești-și-folosești-totul-pas-cu-pas)
 11. [Testele: ce verifică fiecare](#partea-11-testele-ce-verifică-fiecare)
 12. [Performanța, pe înțeles](#partea-12-performanța-pe-înțeles)
@@ -386,6 +386,49 @@ Cine controlează urna (sau baza ei de date) nu mai poate adăuga alegători fă
 
 ---
 
+## 2.22 Votul electronic, un canal în plus: de ce doar pe telefon
+
+**Unde se face fiecare lucru:**
+
+| Cine | Unde | Ce face |
+| --- | --- | --- |
+| Alegătorul | aplicația de pe telefon | profilul din buletin, înscrierea, votul, chitanța, verificarea propriului vot |
+| Comisia | site, cu token | scrutinele, lista alegătorilor, membrii, închiderea, rezultatul, lista celor care au votat electronic |
+| Oricine (observatori, presă, alegători) | site, fără cont | rezultatul, registrul public, verificarea completă, procesul-verbal |
+| Trustees | programul din linia de comandă, pe calculatorul lor | cheia scrutinului, descuierea totalului |
+
+**De ce votul se trimite doar din aplicația de pe telefon:**
+
+1. **Identitatea.** Cea mai sigură dovadă e cipul buletinului (2.16): serverul verifică semnătura statului pe datele de pe cip. Telefonul îl citește prin NFC, fără alt aparat. Calculatoarele nu au NFC, iar browserele nu pot vorbi cu cipul unui document de identitate: Web NFC (doar Chrome pe Android) citește etichete simple (NDEF), nu canalul securizat PACE al unui document ICAO 9303. Pe calculator ar rămâne doar CNP-ul scris de mână, adică nivelul „optic”, la care cine știe datele altcuiva s-ar putea înregistra în locul lui (Partea 13, punctul 8).
+2. **Cheia de vot.** Pe telefon, credentialul stă în SecureStore, criptat cu o cheie din Android Keystore, iar aplicația se deblochează cu amprenta. Într-un browser ar sta în memoria site-ului, la îndemâna extensiilor și a oricui folosește același calculator (în familie, într-o sală de calculatoare), adică tocmai în situația celor mai puțin obișnuiți cu tehnologia.
+3. **Calculatorul nu e exclus.** Verificarea, rezultatul, procesul-verbal, panoul comisiei și programele trustees merg pe calculator.
+
+Estonia votează de pe calculator, dar cu buletinul într-un cititor de carduri și cu PIN-ul lui (sau cu Mobile-ID). Aceeași cale s-ar putea adăuga și aici, cu certificatul de autentificare al CEI, ca dezvoltare ulterioară (Partea 13). Cere însă un aparat pe care puțini îl au, pe când un telefon cu NFC are aproape oricine.
+
+**Un canal în plus, nu în loc.** Votul electronic nu înlocuiește votul la secție. Cine nu are un telefon cu NFC, nu se descurcă cu aplicația sau nu vrea să o folosească votează pe hârtie, ca până acum. Aplicația o spune și ea, în ajutorul pentru cip, la scrutinele care cer cipul.
+
+**Cum nu votează nimeni de două ori.** Votul electronic se închide înainte de ziua votului la secție. După închidere, comisia încarcă în panou lista de la secție (CSV, cu CNP-ul pe prima coloană; numele și restul rândului nu pleacă din browser), iar serverul răspunde care rânduri sunt ale celor care au votat electronic. Comisia îi taie de pe lista de la secție sau descarcă rândurile lor ca CSV.
+
+- Serverul calculează HMAC-ul fiecărui CNP, ca la import, și îl caută printre înregistrările care au un vot în registru. Nu păstrează CNP-urile, iar în jurnal intră doar numerele (câți au fost verificați, câți au votat).
+- Răspunsul spune doar **dacă** cineva a votat, niciodată **cu cine**, ca lista semnată de la secție.
+- Lista se poate cere **numai după închidere** (`electronicVotersRefusal`, aceeași regulă pe serverul real și pe cel integrat): în timpul votului ar arăta cine a votat deja, deci cineva ar putea urmări sau presa alegătorii. La un scrutin anulat nu există listă, pentru că niciun vot electronic nu contează și toți votează la secție.
+- O poate cere doar rolul `comisie`, nu și observatorii.
+
+În Estonia, votul pe hârtie dat în zilele de vot anticipat îl anulează pe cel electronic. Aici, mai simplu, votul electronic se închide înainte, iar cine l-a folosit nu mai primește buletin la secție.
+
+**Pentru cine nu e obișnuit cu tehnologia:**
+
+- Fără cont și fără parolă: buletinul se citește o singură dată, iar înscrierea la fiecare scrutin e o atingere (9.43).
+- Buletinul arată ca pe hârtie, cu ștampila „VOTAT”; criptografia rămâne în spate, iar verificarea votului se face singură.
+- Fontul Atkinson Hyperlegible, desenat pentru vedere slabă, contrastul verificat, tema după telefon, amprenta în loc de PIN.
+- **Textul mărit** din setările telefonului se aplică peste tot, până la de două ori mărimea obișnuită (`MAX_TEXT_SCALE`); cifrele din cercurile pașilor cresc doar până la 1,3 (`SMALL_TEXT_SCALE`), ca să rămână în cerc, iar ștampila e un desen care nu crește.
+- **Cititorul de ecran (TalkBack):** butoanele, opțiunile de vot și comutatoarele au rol și etichetă; câmpurile își anunță eticheta odată cu câmpul, iar erorile sunt anunțate; pașii alegătorului se citesc ca progres („Pasul 2 din 3: Vot. Făcut: înscriere”), la fel bara participării; desenele decorative sunt ascunse.
+- **Ajutorul pentru cip** („Cum citești cipul”): șapte pași, în ordinea în care apar problemele (NFC-ul oprit, husa, codul CAN, buletinul pe masă, locul antenei, căutarea vibrației, telefonul nemișcat), un buton care deschide setările NFC și, la final, variantele fără cip sau votul la secție.
+
+Codul: `ElectionsService.electronicVoters` și ruta `POST /elections/:id/electronic-voters` (server), `electronicVotersCsv` (serverul integrat), `electronicVotersRefusal` și `parseCnpRows` (`packages/api`), `ElectronicVoters.tsx` (site), `Text.tsx`, `Field.tsx`, `ProgressSteps.tsx`, `profil-nou/ajutor-nfc.tsx` (aplicația).
+
+---
+
 # Partea 3. Tehnologiile, una câte una, și de ce au fost alese
 
 ## 3.1 Imaginea de ansamblu
@@ -655,6 +698,7 @@ Tot ce au în comun clienții (site, telefon, CLI-uri) cu serverul: forma cereri
 | `src/format.ts` | Etichete și formatări comune site-ului și telefonului: numele stărilor, metodelor, nivelurilor și rolurilor, „Vot alb”, date în română (scurte pentru ecrane, cu anul pentru documente: `formatFullDateTime`), hash-uri scurtate, procente, `plural` („1 cheie”, „2 chei”, „20 de chei”), `decimal` și procentele cu virgulă („58,2%”), durate („2 zile și 3 ore”, „21 de ore”), poziția față de intervalul scrutinului (`intervalPhase`). |
 | `src/contests.ts` | Scrutinele de pe buletin: `contestGroups` (opțiunile grupate), `contestSizes`, `contestsInput` (cererea comisiei: `candidates` sau `contests`), `buildBallot` (ID-urile și pozițiile opțiunilor, votul alb la finalul fiecărui scrutin), comune serverului și simulatorului. |
 | `src/quorum.ts` | Cvorumul: variantele din formular, `parseQuorum`, `quorumRequired`, `quorumState` (câți trebuie, câți au votat, câți mai lipsesc), `quorumLabel`. |
+| `src/electronic-voters.ts` | `electronicVotersRefusal`: lista celor care au votat electronic se poate cere doar după închidere (2.22); aceeași regulă pe serverul real și pe cel integrat. |
 | `src/threshold.ts` | Pragul t-din-n: `parseThreshold` (2 ≤ t < n, altfel toți), `thresholdLabel` („oricare 2 din 3 trustees”). |
 | `src/benchmark.ts` | Măsurătorile de pe telefon (`runBallotBenchmark`: criptare, verificare, audit Benaloh, de N ori; `timingStats`), folosite de ecranul „Măsurători” și testate în Node. |
 | `src/use-async.ts` | `createUseAsync(React)`: hook-ul de încărcare a datelor, scris o singură dată și construit de site și de aplicație, fiecare cu React-ul lui. |
@@ -741,7 +785,7 @@ NestJS + PostgreSQL. Un folder per modul (o „responsabilitate”). Fiecare mod
 | `src/nfc/test-pki.ts`, `test-pki-cli.ts` | Un PKI „de laborator” (un CSCA, un Document Signer) și **cipuri simulate** (DG1 + SOD semnat), pentru teste, simulator și demo. Comanda `npm run test-pki`. |
 | `src/system/system.controller.ts` | `/health` (pentru Docker și monitorizare): verifică și baza de date (`SELECT 1`); 503 dacă nu răspunde în 5 s. |
 
-**Testele serverului** (60: 45 pe PostgreSQL real, 15 fără bază)
+**Testele serverului** (61: 46 pe PostgreSQL real, 15 fără bază)
 
 | Fișier | Ce face |
 | --- | --- |
@@ -809,7 +853,7 @@ Panoul comisiei și pagina publică a fiecărui scrutin. React + Vite + React Ro
 | `src/pages/commission/ElectionForm.tsx` | Formularul comun: titlu, interval, candidați (adăugare, ștergere, mutare), **mai multe scrutine pe același buletin** („+ Încă un scrutin”, cu titlul fiecăruia), vot alb, „doar NFC”, **revotul**, **cvorumul**, trustees și **pragul** („toți” sau „oricare t din n”) doar la creare. |
 | `src/pages/commission/CommissionElection.tsx` | Pagina unui scrutin pentru comisie: starea, ceasul, acțiunile (modifică, șterge, deschide, închide, **anulează** cu motiv, toate cu confirmare), etapele, statisticile (au votat, cvorumul din setare), trustees (cu rundele cheii t-din-n), opțiunile grupate pe scrutine, importul, hash-ul de publicat, jurnalul. |
 | `src/pages/commission/CommissionMembers.tsx` | Membrii comisiei: creare (token-ul afișat o singură dată), listă, revocare. |
-| `src/pages/commission/parts/` | Bucățile paginii de mai sus: `Steps` (configurare → vot → numărare → rezultat), `TrusteeTokens` (comenzile trustees, păstrate în tab până la „Am transmis token-urile”, descărcabile ca `.txt`), `EligibleImport` (CSV lipit sau din fișier, și cu votul deschis; modul „Adaugă” sau „Scoate”, scoaterea cu confirmare), `BoardHead` (`poziție:hash` de publicat independent), `AuditLog` (jurnalul, cu acțiunile traduse, scoaterile din listă rezumate ca numere și înregistrările alegătorilor doar numărate), `DemoToolsPanel` (caseta de demonstrație: trustees își generează cheile, votează 10 alegători de test, trustees decriptează). |
+| `src/pages/commission/parts/` | Bucățile paginii de mai sus: `Steps` (configurare → vot → numărare → rezultat), `TrusteeTokens` (comenzile trustees, păstrate în tab până la „Am transmis token-urile”, descărcabile ca `.txt`), `EligibleImport` (CSV lipit sau din fișier, și cu votul deschis; modul „Adaugă” sau „Scoate”, scoaterea cu confirmare), `ElectronicVoters` (după închidere: lista de la secție, rândurile celor care au votat electronic, descărcarea lor ca CSV; 2.22), `BoardHead` (`poziție:hash` de publicat independent), `AuditLog` (jurnalul, cu acțiunile traduse, scoaterile din listă rezumate ca numere și înregistrările alegătorilor doar numărate), `DemoToolsPanel` (caseta de demonstrație: trustees își generează cheile, votează 10 alegători de test, trustees decriptează). |
 | `src/pages/election/ElectionPublic.tsx` | Pagina publică a unui scrutin: starea, ceasul, participarea (bara cu cvorumul), legătura spre procesul-verbal și cele cinci tab-uri, cu tab-ul ales în adresă (la un scrutin numărat, implicit rezultatul). |
 | `src/pages/election/ProcesVerbal.tsx` | **Procesul-verbal**: date generale (interval, anularea, înregistrarea, opțiunile pe scrutine, politica de vot, trustees și pragul, autoritatea de înregistrare, cheia publică), participarea (eligibili, înregistrați OCR/NFC, buletine, alegători, cvorumul), rezultatul pe scrutine, ultimul hash, verificarea publică rulată la cerere, semnăturile comisiei. |
 | `src/pages/election/tabs/BoardTab.tsx` | „Registrul public” (board-ul), câte 50 de intrări pe pagină (cele mai noi primele), și căutarea după codul de urmărire, verificată în browser față de codul căutat (nu față de ce scrie ulterior în câmp). La trecerea peste un rând, „hash-ul anterior” se aprinde împreună cu codul spre care arată. |
@@ -866,7 +910,7 @@ Expo SDK 57 + React Native + Expo Router, plus două module native Kotlin.
 | `src/app/_layout.tsx` | Rama aplicației: polyfill-ul pentru numere aleatoare (importat primul), profilul (`ProfileProvider`), sesiunile, blocarea (`LockGate`), navigarea și titlurile ecranelor. |
 | `src/app/index.tsx` | Pornirea: fără profil, spre „Bun venit”; cu profil, direct la scrutine. |
 | `src/app/bun-venit.tsx` | Prima pornire: logo-ul, titlul și cei trei pași ai alegătorului, pe o foaie, și butonul „Începe”. |
-| `src/app/profil-nou/` | **Profilul din buletin**: `index.tsx` (cum îl citim: cartea electronică prin NFC, recomandată; scanarea cu camera; datele de mână), `nfc.tsx` (CAN-ul, citirea cipului, erorile spuse pe înțeles), `scanare.tsx` (camera și OCR-ul nativ, sau rândurile MRZ scrise), `manual.tsx` (nume, prenume, CNP verificat; data nașterii se ia din CNP), `confirma.tsx` (datele, de confirmat; la actualizarea cu cipul, doar aceeași persoană), `securitate.tsx` (blocarea cu amprentă, față sau PIN). |
+| `src/app/profil-nou/` | **Profilul din buletin**: `index.tsx` (cum îl citim: cartea electronică prin NFC, recomandată; scanarea cu camera; datele de mână), `nfc.tsx` (CAN-ul, citirea cipului, erorile spuse pe înțeles), `ajutor-nfc.tsx` („Cum citești cipul”: cei șapte pași, setările NFC, variantele fără cip sau votul la secție), `scanare.tsx` (camera și OCR-ul nativ, sau rândurile MRZ scrise), `manual.tsx` (nume, prenume, CNP verificat; data nașterii se ia din CNP), `confirma.tsx` (datele, de confirmat; la actualizarea cu cipul, doar aceeași persoană), `securitate.tsx` (blocarea cu amprentă, față sau PIN). |
 | `src/app/(tabs)/` | Cele trei file, cu bara de jos (`_layout.tsx`): `scrutine.tsx` (salutul, scrutinele la care poți vota acum, evidențiate, apoi „Ai votat”, „Urmează”, „Încheiate”), `voturi.tsx` („Voturile mele”: chitanța fiecărui vot, verificabilă la o atingere), `profil.tsx` (buletinul, blocarea, serverul, explicațiile, măsurătorile, ștergerea profilului). |
 | `src/app/scrutin/[id]/index.tsx` | Pagina scrutinului: starea, timpul, ce trebuie știut (câte opțiuni, vot alb, revot, „doar cu cartea electronică”), progresul (înscriere → vot → verificare), acțiunea următoare fixată jos („Votează” face singur înscrierea cu buletinul din profil), amintirile, candidații sau rezultatul; pe serverul integrat, „Încheie votul acum și publică rezultatul”. |
 | `src/app/scrutin/[id]/vot.tsx` | Votul: alegerea pe buletinul desenat ca pe hârtie (atingerea pune ștampila „VOTAT”; câte o alegere în fiecare scrutin de pe buletin), apoi verificarea alegerii, cu criptarea făcută singură, pe telefon, și trimiterea, confirmată cu amprenta, fața sau PIN-ul dacă blocarea e pornită; auditul Benaloh la cerere; chitanța recuperată dacă răspunsul s-a pierdut pe drum; amintirile anulate după vot. |
@@ -890,6 +934,7 @@ Expo SDK 57 + React Native + Expo Router, plus două module native Kotlin.
 | `src/api/config.ts` | Serverul ales: setarea din aplicație, apoi `EXPO_PUBLIC_API_URL`, altfel cel integrat; `checkServerUrl` (HTTPS, sau HTTP doar pe adrese din rețeaua locală), `checkServerHealth`. |
 | `src/api/index.ts` | Clientul HTTP spre serverul ales sau serverul integrat (datele în `local-server.ts`, înscrierea deschisă, uneltele demonstrative `demoTools`). |
 | `test/components.test.tsx` | 15 teste (jest-expo, React Native Testing Library, pe serverul integrat): vezi 11.4.1. |
+| `test/accessibility.test.tsx` | 5 teste: textul mărit, etichetele pentru TalkBack, ajutorul pentru citirea cipului (11.4.1). |
 
 ## 4.8 `tools`: programele din linia de comandă
 
@@ -1062,6 +1107,7 @@ O **cerere HTTP** e un mesaj trimis de un program (site, telefon, CLI) serverulu
 - **Manual:** `POST /elections/:id/close` (comisia).
 - **Automat:** `AutoCloseService` (`elections/auto-close.service.ts`) rulează la fiecare minut `closeExpired`, care închide scrutinele deschise cu data închiderii trecută; actorul din jurnal e `server`, cu `automatic: true`.
 - **În ambele cazuri,** `ElectionsService.close`: blochează scrutinul, citește toate criptotextele de pe board, `computeAggregate` adună pe coloane (câte o sumă per opțiune), scrie agregatul în `elections.aggregate`, starea devine `closed`, iar în jurnal intră și ultimul `seq:hash`.
+- **Pentru secție (2.22):** `parts/ElectronicVoters.tsx` → `POST /elections/:id/electronic-voters`, corp `text/csv` (lista de la secție) → `ElectionsService.electronicVoters`: HMAC-ul fiecărui CNP, căutat printre înregistrările cu un vot pe board; răspunsul are liniile celor care au votat, iar site-ul arată rândurile lor din fișier.
 
 ## Pasul 11. Comisia publică hash-ul board-ului
 
@@ -1131,7 +1177,7 @@ Diagrama tabelelor și a legăturilor dintre ele e în `DIAGRAME.md` (6).
 
 # Partea 7. API-ul: toate rutele serverului
 
-Serverul are **34 de rute**. Când urna și autoritatea de înregistrare rulează separat (`EVOTING_ROLE`), autoritatea servește doar cele două rute de înregistrare (și `/health`), iar urna pe toate celelalte. Toate cer și întorc JSON, cu o excepție: importul de eligibili primește `text/csv`.
+Serverul are **35 de rute**. Când urna și autoritatea de înregistrare rulează separat (`EVOTING_ROLE`), autoritatea servește doar cele două rute de înregistrare (și `/health`), iar urna pe toate celelalte. Toate cer și întorc JSON, cu o excepție: importul de eligibili primește `text/csv`.
 
 **Publice** (fără niciun token):
 
@@ -1164,6 +1210,7 @@ Serverul are **34 de rute**. Când urna și autoritatea de înregistrare ruleaz�
 | DELETE | `/elections/:id` | comisie | Șterge scrutinul (doar în `draft`). |
 | POST | `/elections/:id/eligible` | comisie | Importă CNP-uri dintr-un CSV (în `draft` sau `open`). |
 | POST | `/elections/:id/eligible/remove` | comisie | Scoate CNP-uri din listă (CSV, în `draft` sau `open`). Înregistrarea celor care n-au votat se șterge și ea; cine a votat rămâne. Răspunde cu numerele: scoși, înregistrări șterse, absenți din listă, păstrați pentru că au votat, invalide. |
+| POST | `/elections/:id/electronic-voters` | comisie (doar rolul `comisie`) | Doar după închidere (`closed` sau `tallied`): care dintre CNP-urile din CSV (lista de la secție) au votat electronic. Răspunde cu numerele (verificați, au votat), liniile celor care au votat și liniile invalide (mascate); în jurnal, `voters.electronic`, doar cu numerele (2.22). |
 | POST | `/elections/:id/open` | comisie | Deschide votul. |
 | POST | `/elections/:id/close` | comisie | Închide votul și publică agregatul. |
 | POST | `/elections/:id/cancel` | comisie | Anulează scrutinul (`{ reason }`, cel puțin 5 caractere), cu votul deschis sau închis, înainte de rezultat. |
@@ -1247,6 +1294,7 @@ Un sistem de vot se analizează întrebând, pentru fiecare participant: „dac�
 | Să acționeze anonim | Fiecare membru are token propriu; jurnalul de audit reține numele (`comisie:Maria Pop`). |
 | Un observator să schimbe ceva | Rutele care schimbă ceva cer rolul `comisie` (`CommissionGuard`); site-ul nici nu afișează butoanele. |
 | Un membru plecat să mai intre | Revocarea: token-ul nu mai e acceptat de server. |
+| Să afle, în timpul votului, cine a votat deja (și să-i preseze pe ceilalți) | Lista celor care au votat electronic se poate cere doar după închidere, doar de rolul `comisie`, și fiecare cerere apare în jurnal (2.22). Serverul nu spune niciodată cu cine a votat cineva. |
 
 ## 8.5 Un atacator din afară
 
@@ -1283,7 +1331,7 @@ Constrângerea și cumpărarea voturilor (revotul, 2.19, le îngreunează, dar n
 
 ---
 
-# Partea 9. Ce s-a schimbat în ultima etapă (16 nov. – 6 dec. 2026)
+# Partea 9. Ce s-a schimbat în ultima etapă (16 nov. – 12 dec. 2026)
 
 Pe 16 noiembrie codul a fost **reorganizat** fără să i se schimbe comportamentul (fișiere mari împărțite pe module, documentația mutată în `docs/`, analiza scrisă în `ANALIZA.md`). Analiza a găsit 30 de puncte slabe. Etapa următoare a rezolvat o mare parte din ele. Pentru fiecare: problema, soluția, unde e în cod și testul care o dovedește.
 
@@ -1721,6 +1769,34 @@ Testele: de la 210 la **212** (site 22): pragul care revine la „toți”; memb
 - pe pagina membrilor, tabelul (și mesajul de după revocare) se lipea de cardul „Membru nou”, fără spațiu între ele; acum între un card și tabelul sau mesajul de după el sunt 16 px, ca între două carduri (`styles/cards.css`);
 - „Copiat” e mai scurt decât „Copiază” (și mult mai scurt decât „Copiază comanda”), deci butonul se îngusta la copiere, iar caseta token-ului de lângă el sărea câțiva pixeli. Acum ambele texte stau unul peste altul în buton (`.copy-label`, o grilă cu o singură celulă) și se vede doar cel activ; butonul are lățimea celui mai lung și nu se mai mișcă. Textul ascuns e marcat `aria-hidden`, deci cititorul de ecran îl aude doar pe cel vizibil.
 
+## 9.57 Tot pe 7 decembrie: paginile publice, verificate pe ecran
+
+Autorul a cerut să se caute în continuare probleme și să fie reparate. Paginile publice (pagina de start, cele cinci tab-uri ale fiecărui scrutin, procesul-verbal, „Cum funcționează”, pagina inexistentă) au fost deschise în același Chrome fără fereastră, în ambele teme și la lățimea unui telefon, iar verificarea publică a fost rulată pe fiecare scrutin. Ce s-a găsit și s-a reparat:
+
+- **Bug: verificarea spunea „Rezultatul e corect, matematic” pe un scrutin încă deschis**, deși acolo nu există încă niciun rezultat (agregatul și decriptarea sunt „sărite”). Acum, cât timp lipsește rezultatul, titlul e „Registrul e corect, până acum”, iar textul spune că agregatul și rezultatul se verifică după numărare (la un scrutin anulat: că nu are rezultat). La fel în procesul-verbal („Tot ce se poate verifica acum trece (4 pași trecuți din 6; 2 nu se pot face fără rezultat…)”, în loc de „Toate verificările trec (4 pași trecuți din 6)”) și în verificatorul din linia de comandă („REGISTRUL ESTE VERIFICAT.” în loc de „REZULTATUL ESTE VERIFICAT.”). Ce e verificat e același lucru; s-a schimbat doar ce se afirmă despre el.
+- **Procesul-verbal pe telefon**: în tabelul „Participarea”, eticheta „Buletine pe registrul public (bulletin board)” nu se rupea pe rânduri și lăsa valorii cât un cuvânt („6 (2 / prin / NFC…”). Acum tabelele „etichetă: valoare” au aceeași împărțire a coloanelor în toate secțiunile (`table-layout: fixed`, `.pv-kv`), iar etichetele se rup pe rânduri. Tot acolo, un scrutin fără cvorum scria „Cvorum (fără cvorum)” cu valoarea „—”; acum eticheta e „Cvorum”, iar valoarea, „fără cvorum”.
+- **Meniul de sus**: pe pagina unui scrutin și în procesul-verbal nu era evidențiat nimic; acum e evidențiat „Scrutine”, ca vizitatorul să știe în ce parte a site-ului se află.
+- **„Registru”, nu „board”, în tot ce citește publicul**: pasul de verificare „Lanțul de hash-uri al registrului”, mesajele de eroare ale verificatorului (`packages/crypto`), procesul-verbal („Ultima intrare din registru”), căutarea („Buletinul #6 e în registru”), „Cum funcționează”, panoul comisiei. Documentația folosește în continuare „board” ca termen tehnic (bulletin board).
+- **„Cum funcționează”**: „n-a trișat” și `HMAC-SHA256(k, CNP)` se rupeau la cratimă, pe două rânduri; acum rămân întregi.
+
+Verificate și găsite în regulă: căutarea după codul de urmărire acceptă și litere mari (codul se normalizează înainte de comparare), egalitatea de voturi apare ca „Egalitate: …” pe pagina de start, pagina inexistentă trimite înapoi la scrutine.
+
+Testele: de la 212 la **214** (site 24): verdictul pe un scrutin deschis, în tab și în procesul-verbal; plus cvorumul scris în cuvinte în testul procesului-verbal. Verificatorul din linia de comandă a fost rulat pe datele serverului integrat (un scrutin deschis și unul numărat).
+
+## 9.58 Runda din 12 decembrie: votul electronic ca un canal în plus și accesibilitatea
+
+Autorul s-a pregătit pentru două întrebări probabile la susținere: „De ce nu se poate vota de pe calculator?” și „Cum se adaptează aplicația pentru cei neexperimentați cu tehnologia?”. Decizia, luată împreună: votul rămâne doar în aplicația de pe telefon, site-ul e al comisiei și al verificării publice, iar votul electronic e prezentat ca un canal în plus pe lângă votul la secție (2.22).
+
+- **Cine a votat electronic** (nou): cardul din panoul comisiei, după închidere, cu lista de la secție lipită sau încărcată din fișier; arată rândurile celor care au votat electronic și le descarcă în CSV. Ruta `POST /elections/:id/electronic-voters`, doar pentru rolul `comisie`; în jurnal apare „Verificat cine a votat electronic (lista de la secție)”, doar cu numerele.
+- **Textul mărit:** `Text` și `TextInput` primesc implicit `maxFontSizeMultiplier` 2, cifrele din cercurile pașilor 1,3, iar ștampila și desenul cardului de pe ecranul cipului nu cresc deloc.
+- **TalkBack:** câmpurile (`Field`) își anunță eticheta odată cu câmpul, explicația ca indiciu și eroarea ca alertă; comutatoarele au și subtitlul ca indiciu; pașii (`Step`, `ProgressSteps`) se citesc dintr-o bucată, ca progres; bara participării (`Meter`) are valoarea în procente; „Se încarcă” și avertismentele sunt anunțate; desenul de pe ecranul cipului e ascuns.
+- **Ajutorul pentru cip:** ecranul nou „Cum citești cipul” (`profil-nou/ajutor-nfc.tsx`), deschis din ecranul cipului („Prima dată? Vezi pașii, pe rând”) și după o eroare („Nu merge? Vezi ce poți încerca”). Când profilul există deja și i se adaugă cipul (de obicei pentru un scrutin care îl cere), în locul variantelor fără cip apare votul la secție.
+- **Ecranul cipului** spune acum „cu spatele pe buletin” și „când simți o vibrație”, nu „cu partea de sus pe cip”: antena NFC e de obicei la mijlocul spatelui telefonului.
+- **Reparațiile din 9.57 au ajuns abia acum în master:** cele două commit-uri fuseseră urcate după ce PR-ul #11 fusese deja acceptat, deci au intrat în PR-ul acestei runde.
+- **Expo Go:** Magazin Play are acum Expo Go pentru SDK 58, iar proiectul e pe SDK 57, deci aplicația din magazin spune „Something went wrong”. Soluția, fără nicio schimbare de cod, e în 10.10.
+
+Testele: de la 214 la **222**. API 43: lista celor care au votat electronic pe serverul integrat (refuzată cu votul deschis și la un scrutin anulat; liniile din fișier; jurnalul fără CNP-uri) și `parseCnpRows`. Server 61: aceeași listă pe PostgreSQL (409 cu votul deschis, 403 pentru observator, 401 fără token, liniile, jurnalul, și după rezultat). Site 25: cardul apare doar după închidere, arată rândurile și descarcă CSV-ul. Aplicație 20: `accessibility.test.tsx` (5).
+
 ---
 
 # Partea 10. Cum pornești și folosești totul, pas cu pas
@@ -1768,7 +1844,7 @@ TEST_DATABASE_URL=postgres://evoting:evoting@localhost:5433/evoting_test npm tes
 $env:TEST_DATABASE_URL = "postgres://evoting:evoting@localhost:5433/evoting_test"; npm test
 ```
 
-Rezultatul așteptat: **73 + 42 + 60 = 175 de teste** (criptografie, API, server) **plus 22 de teste ale site-ului** (Vitest), deci **197**, toate trecute; cele 15 ale aplicației mobile se rulează separat (`cd apps/mobile && npm test`). Doar testele site-ului: `npm test -w @evoting/web` (după `npm run build:packages`). Atenție: testele **golesc** baza de test la fiecare rulare, deci nu folosi o bază cu date de păstrat (niciodată baza de pe Supabase).
+Rezultatul așteptat: **73 + 43 + 61 = 177 de teste** (criptografie, API, server) **plus 25 de teste ale site-ului** (Vitest), deci **202**, toate trecute; cele 20 ale aplicației mobile se rulează separat (`cd apps/mobile && npm test`). Doar testele site-ului: `npm test -w @evoting/web` (după `npm run build:packages`). Atenție: testele **golesc** baza de test la fiecare rulare, deci nu folosi o bază cu date de păstrat (niciodată baza de pe Supabase).
 
 ## 10.3 Demonstrație fără server (serverul integrat)
 
@@ -1959,6 +2035,7 @@ DATABASE_URL=... node demos/attacks/dist/tamper-board.js --election <ID> --seq 3
 | Browserul avertizează la `https://localhost` | Normal: certificat local. Continui sau instalezi `root.crt` (10.5). |
 | Site-ul de pe `:8080` nu încarcă datele | Nu ai acceptat încă certificatul de pe `https://localhost`. |
 | Telefonul nu vede serverul | Folosește IP-ul calculatorului, aceeași rețea Wi-Fi, portul 3000 permis în firewall. |
+| Expo Go spune „Something went wrong” sau că proiectul e incompatibil | Expo Go din Magazin Play e pentru cel mai nou SDK (58), iar proiectul e pe SDK 57. Dezinstalezi Expo Go, instalezi varianta pentru SDK 57 de pe `https://expo.dev/go?sdkVersion=57&platform=android&device=true` și oprești actualizarea automată a Expo Go în Magazin Play. APK-ul nu are problema asta. |
 | `429 Prea multe încercări` | Limitarea de rată: aștepți un minut. Pentru simulări, `RATE_LIMIT=off`. |
 | `Cheia scrutinului nu e încă publicată` | Nu toți trustees și-au trimis cheia. |
 | `Data închiderii a trecut deja` la deschidere | Modifici intervalul scrutinului (e încă în configurare). |
@@ -1973,19 +2050,36 @@ DATABASE_URL=... node demos/attacks/dist/tamper-board.js --election <ID> --seq 3
 | `npm run format:check` pică pe aproape toate fișierele, pe Windows | Fișiere scoase cu CRLF dintr-o clonă mai veche. `.gitattributes` cere acum LF; o dată, `npx prettier --write .` (sau o clonă nouă) le aduce la LF fără să schimbe conținutul. |
 | Un CLI se termină cu `Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)` | Versiune veche a CLI-urilor (cu `process.exit()` după `fetch`, care prăbușește Node pe Windows). `npm run build` la rădăcină. |
 
+## 10.11 Prezentarea: alegătorul în stânga, comisia în dreapta
+
+Ca să se vadă pe proiector cum votul de pe telefon ajunge în panoul comisiei, aplicația și site-ul trebuie să vorbească cu **același server**. Serverul integrat nu ajunge: aplicația și site-ul ar avea fiecare datele lui.
+
+1. **Serverul**, pe calculator: `npm run dev -w @evoting/backend`. Folosește `apps/backend/.env` (baza din Supabase) și ascultă pe portul 3000, pe toate interfețele. Certificatele CSCA ale României se încarcă singure, deci merge și buletinul real.
+2. **Site-ul**: `apps/web/.env.local` cu `VITE_API_URL=http://127.0.0.1:3000`, apoi `npm run dev -w @evoting/web -- --host 127.0.0.1`. În browser, `http://127.0.0.1:5173` → **Comisie** → `ADMIN_TOKEN` din `apps/backend/.env` (sau token-ul unui membru creat la **Membri**).
+3. **Telefonul**, în aceeași rețea Wi-Fi: în aplicație, **Profil → Server → Serverul instituției** → `http://<IP-ul calculatorului>:3000` (IP-ul îl dă `ipconfig`) → „Testează conexiunea” → „Salvează și repornește aplicația”.
+4. **Ecranul telefonului pe calculator**, cu **scrcpy** (gratuit, open-source, de pe GitHub):
+   - pe telefon: Setări → Despre telefon → Informații software → atingi de 7 ori „Număr versiune” (apar Opțiunile pentru dezvoltatori), apoi Opțiuni pentru dezvoltatori → „Depanare USB”;
+   - telefonul legat prin cablu, apeși „Permite” pe telefon;
+   - pe calculator, din arhiva scrcpy pentru Windows: `scrcpy.exe` (opțional `scrcpy --window-title Alegator --stay-awake`);
+   - fereastra telefonului în stânga, browserul cu panoul în dreapta (Win + ← și Win + →).
+
+   Cipul, camera și amprenta merg, pentru că aplicația rulează pe telefon; pe calculator se vede doar imaginea. Fără cablu, pe un Samsung merge și „Legătură la telefon” (Phone Link) din Windows, dar scrcpy are o întârziere mai mică. Un emulator Android (Android Studio) ar rula APK-ul, dar fără NFC și fără cameră, deci fără citirea buletinului; acolo adresa serverului ar fi `http://10.0.2.2:3000`.
+5. **Scrutinul**, înainte de prezentare: **Scrutin nou** (un singur trustee e de ajuns), trustee-ul rulează `keygen` (10.7), comisia importă CSV-ul cu CNP-ul tău și apasă **Deschide votul**.
+6. **Pe scenă:** în stânga votezi (înscrierea se face singură, cu cipul); în dreapta, după o reîncărcare a paginii, participarea crește și buletinul apare în registrul public, cu codul de urmărire din chitanța ta. Apoi **Închide votul**, trustee-ul rulează `decrypt`, iar rezultatul și procesul-verbal apar în panou. Cu lista de la secție, „Cine a votat electronic” îți arată rândul.
+
 ---
 
 # Partea 11. Testele: ce verifică fiecare
 
-Un **test automat** e un mic program care folosește codul proiectului și verifică un rezultat așteptat („buletinul cu două voturi trebuie respins”). Dacă o modificare strică ceva, testul pică. Proiectul are **212 teste** (175 pentru criptografie, API și server, 22 pentru site, 15 pentru aplicația mobilă), rulate cu `npm test` (aplicația mobilă separat, cu `cd apps/mobile && npm test`) și, la fiecare `git push`, de GitHub Actions.
+Un **test automat** e un mic program care folosește codul proiectului și verifică un rezultat așteptat („buletinul cu două voturi trebuie respins”). Dacă o modificare strică ceva, testul pică. Proiectul are **222 de teste** (177 pentru criptografie, API și server, 25 pentru site, 20 pentru aplicația mobilă), rulate cu `npm test` (aplicația mobilă separat, cu `cd apps/mobile && npm test`) și, la fiecare `git push`, de GitHub Actions.
 
 | Suită | Teste | Rulează pe |
 | --- | --- | --- |
 | `packages/crypto` | 73 | doar matematica, fără server (inclusiv t-din-n, scrutinele multiple, revotul, autoritatea de înregistrare și verificarea pe `worker_threads` reale) |
-| `packages/api` | 42 | parserele de identitate, formatările în română (și amprenta de culoare a hash-urilor), măsurătorile de pe telefon și serverul integrat (și datele păstrate între porniri) |
-| `apps/backend` | 60 | serverul real, pornit pe un PostgreSQL real (45); testele CLI rulează programele ca procese separate; 15 teste fără bază (opțiunile conexiunii, scriptul SQL, `/health`, copia de siguranță, lista CSCA) |
-| `apps/web` | 22 | site-ul întreg, cu rutele reale, într-un browser simulat (jsdom), pe serverul integrat |
-| `apps/mobile` | 15 | componentele și logica aplicației (jest-expo, React Native Testing Library), pe serverul integrat |
+| `packages/api` | 43 | parserele de identitate, formatările în română (și amprenta de culoare a hash-urilor), măsurătorile de pe telefon și serverul integrat (și datele păstrate între porniri, cine a votat electronic) |
+| `apps/backend` | 61 | serverul real, pornit pe un PostgreSQL real (46); testele CLI rulează programele ca procese separate; 15 teste fără bază (opțiunile conexiunii, scriptul SQL, `/health`, copia de siguranță, lista CSCA) |
+| `apps/web` | 25 | site-ul întreg, cu rutele reale, într-un browser simulat (jsdom), pe serverul integrat |
+| `apps/mobile` | 20 | componentele și logica aplicației (jest-expo, React Native Testing Library), pe serverul integrat, plus accesibilitatea (textul mărit, TalkBack, ajutorul pentru cip) |
 
 Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, îi trimit cereri HTTP adevărate și verifică inclusiv ce a ajuns în baza de date.
 
@@ -2007,7 +2101,7 @@ Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, �
 
 **`contests.test.ts` (9):** buletinul cu două scrutine trece, cu câte o dovadă a sumei; alegerile lipsă sau în scrutinul greșit sunt refuzate; buletinul nu se poate muta pe altă împărțire, iar dovezile de sumă nu se pot omite sau schimba între ele; un singur scrutin păstrează formatul vechi; verificatorul: totalurile pe scrutine, opțiunile amestecate, revotul (și același board fără revot e o fraudă), o înregistrare nesemnată de autoritate, scrutinele vechi neschimbate.
 
-## 11.2 `packages/api` (41)
+## 11.2 `packages/api` (43)
 
 **`cnp.test.ts` (5):** cifra de control și data; data nașterii din CNP (secolul din prima cifră); formatul, prima cifră și județul greșite; generatorul produce doar CNP-uri valide; lista CSV (antet, coloane separate prin `;` sau `,`, ghilimele, CRLF, liniile invalide cu numărul lor).
 
@@ -2019,7 +2113,7 @@ Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, �
 
 **`format.test.ts` (6):** acordul numeralelor („1 cheie”, „2 chei”, „20 de chei”, „105 voturi”, „120 de voturi”); duratele („45 de minute”, „21 de ore”, „2 zile și 3 ore”); procentele și zecimalele cu virgulă („58,2%”, „60%”); data completă, cu anul, pentru procesul-verbal; faza intervalului, cu marginile incluse.
 
-## 11.3 `apps/backend` (47, dintre care 37 pe PostgreSQL)
+## 11.3 `apps/backend` (61, dintre care 46 pe PostgreSQL)
 
 **`election-flow.e2e.test.ts` (17), un scrutin cap-coadă:**
 
@@ -2059,15 +2153,17 @@ Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, �
 
 **Noi în runda din 3 decembrie:** `advanced.e2e.test.ts` (6: scrutinele multiple, revotul cu trigger-ul bazei, t-din-n cu o contestație și decriptarea de 2 din 3, autoritatea de înregistrare, urna și autoritatea rulate separat, validarea pe fire și pachetul în flux), un test nou în `commission.e2e.test.ts` (cvorumul și anularea), unul în `cli.e2e.test.ts` (t-din-n prin CLI), `backup.test.ts` (2) și `master-list.test.ts` (2), plus un test nou în `pg-options.test.ts` (certificatul Supabase). În `packages/api`: `benchmark.test.ts` (3) și patru teste noi în `mock.test.ts`.
 
-## 11.4 `apps/web` (17, Vitest și jsdom)
+## 11.4 `apps/web` (25, Vitest și jsdom)
 
 **`public.test.tsx` (9):** pagina de start arată cele trei scrutine de demonstrație, pe etape, ultimele buletine de pe registru și eticheta „Mod demonstrativ”, cu legătura spre explicație; scrutinul numărat se deschide pe rezultat, tab-urile merg cu săgețile (un singur tab în ordinea Tab) și rămân în adresă; scrutinul deschis arată „Urna e sigilată” și bara participării, cu cvorumul; după o căutare reușită pe board, editarea câmpului nu mai produce alarma falsă; un cod inexistent e raportat ca negăsit; auditul Benaloh: date corecte → verde, opțiune declarată greșit → roșu, date incomplete sau JSON greșit → galben, fără acuzație; verificatorul public trece toți cei șase pași pe scrutinul numărat și pune ștampila „VERIFICAT”; un hash publicat independent greșit face lanțul să pice, fără ștampilă; procesul-verbal arată participarea, rezultatul și hash-ul board-ului, datele au anul, iar verificarea rulată din pagină trece.
 
-**`commission.test.tsx` (13):** fără token, panoul cere token-ul (în modul demonstrativ, cel al administratorului e completat): unul greșit e refuzat, al administratorului intră (apoi „Ieșire”), al unui observator adăugat din panou intră fără butoanele care schimbă ceva; formularul cu două scrutine pe buletin, revotul și pragul „2 din 3” ajung în scrutinul creat; „Anulează scrutinul” cere motivul și confirmarea, iar jurnalul arată „Scrutin anulat”, cu motivul; „Închide votul” cere confirmare, „Nu” lasă votul deschis, „Da” îl închide; token-urile trustees rămân după „Modifică → Renunță” și după reîncărcare, până la „Am transmis”; „Scoate” din lista de eligibili cere confirmare și raportează scoși, păstrați, absenți, invalide; „Modifică scrutinul” salvează bifa „doar NFC” (și debifarea) și păstrează scrutinele de pe buletin, revotul și cvorumul; scrutinul „doar NFC”: bifa din formular ajunge la scrutin, OCR-ul e refuzat, setarea apare în parametrii publici; token-ul comisiei se verifică o singură dată, oricâte pagini ale panoului se deschid; o eroare de rețea nu deloghează (token-ul rămâne, „Încearcă din nou” intră), doar 401 cere din nou intrarea; pragul „Oricare 3 din 4” revine la „toți” când se scoate un trustee (înainte, textul rămânea „Cu 3 din 3”); token-ul unui membru nou se copiază cu „Copiază”, iar „Revocă” cere confirmare: „Nu” îl lasă activ, „Da, revocă definitiv” îl revocă.
+**`commission.test.tsx` (14):** fără token, panoul cere token-ul (în modul demonstrativ, cel al administratorului e completat): unul greșit e refuzat, al administratorului intră (apoi „Ieșire”), al unui observator adăugat din panou intră fără butoanele care schimbă ceva; formularul cu două scrutine pe buletin, revotul și pragul „2 din 3” ajung în scrutinul creat; „Anulează scrutinul” cere motivul și confirmarea, iar jurnalul arată „Scrutin anulat”, cu motivul; „Închide votul” cere confirmare, „Nu” lasă votul deschis, „Da” îl închide; token-urile trustees rămân după „Modifică → Renunță” și după reîncărcare, până la „Am transmis”; „Scoate” din lista de eligibili cere confirmare și raportează scoși, păstrați, absenți, invalide; „Cine a votat electronic” apare doar după închidere, arată rândurile din lista de la secție ale celor care au votat și le descarcă în CSV; „Modifică scrutinul” salvează bifa „doar NFC” (și debifarea) și păstrează scrutinele de pe buletin, revotul și cvorumul; scrutinul „doar NFC”: bifa din formular ajunge la scrutin, OCR-ul e refuzat, setarea apare în parametrii publici; token-ul comisiei se verifică o singură dată, oricâte pagini ale panoului se deschid; o eroare de rețea nu deloghează (token-ul rămâne, „Încearcă din nou” intră), doar 401 cere din nou intrarea; pragul „Oricare 3 din 4” revine la „toți” când se scoate un trustee (înainte, textul rămânea „Cu 3 din 3”); token-ul unui membru nou se copiază cu „Copiază”, iar „Revocă” cere confirmare: „Nu” îl lasă activ, „Da, revocă definitiv” îl revocă.
 
-## 11.4.1 `apps/mobile` (15, jest-expo)
+## 11.4.1 `apps/mobile` (20, jest-expo)
 
 **`components.test.tsx` (15):** acțiunea următoare după stare (`actionPlan`: „Votează” cu înscrierea automată, revotul, cipul cerut la „doar NFC”, înscrierea de acum în configurare, scrutin anulat, rezultat); profilul din buletin: înscrierea dintr-o atingere (optic, și cu cip la „doar NFC”; profilul fără cip refuzat) și votul cu cheia ei; cardul buletinului (numele, CNP-ul ascuns, „Verificat cu cipul”); adresa serverului (HTTPS pe internet, HTTP doar în rețeaua locală); gruparea scrutinelor și timpul pe înțeles; erorile serverului pe înțeles; lista candidaților pe scrutine; alegerea unei opțiuni și ștampila „VOTAT” în căsuța aleasă; aspectul (automat, luminos sau întunecat; culoarea și fontul textului, după paletă și greutate); verificarea alegerii (criptarea în curs, apoi trimiterea; detaliile tehnice); „Ce primește serverul” (cifrele afișate sunt chiar începutul criptotextelor din buletin, iar numele ales nu apare) și „Ai votat!” (ștampila mare, vibrația la impact); participarea (câți au votat, cât mai lipsește pentru cvorum, apoi „cvorum atins”); rezultatul după încheierea votului la cerere; `useAsync`; momentele amintirilor.
+
+**`accessibility.test.tsx` (5):** textul mărit din setările telefonului crește până la dublu, iar cifrele din cercurile pașilor doar până la 1,3; câmpurile își anunță eticheta odată cu câmpul, explicația ca indiciu și eroarea ca alertă; pașii alegătorului și bara de progres se citesc ca progres („Pasul 2 din 3: Vot. Făcut: înscriere”); ajutorul pentru cip are cei șapte pași, butonul spre setările NFC și variantele fără cip; când scrutinul cere cipul, în locul lor apare votul la secție.
 
 ## 11.5 Ce nu e testat automat
 
@@ -2174,6 +2270,10 @@ O lucrare bună spune deschis ce **nu** face sistemul. Iată limitările, grupat
 13. **Testele aplicației mobile** acoperă componentele, nu și ecranele întregi cu navigarea sau modulele native.
 14. **De măsurat pe un telefon real:** ecranul „Măsurători” e gata (9.38); rezultatele de pe telefonul autorului urmează să intre în `docs/evaluare`, la fel ca rata de citire corectă a OCR-ului.
 15. **Serverul nu e găzduit online** (baza da, pe Supabase, 9.25). Pentru o demonstrație publică e nevoie și de un server (un VPS, Render, Railway), de preferat în aceeași regiune cu baza (eu-west-1), și de reconstruirea APK-ului cu adresa lui.
+16. **Doar Android.** Modulele native (cipul, OCR-ul) sunt scrise pentru Android. Pe iPhone, Core NFC poate citi documente ICAO (din iOS 13), dar modulul nu e scris.
+17. **Votul de pe calculator** nu există (2.22); s-ar putea adăuga cu un cititor de carduri și certificatul de autentificare al CEI.
+18. **Legătura cu lista de la secție** e un fișier CSV încărcat de comisie după închidere, nu o legătură directă cu un registru electoral.
+19. **Textul mărit și TalkBack** au teste pe componente; verificarea pe telefon, cu fontul la maxim și cu TalkBack pornit, se face de mână.
 
 **Ce ar urma**, în ordinea valorii pentru lucrare (detaliat în `docs/ANALIZA.md`):
 
@@ -2181,7 +2281,8 @@ O lucrare bună spune deschis ce **nu** face sistemul. Iată limitările, grupat
 2. Chip Authentication pe cipurile CEI;
 3. semnăturile verificate în lot;
 4. limitarea de rată comună mai multor instanțe ale serverului;
-5. un audit extern al codului criptografic.
+5. un audit extern al codului criptografic;
+6. aplicația pe iPhone și votul de pe calculator cu cititor de carduri (2.22).
 
 ---
 
@@ -2253,7 +2354,7 @@ Serverul refuză orice vot după `closesAt`, închide singur scrutinul (verific�
 Criptarea unui buletin durează ~20 ms; serverul validează ~40 de buletine pe secundă pe un fir, iar cu `BALLOT_WORKERS` pe toate nucleele (pe 16 nuclee, votul dus-întors scade de la 487 la 98 ms la 16 voturi simultane); verificarea publică ia ~24 ms per buletin pe un fir (4 minute la 10.000), dar se împarte pe toate nucleele: ~6 s în loc de ~30 s la 1.000 de buletine, pe un PC cu 8 nuclee. Pentru o facultate (10.000 de voturi într-o zi, sub 0,2 pe secundă în medie) e suficient. Cu baza pe Supabase, departe de server, limita o dă latența rețelei: ~2,7 voturi pe secundă per scrutin după optimizare (Partea 12).
 
 **22. Cum ați testat?**
-212 teste automate, dintre care 45 pornesc serverul real pe PostgreSQL (inclusiv conexiuni tăiate intenționat din bază și trustees t-din-n prin CLI-ul real), 10 verifică lucrul în paralel pe fire reale, 22 folosesc site-ul ca un om, într-un browser simulat, iar 15 testează aplicația mobilă; cinci demonstrații de atac; simulări cu 100, 1.000 și 10.000 de alegători, în care rezultatul publicat a fost egal cu voturile simulate și verificatorul a trecut; GitHub Actions rulează totul la fiecare modificare; tot sistemul pornit în Docker, prin HTTPS.
+222 de teste automate, dintre care 46 pornesc serverul real pe PostgreSQL (inclusiv conexiuni tăiate intenționat din bază și trustees t-din-n prin CLI-ul real), 10 verifică lucrul în paralel pe fire reale, 24 folosesc site-ul ca un om, într-un browser simulat, iar 15 testează aplicația mobilă; cinci demonstrații de atac; simulări cu 100, 1.000 și 10.000 de alegători, în care rezultatul publicat a fost egal cu voturile simulate și verificatorul a trecut; GitHub Actions rulează totul la fiecare modificare; tot sistemul pornit în Docker, prin HTTPS.
 
 **23. De ce TypeScript peste tot?**
 Ca o dovadă generată pe telefon să fie verificată de exact același cod pe server și la audit. Două implementări ale aceleiași matematici, în limbaje diferite, ar putea diferi într-un detaliu.
@@ -2344,6 +2445,19 @@ Urmează standardul Material Design (Google), apropiat de ghidul Apple: fundal g
 
 **52. Ce faceți dacă un membru al comisiei își pierde token-ul sau pleacă?**
 Din „Membri”, administratorul îi revocă token-ul (cu confirmare, pentru că revocarea e definitivă) și, dacă e nevoie, îi creează unul nou. Serverul păstrează doar hash-ul token-urilor, deci nici administratorul nu poate vedea un token vechi; cel nou se afișează o singură dată, cu butonul „Copiază”, și se transmite pe un canal separat. Jurnalul de audit reține cine a creat și cine a revocat fiecare membru.
+
+**53. Ce arată verificarea publică dacă votul e încă deschis?**
+Verifică tot ce s-a publicat până atunci: cheile trustees, lanțul de hash-uri al registrului, semnăturile și credentialele, dovezile zero-knowledge ale fiecărui buletin. Agregatul și decriptarea nu există încă, deci acești doi pași apar ca „săriți”, iar verdictul e „Registrul e corect, până acum”, nu „Rezultatul e corect”. Oricine poate rula verificarea de mai multe ori în timpul votului; după numărare, aceeași verificare trece prin toți cei șase pași.
+
+
+**54. De ce nu se poate vota de pe calculator?**
+Pentru că identitatea sigură vine din cipul buletinului, iar cipul îl citește telefonul prin NFC, fără alt aparat; calculatoarele nu au NFC, iar browserele nu pot vorbi cu cipul unui document de identitate. Pe calculator ar rămâne doar CNP-ul scris de mână, pe care îl poate ști și altcineva. Apoi, cheia de vot stă pe telefon, în zona protejată a sistemului, deblocată cu amprenta; într-un browser ar fi mult mai expusă, mai ales pe un calculator folosit de mai mulți. Calculatorul nu e exclus: verificarea, rezultatul, procesul-verbal și panoul comisiei merg pe calculator. Votul de pe calculator s-ar putea adăuga cu un cititor de carduri și PIN-ul buletinului, ca în Estonia, dar cere un aparat pe care puțini îl au (2.22).
+
+**55. Cum se adaptează aplicația pentru cei neexperimentați cu tehnologia?**
+Întâi, nu sunt obligați să o folosească: votul electronic e un canal în plus, iar votul la secție rămâne. Pentru cine o folosește: fără cont și parolă (buletinul se citește o dată, înscrierea e o atingere), buletinul arată ca pe hârtie, cu ștampila „VOTAT”, iar verificarea se face singură. Fontul e desenat pentru vedere slabă, textul mărit din setările telefonului se aplică până la dublu, TalkBack citește butoanele, câmpurile și pașii, iar pentru citirea cipului există un ecran de ajutor, pas cu pas, cu butonul spre setările NFC și cu variantele fără cip (2.22).
+
+**56. Ce împiedică pe cineva să voteze și din aplicație, și la secție?**
+Votul electronic se închide înainte de ziua votului la secție. După închidere, comisia încarcă lista de la secție în panou, iar serverul îi spune care persoane au votat electronic, ca să fie tăiate de pe listă. Serverul spune doar dacă cineva a votat, niciodată cu cine, ca lista semnată de la secție. Lista nu se poate cere în timpul votului, ca nimeni să nu poată urmări cine a votat deja, și fiecare cerere apare în jurnalul de audit (2.22).
 
 ---
 

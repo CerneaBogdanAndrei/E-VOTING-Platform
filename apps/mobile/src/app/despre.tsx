@@ -1,7 +1,7 @@
 // Cum funcționează și de ce e sigur: explicațiile pentru alegător, pe înțeles, cu detaliile tehnice la cerere.
 
 import { View } from 'react-native'
-import { Text } from '../components/ui/Text'
+import { SMALL_TEXT_SCALE, Text } from '../components/ui/Text'
 import { Card, Details, H1, P, Screen } from '../components/ui'
 import { makeStyles } from '../lib/theme'
 
@@ -44,7 +44,9 @@ export default function AboutScreen() {
       {TOPICS.map((t, i) => (
         <Card key={t.title}>
           <View style={styles.head}>
-            <Text style={styles.num}>{i + 1}</Text>
+            <Text style={styles.num} maxFontSizeMultiplier={SMALL_TEXT_SCALE}>
+              {i + 1}
+            </Text>
             <Text style={styles.title}>{t.title}</Text>
           </View>
           <P>{t.text}</P>

@@ -64,6 +64,7 @@ export function createHttpClient(baseUrl: string, options: HttpClientOptions = {
     deleteElection: (id) => request('DELETE', e(id), { token: admin() }),
     importEligible: (id, csv) => request('POST', `${e(id)}/eligible`, { body: csv, contentType: 'text/csv', token: admin() }),
     removeEligible: (id, csv) => request('POST', `${e(id)}/eligible/remove`, { body: csv, contentType: 'text/csv', token: admin() }),
+    checkElectronicVoters: (id, csv) => request('POST', `${e(id)}/electronic-voters`, { body: csv, contentType: 'text/csv', token: admin() }),
     openElection: (id) => request('POST', `${e(id)}/open`, { token: admin() }),
     closeElection: (id) => request('POST', `${e(id)}/close`, { token: admin() }),
     cancelElection: (id, reason) => request('POST', `${e(id)}/cancel`, { token: admin(), body: { reason } }),

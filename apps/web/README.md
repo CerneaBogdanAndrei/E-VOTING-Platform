@@ -8,7 +8,7 @@ Aspectul e cel al aplicației de telefon: fontul Atkinson Hyperlegible, paleta �
 npm run dev -w @evoting/web                                  # serverul integrat, http://localhost:5173
 VITE_API_URL=http://localhost:3000 npm run dev -w @evoting/web   # backend real (sau pune VITE_API_URL în .env.local)
 npm run build -w @evoting/web && npm run lint -w @evoting/web
-npm test -w @evoting/web                                     # 22 de teste, pe serverul integrat (după npm run build:packages)
+npm test -w @evoting/web                                     # 25 de teste, pe serverul integrat (după npm run build:packages)
 ```
 
 ## Structura
@@ -20,7 +20,7 @@ npm test -w @evoting/web                                     # 22 de teste, pe s
 | `src/components/layout/` | `Layout` („Sari la conținut”, bara de sus cu meniul, „Mod demonstrativ” pe serverul integrat și butonul temei), `AdminGate` (intrarea în panoul comisiei: token-ul verificat o dată, uitat doar la 401, „Încearcă din nou” la o eroare de rețea; același formular pe serverul integrat, cu token-ul `demonstratie` completat). |
 | `src/components/ui/` | Componente mici: `StatusBadge`, `Hash` (copiază și fără HTTPS), `Stat`, `Countdown` („se închide peste…”), `ContestList`, `Feedback` (`Loading`, `ErrorBox`, `Message`), `Icon` (iconițele desenate), `BackLink`, `Turnout` (participarea cu cvorumul), `Stamp` (ștampila „VERIFICAT”), `Tabs` și `TabPanel` (WAI-ARIA), `Fingerprint` (amprenta de culoare a unui hash), `CopyButton` („Copiază” lângă token-uri și comenzi). |
 | `src/pages/Home.tsx`, `About.tsx` | Pagina de start (ideea, ultimele buletine de pe registru, scrutinele pe etape) și „Cum funcționează”. |
-| `src/pages/commission/` | `CommissionList`, `CommissionNew`, `CommissionEdit`, `ElectionForm` (formularul comun), `CommissionMembers`, `CommissionElection` și bucățile ei în `parts/` (`Steps`, `TrusteeTokens`, `EligibleImport`, `BoardHead`, `AuditLog`, `DemoToolsPanel`). |
+| `src/pages/commission/` | `CommissionList`, `CommissionNew`, `CommissionEdit`, `ElectionForm` (formularul comun), `CommissionMembers`, `CommissionElection` și bucățile ei în `parts/` (`Steps`, `TrusteeTokens`, `EligibleImport`, `ElectronicVoters`, `BoardHead`, `AuditLog`, `DemoToolsPanel`). |
 | `src/pages/election/` | `ElectionPublic` (tab-ul ales e în adresă, `?tab=`) și tab-urile ei în `tabs/` (`BoardTab`, `ResultTab`, `VerificationTab`, `BenalohTab`, `ParametersTab`), plus `ProcesVerbal` (`/scrutin/:id/proces-verbal`). |
 | `src/lib/` | `format.ts` (re-exportă formatările comune din `@evoting/api`), `useAsync.ts`, `verify-workers.ts` și `verify.worker.ts` (verificarea publică în paralel, pe Web Workers), `trusteeTokens.ts` (token-urile trustees păstrate până la confirmare), `theme.ts` (tema), `useTabParam.ts` (tab-ul din adresă), `usePageTitle.ts` (titlul paginii). |
 | `src/styles/` | CSS pe module, importate în ordine de `index.css` (`tokens`, `base`, `layout`, `cards`, `home`, `forms`, `feedback`, `tables`, `results`, `verification`, `utilities`, `responsive`, `print`). |

@@ -158,3 +158,19 @@ export interface EligibleRemoveResult {
   voted: number
   invalid: { line: number; value: string }[]
 }
+
+/**
+ * Cine a votat electronic, dintr-o listă de CNP-uri trimisă de comisie (de obicei lista de la secția de votare).
+ * Votul electronic e un canal în plus pe lângă cel de la secție: cine a votat electronic e tăiat de pe lista de
+ * la secție, ca să nu voteze de două ori. Răspunsul spune doar dacă persoana a votat, niciodată cu cine, și
+ * se poate cere doar după închiderea votului electronic.
+ */
+export interface ElectronicVotersResult {
+  /** Câte CNP-uri valide și diferite s-au verificat. */
+  checked: number
+  /** Câte dintre ele au votat electronic. */
+  voted: number
+  /** Liniile din fișier (numerotate de la 1) ale celor care au votat electronic, în ordinea din fișier. */
+  votedLines: number[]
+  invalid: { line: number; value: string }[]
+}

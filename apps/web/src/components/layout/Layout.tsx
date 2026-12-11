@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { server } from '../../api'
 import { themeLabel, useTheme } from '../../lib/theme'
 import { Icon } from '../ui'
@@ -32,6 +32,8 @@ function ThemeToggle() {
 }
 
 export function Layout() {
+  // pagina unui scrutin (și procesul-verbal) ține de „Scrutine”: meniul arată în ce parte a site-ului ești
+  const inElection = useLocation().pathname.startsWith('/scrutin/')
   return (
     <div className="app">
       <a href="#continut" className="skip">
@@ -46,7 +48,7 @@ export function Layout() {
             Vot verificabil
           </NavLink>
           <nav className="nav" aria-label="Meniul principal">
-            <NavLink to="/" end>
+            <NavLink to="/" end className={({ isActive }) => (isActive || inElection ? 'active' : undefined)}>
               Scrutine
             </NavLink>
             <NavLink to="/comisie">Comisie</NavLink>

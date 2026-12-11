@@ -1,5 +1,6 @@
 // Comisia: membri cu roluri (comisie / observator), editarea și ștergerea scrutinelor
-// în configurare, votul alb, scoaterea din lista de eligibili, scrutinul „doar NFC”, cvorumul și anularea.
+// în configurare, votul alb, scoaterea din lista de eligibili, lista celor care au votat electronic,
+// scrutinul „doar NFC”, cvorumul și anularea.
 
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
@@ -171,6 +172,43 @@ describe('backend: comisia', { skip: !available }, () => {
       (await s.api.getResult(election.id)).counts.map((c) => c.votes),
       [1, 1, 0],
     )
+  })
+
+  it('cine a votat electronic: doar după închidere, doar comisia, cu liniile din lista de la secție; în jurnal doar numere', async () => {
+    const VOTED = '5040312170018'
+    const REGISTERED = '6050101400015'
+    const LISTED = '1800101221144'
+    const ABSENT = '2900101400014'
+    const { election, trusteeTokens } = await s.api.createElection(electionInput({ trustees: [{ name: 'T' }] }))
+    const key = generateTrusteeKey(election.id, trusteeTokens[0].trusteeId)
+    await s.api.submitTrusteeKey(election.id, trusteeTokens[0].token, key.publicKey)
+    await s.api.importEligible(election.id, [VOTED, REGISTERED, LISTED].join('\n'))
+    const opened = await s.api.openElection(election.id)
+    const voter = generateCredential()
+    await s.api.registerOcr(election.id, { cnp: VOTED, credentialPubkey: voter.publicKey })
+    await s.api.registerOcr(election.id, { cnp: REGISTERED, credentialPubkey: generateCredential().publicKey })
+    await submitBallot(s.api, opened, voter, prepareBallot(opened, voter, 0))
+
+    // lista de la secție: CNP-ul pe prima coloană, numele după; un CNP invalid și unul repetat
+    const list = ['cnp;nume', `${VOTED};Ana`, `${REGISTERED};Bogdan`, `${LISTED};Cristi`, `${ABSENT};Dan`, '123;X', `${VOTED};Ana`].join('\n')
+    // cu votul deschis, lista ar arăta cine a votat deja
+    await assert.rejects(s.api.checkElectronicVoters(election.id, list), rejects(409))
+    await s.api.closeElection(election.id)
+    const observer = await s.api.createMember({ name: 'Observator 3', role: 'observator' })
+    await assert.rejects(s.as(observer.token).checkElectronicVoters(election.id, list), rejects(403))
+    await assert.rejects(s.as('token-gresit').checkElectronicVoters(election.id, list), rejects(401))
+
+    const result = await s.api.checkElectronicVoters(election.id, list)
+    assert.deepEqual({ ...result, invalid: result.invalid.map((x) => x.line) }, { checked: 4, voted: 1, votedLines: [2, 7], invalid: [6] })
+    assert.equal(result.invalid[0].value, '…')
+    const log = await s.api.getAuditLog(election.id)
+    assert.deepEqual(log.find((x) => x.action === 'voters.electronic')?.payload, { checked: 4, voted: 1, invalid: 1 })
+    assert.equal(JSON.stringify(log).includes(VOTED), false)
+
+    // și după publicarea rezultatului
+    const tally = await s.api.getTally(election.id)
+    await s.api.submitPartialDecryption(election.id, trusteeTokens[0].token, partialDecrypt(key.keyPair, tally.aggregate!))
+    assert.deepEqual((await s.api.checkElectronicVoters(election.id, VOTED)).votedLines, [1])
   })
 
   it('scrutinul „doar NFC”: OCR-ul e refuzat, cipul semnat e acceptat; setarea se poate schimba doar în configurare', async () => {

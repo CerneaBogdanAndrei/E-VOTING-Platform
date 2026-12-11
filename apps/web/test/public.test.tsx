@@ -127,6 +127,16 @@ describe('verificatorul public', () => {
     expect(document.querySelector('.stamp')?.textContent).toContain('VERIFICAT')
   })
 
+  it('pe scrutinul deschis nu scrie „rezultatul e corect”: registrul trece, agregatul și rezultatul așteaptă numărarea', async () => {
+    const e = await demoElection('open')
+    const { user } = renderAt(`/scrutin/${e.id}?tab=verificare`)
+    await user.click(await screen.findByRole('button', { name: 'Verifică tot' }))
+    expect(await screen.findByRole('heading', { name: 'Registrul e corect, până acum' })).toBeTruthy()
+    expect(screen.queryByText(/Rezultatul e corect/)).toBeNull()
+    expect(screen.getByText(/Tot ce se poate verifica acum trece/).textContent).toContain('se verifică după numărare')
+    expect(document.querySelectorAll('.report-skipped')).toHaveLength(2)
+  })
+
   it('un hash publicat independent greșit face verificarea să pice exact la lanț', async () => {
     const e = await demoElection('tallied')
     const { user } = renderAt(`/scrutin/${e.id}`)
@@ -154,7 +164,18 @@ describe('procesul-verbal', () => {
     const year = String(new Date(e.opensAt).getFullYear())
     expect(screen.getByText('Intervalul de vot').nextElementSibling!.textContent).toContain(year)
     expect(screen.getByText(/Document generat la/).textContent).toContain(String(new Date().getFullYear()))
+    // consultarea de demonstrație n-are cvorum: eticheta e „Cvorum”, iar valoarea o spune în cuvinte
+    expect(screen.getByText('Cvorum', { selector: 'th' }).nextElementSibling!.textContent).toBe('fără cvorum')
     await user.click(screen.getByRole('button', { name: 'Rulează verificarea publică' }))
     expect(await screen.findByText(/Toate verificările trec \(6 pași trecuți din 6/)).toBeTruthy()
+  })
+
+  it('pe scrutinul deschis, verificarea din procesul-verbal spune ce se poate verifica acum, nu „toate trec”', async () => {
+    const e = await demoElection('open')
+    const { user } = renderAt(`/scrutin/${e.id}/proces-verbal`)
+    expect(await screen.findByText('Rezultatul nu a fost publicat încă', { exact: false })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Rulează verificarea publică' }))
+    const line = await screen.findByText(/Tot ce se poate verifica acum trece/)
+    expect(line.textContent).toContain('4 pași trecuți din 6; 2 nu se pot face fără rezultat')
   })
 })

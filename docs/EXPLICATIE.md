@@ -217,6 +217,21 @@ Din punctele slabe găsite de analiză (`ANALIZA.md`) s-au rezolvat cele mai imp
 - **Fără „·”**: rezultatul importului de eligibili e o listă, cu câte un rând pentru fiecare număr.
 - **Bara browserului pe telefon** are culoarea barei de sus și urmează tema aleasă (rămăsese bleumarinul vechi).
 - Testele: de la 210 la 212. Ghidul complet: 9.56 și întrebarea 52.
+
+## Pasul 21. Paginile publice, verificate pe ecran (7 decembrie)
+
+- **Verdictul corect pe un scrutin încă deschis**: verificarea publică spunea „Rezultatul e corect” înainte să existe un rezultat; acum spune „Registrul e corect, până acum” (pe site, în procesul-verbal și în verificatorul din linia de comandă).
+- **Procesul-verbal pe telefon**: coloanele tabelelor nu mai strivesc valorile; „Cvorum: fără cvorum” în loc de „Cvorum (fără cvorum): —”.
+- **Meniul** evidențiază „Scrutine” și pe pagina unui scrutin; **„registru”** în loc de „board” în tot ce citește publicul.
+- Testele: de la 212 la 214. Ghidul complet: 9.57 și întrebarea 53.
+
+## Pasul 22. Votul electronic, un canal în plus, și accesibilitatea (12 decembrie)
+
+Pregătirea pentru două întrebări de la susținere: „De ce nu se poate vota de pe calculator?” și „Cum se adaptează aplicația pentru cei neexperimentați?”. Votul rămâne doar pe telefon (cipul buletinului se citește prin NFC, iar cheia de vot stă protejată pe telefon); site-ul e al comisiei și al verificării publice; votul electronic e un canal în plus pe lângă votul la secție.
+
+- **Cine a votat electronic**: după închidere, comisia încarcă lista de la secție, iar serverul spune care persoane au votat deja electronic (niciodată cu cine), ca să fie tăiate de pe listă. Doar rolul `comisie`; fiecare cerere apare în jurnal, fără CNP-uri.
+- **Aplicația**: textul mărit din setările telefonului se aplică până la dublu; TalkBack citește câmpurile, pașii și progresul; ecranul nou „Cum citești cipul”, cu butonul spre setările NFC.
+- Testele: de la 214 la 222. Ghidul complet: 2.22, 9.58, 10.11 (prezentarea cu telefonul și panoul unul lângă altul) și întrebările 54–56.
 ---
 
 # Partea II: fiecare fișier, pe rând
@@ -250,7 +265,7 @@ Din punctele slabe găsite de analiză (`ANALIZA.md`) s-au rezolvat cele mai imp
 
 | Fișier | Ce face |
 | --- | --- |
-| `ci.yml` | La fiecare push, pe serverele GitHub: instalează tot, rulează linterul și verificarea formatării, cele 197 de teste (cu un PostgreSQL pornit ca serviciu; 22 dintre ele folosesc site-ul într-un browser simulat), plus, separat, cele 15 teste ale aplicației mobile, construiește tot și rulează `npm audit`; separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
+| `ci.yml` | La fiecare push, pe serverele GitHub: instalează tot, rulează linterul și verificarea formatării, cele 202 teste (cu un PostgreSQL pornit ca serviciu; 25 dintre ele folosesc site-ul într-un browser simulat), plus, separat, cele 20 de teste ale aplicației mobile, construiește tot și rulează `npm audit`; separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
 | `android-apk.yml` | Construiește APK-ul. Pornește doar manual (Actions → Android APK → Run workflow); în timpul lucrului, aplicația se încearcă pe telefon cu Expo Go. Pașii: Node 22 și Java 17, construirea pachetelor comune, `expo prebuild` (generează proiectul Android), `gradlew assembleRelease` (compilează; doar arm64, ca fișierul să fie mai mic), apoi copierea APK-ului în `apk/`, încărcarea lui ca artifact și commit-ul pe branch. Câmpul opțional `api_url` leagă APK-ul de un server real. |
 
 ## `packages/crypto/`: criptografia
@@ -537,7 +552,7 @@ Un folder per modul; `src/app.module.ts` le enumeră.
 | `src/pages/election/ProcesVerbal.tsx` | Procesul-verbal de tipărit: date generale (datele cu anul), participare, rezultat, hash-ul board-ului, verificarea rulată din pagină, semnăturile; stilurile de tipărire în `styles/print.css`. |
 | `src/pages/commission/CommissionElection.tsx` | Pagina unui scrutin pentru comisie: starea, ceasul, modifică/șterge (în configurare), deschide/închide, trustees, opțiunile; restul în `parts/`. Observatorii văd tot, fără butoane. |
 | `src/pages/commission/CommissionMembers.tsx` | Membrii comisiei: creare (token afișat o dată), listă, revocare. |
-| `src/pages/commission/parts/` | `Steps` (etapele), `TrusteeTokens` (comenzile afișate o dată), `EligibleImport` (CSV-ul, și cu votul deschis), `BoardHead` (hash-ul de publicat independent), `AuditLog` (jurnalul, cu închiderea automată marcată), `DemoToolsPanel` (caseta de demonstrație, doar pe serverul integrat). |
+| `src/pages/commission/parts/` | `Steps` (etapele), `TrusteeTokens` (comenzile afișate o dată), `EligibleImport` (CSV-ul, și cu votul deschis), `ElectronicVoters` (după închidere: cine a votat electronic, din lista de la secție), `BoardHead` (hash-ul de publicat independent), `AuditLog` (jurnalul, cu închiderea automată marcată), `DemoToolsPanel` (caseta de demonstrație, doar pe serverul integrat). |
 | `src/pages/election/ElectionPublic.tsx` | Pagina publică: statisticile, ceasul și cele cinci tab-uri. |
 | `src/pages/election/tabs/` | `BoardTab` (căutarea codului verifică local hash-urile; board-ul pe pagini de câte 50), `ResultTab` (votul alb separat), `VerificationTab` (verificatorul cu bară de progres și raport), `BenalohTab` (auditul unui buletin), `ParametersTab` (și felul înregistrării: OCR și NFC sau doar NFC). |
 | `vitest.config.ts`, `tsconfig.test.json`, `test/` | Cele 16 teste automate ale site-ului (Vitest, jsdom, Testing Library), pe serverul integrat: paginile publice și panoul comisiei. |
@@ -571,7 +586,7 @@ Un folder per modul; `src/app.module.ts` le enumeră.
 | `src/components/vote/` | `CandidateOption` (opțiunea cu buton radio), `BallotReview` (verificarea alegerii; criptarea se face singură), `BenalohAudit` (auditul). |
 | `src/app/_layout.tsx` | Rama: profilul, sesiunile, blocarea, lista ecranelor și titlurile lor. |
 | `src/app/index.tsx`, `bun-venit.tsx` | Pornirea (fără profil, spre „Bun venit”) și ecranul de bun venit. |
-| `src/app/profil-nou/` | Crearea profilului: alegerea metodei, `nfc.tsx` (CAN-ul și cipul), `scanare.tsx` (camera și OCR-ul, sau rândurile MRZ scrise), `manual.tsx` (nume și CNP), `confirma.tsx`, `securitate.tsx` (blocarea). |
+| `src/app/profil-nou/` | Crearea profilului: alegerea metodei, `nfc.tsx` (CAN-ul și cipul), `ajutor-nfc.tsx` (ajutorul pas cu pas pentru cip), `scanare.tsx` (camera și OCR-ul, sau rândurile MRZ scrise), `manual.tsx` (nume și CNP), `confirma.tsx`, `securitate.tsx` (blocarea). |
 | `src/app/(tabs)/` | Filele: `scrutine.tsx` (salutul și scrutinele, cele de votat acum primele), `voturi.tsx` (chitanțele), `profil.tsx` (buletinul, blocarea, serverul, ștergerea). |
 | `src/app/scrutin/[id]/index.tsx` | Pagina unui scrutin: progresul, butonul pentru pasul următor („Votează” face și înscrierea), candidații sau rezultatul; pe serverul integrat, „Încheie votul acum”. |
 | `src/app/scrutin/[id]/vot.tsx` | Alegerea, verificarea alegerii cu criptarea pe telefon, trimiterea (confirmată cu amprenta, dacă blocarea e pornită), auditul Benaloh; dacă răspunsul se pierde, chitanța se recuperează de pe board. |

@@ -115,6 +115,7 @@ E-VOTING-Platform
 | `src/identity/dg1.ts` | Scoate MRZ-ul din DG1-ul citit de pe cip. |
 | `src/voter.ts` | Pașii alegătorului: autentificare, criptare, trimitere, chitanța recuperată după credential, verificare. |
 | `src/contests.ts`, `src/quorum.ts`, `src/threshold.ts` | Scrutinele de pe același buletin, cvorumul și pragul t-din-n, comune serverului, simulatorului și interfețelor. |
+| `src/electronic-voters.ts` | Lista celor care au votat electronic se poate cere doar după închidere (aceeași regulă pe serverul real și pe cel integrat). |
 | `src/benchmark.ts`, `src/use-async.ts` | Măsurătorile de pe telefon și hook-ul comun de încărcare a datelor. |
 | `src/client/stream.ts` | Pachetul de audit descărcat în flux (NDJSON). |
 | `src/format.ts` | Etichetele și formatările comune site-ului și aplicației (stări, date, durate, „Vot alb”, cât mai e din interval). |
@@ -217,6 +218,7 @@ E-VOTING-Platform
 | `src/pages/commission/parts/Steps.tsx` | Etapele scrutinului. |
 | `src/pages/commission/parts/TrusteeTokens.tsx` | Comenzile trustees, afișate o singură dată. |
 | `src/pages/commission/parts/EligibleImport.tsx` | Importul CSV al eligibililor. |
+| `src/pages/commission/parts/ElectronicVoters.tsx` | După închidere: cine a votat electronic, din lista de la secție (rândurile lor, descărcabile în CSV). |
 | `src/pages/commission/parts/BoardHead.tsx` | Hash-ul board-ului de publicat independent. |
 | `src/pages/commission/parts/AuditLog.tsx` | Jurnalul de audit. |
 | `src/pages/commission/parts/DemoToolsPanel.tsx` | Caseta de demonstrație: trustees și alegători de test (doar pe serverul integrat). |
@@ -252,6 +254,7 @@ E-VOTING-Platform
 | `src/app/index.tsx` | Pornirea: fără profil spre „Bun venit”, altfel spre scrutine. |
 | `src/app/bun-venit.tsx` | Prima pornire: ce face aplicația, în trei idei. |
 | `src/app/profil-nou/index.tsx` | Cum îți citim buletinul: cip (NFC), cameră sau de mână. |
+| `src/app/profil-nou/ajutor-nfc.tsx` | „Cum citești cipul”: șapte pași, butonul spre setările NFC, variantele fără cip sau votul la secție. |
 | `src/app/profil-nou/nfc.tsx`, `scanare.tsx`, `manual.tsx` | Citirea cipului cu CAN-ul; scanarea MRZ-ului cu camera (sau textul MRZ scris); numele și CNP-ul de mână. |
 | `src/app/profil-nou/confirma.tsx`, `securitate.tsx` | Confirmarea datelor citite; pornirea blocării cu amprentă, față sau PIN. |
 | `src/app/(tabs)/_layout.tsx` | Bara de jos, cu cele trei file. |
@@ -278,6 +281,7 @@ E-VOTING-Platform
 | `src/lib/polyfills.ts`, `native.ts`, `notifications.ts`, `format.ts`, `useAsync.ts`, `useNow.ts` | Numerele aleatoare sigure, modulele native NFC și OCR, amintirile, formatarea, încărcarea datelor și ora curentă (timpul rămas scade singur). |
 | `src/api/config.ts`, `src/api/index.ts` | Serverul ales (din aplicație, din `EXPO_PUBLIC_API_URL` sau cel integrat) și clientul. |
 | `test/components.test.tsx` | 15 teste (jest-expo). |
+| `test/accessibility.test.tsx` | 5 teste: textul mărit, etichetele pentru TalkBack, ajutorul pentru citirea cipului. |
 | `modules/evoting-nfc/` | Modulul Kotlin pentru cip (PACE, DG1, SOD), cu JMRTD. |
 | `modules/evoting-ocr/` | Modulul Kotlin pentru OCR, cu ML Kit. |
 | `AGENTS.md` | Îndrumări generice pentru unelte AI (venite cu șablonul Expo). |

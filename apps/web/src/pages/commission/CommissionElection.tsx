@@ -14,6 +14,7 @@ import { useAsync } from '../../lib/useAsync'
 import { AuditLog } from './parts/AuditLog'
 import { BoardHead } from './parts/BoardHead'
 import { EligibleImport } from './parts/EligibleImport'
+import { ElectronicVoters } from './parts/ElectronicVoters'
 import { DemoToolsPanel } from './parts/DemoToolsPanel'
 import { Steps } from './parts/Steps'
 import { TrusteeTokens } from './parts/TrusteeTokens'
@@ -189,7 +190,7 @@ export function CommissionElection() {
         >
           <h3>Anularea scrutinului</h3>
           <p className="hint">
-            Anularea e definitivă: votul se oprește, buletinele nu se mai decriptează și nu se publică rezultat. Board-ul și înregistrările rămân publice, ca
+            Anularea e definitivă: votul se oprește, buletinele nu se mai decriptează și nu se publică rezultat. Registrul și înregistrările rămân publice, ca
             oricine să vadă ce s-a anulat. Motivul apare pe pagina publică, în procesul-verbal și în jurnal.
           </p>
           <label className="field">
@@ -303,6 +304,8 @@ export function CommissionElection() {
       </div>
 
       {(e.status === 'draft' || e.status === 'open') && editable && <EligibleImport election={e} onImported={election.reload} />}
+
+      {(e.status === 'closed' || e.status === 'tallied') && editable && <ElectronicVoters election={e} />}
 
       {e.status !== 'draft' && <BoardHead election={e} />}
 
