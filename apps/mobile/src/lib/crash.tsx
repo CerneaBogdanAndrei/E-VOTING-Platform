@@ -44,8 +44,11 @@ export class CrashScreen extends Component<{ children: ReactNode }, { error: Err
     return { error: asError(error) }
   }
 
+  /** Erorile fatale de după montare (handler-ul global) ajung aici. */
+  private readonly receive = (error: Error) => this.setState({ error })
+
   componentDidMount() {
-    show = (error) => this.setState({ error })
+    show = this.receive
     pending = null
   }
 
