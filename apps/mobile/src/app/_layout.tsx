@@ -4,6 +4,7 @@ import { useFonts } from 'expo-font'
 import { useEffect, useMemo } from 'react'
 import { View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
+import { CrashScreen } from '../lib/crash'
 import { LockGate } from '../lib/lock'
 import { onReminderOpened } from '../lib/notifications'
 import { ProfileProvider } from '../lib/profile'
@@ -13,7 +14,11 @@ import { fontFiles, ThemeProvider, useTheme } from '../lib/theme'
 export default function RootLayout() {
   // fontul aplicației se încarcă din fișierele ei (câteva milisecunde); până atunci, doar fundalul
   const [fontsLoaded, fontError] = useFonts(fontFiles)
-  return <ThemeProvider>{fontsLoaded || fontError ? <App /> : <Blank />}</ThemeProvider>
+  return (
+    <CrashScreen>
+      <ThemeProvider>{fontsLoaded || fontError ? <App /> : <Blank />}</ThemeProvider>
+    </CrashScreen>
+  )
 }
 
 function Blank() {
