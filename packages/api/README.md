@@ -13,11 +13,12 @@ Stratul comun dintre clienți (web, mobil, CLI-uri) și server: contractul HTTP,
 | `src/voter.ts` | `authenticate`, `prepareBallot`, `submitBallot`, `recoverReceipt` (chitanța unui vot ajuns pe board al cărui răspuns s-a pierdut, cu lanțul și semnătura verificate local), `verifyOwnBallot`. |
 | `src/format.ts` | Etichetele și formatările comune site-ului și aplicației: stări, metode, niveluri, roluri, „Vot alb”, date, hash-uri, procente, durate, `intervalPhase`. |
 | `src/contests.ts`, `quorum.ts`, `threshold.ts` | Scrutinele de pe buletin (`contestGroups`, `buildBallot`), cvorumul (`quorumState`), pragul t-din-n (`parseThreshold`), comune serverului, simulatorului și interfețelor. |
+| `src/electronic-voters.ts` | `electronicVotersRefusal`: cine a votat electronic se poate afla doar după închidere. |
 | `src/benchmark.ts`, `use-async.ts` | Măsurătorile de pe telefon (`runBallotBenchmark`) și hook-ul comun de încărcare (`createUseAsync(React)`). |
 | `src/index.ts` | Exporturile publice (neschimbate de reorganizare). |
 
 ## Teste
 
-`npm test -w @evoting/api` rulează 42 de teste: `cnp.test.ts` (5), `mrz.test.ts` (7), `dg1.test.ts` (3), `format.test.ts` (6), `benchmark.test.ts` (3), `mock.test.ts` (18: un scrutin complet verificat de verificatorul public, demonstrațiile, re-înregistrarea, votul alb, modificarea, intervalul, uneltele demonstrative, scoaterea din listă, „doar NFC”, cvorumul și anularea, scrutinele multiple, revotul, t-din-n, autoritatea de înregistrare, datele păstrate între porniri, înscrierea deschisă, votul numărat la cerere).
+`npm test -w @evoting/api` rulează 43 de teste: `cnp.test.ts` (5), `mrz.test.ts` (7), `dg1.test.ts` (3), `format.test.ts` (6), `benchmark.test.ts` (3), `mock.test.ts` (19: un scrutin complet verificat de verificatorul public, demonstrațiile, re-înregistrarea, votul alb, modificarea, intervalul, uneltele demonstrative, scoaterea din listă, „doar NFC”, cvorumul și anularea, scrutinele multiple, revotul, t-din-n, autoritatea de înregistrare, datele păstrate între porniri, înscrierea deschisă, votul numărat la cerere, cine a votat electronic).
 
 Detalii: [docs/DOCUMENTATIE.md §6](../../docs/DOCUMENTATIE.md#6-identitatea-cnp-mrz-și-nfc) și [docs/explicatii/03](../../docs/explicatii/03-cum-circula-cererile.md).
