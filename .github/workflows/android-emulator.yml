@@ -1,0 +1,82 @@
+name: Android pe emulator
+
+# Pornește aplicația construită ca release (la fel ca APK-ul, dar pentru x86_64) pe un emulator Android și
+# păstrează ce s-a întâmplat: jurnalul (logcat), jurnalul închiderilor și o captură de ecran. O aplicație care
+# se închide la pornire („… keeps stopping”) se vede aici cu mesajul ei, fără telefon și fără cablu.
+#
+# Rulează la cerere (Actions → Android pe emulator → Run workflow) și singur când se schimbă acest fișier.
+# Rezultatul: artifactul „emulator”, iar în jurnalul pasului „Pornește aplicația”, erorile găsite.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/android-emulator.yml
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GRADLE_OPTS: -Xmx4g -Dorg.gradle.jvmargs=-Xmx4g
+      CI: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Pachetele comune (crypto, api)
+        run: npm ci && npm run build:packages
+
+      - name: Dependențele aplicației mobile
+        working-directory: apps/mobile
+        run: npm ci
+
+      - name: Proiectul Android (expo prebuild)
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build APK (release, x86_64, pentru emulator)
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+
+      - name: KVM pentru emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Pornește aplicația
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            mkdir -p emulator
+            adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+            adb logcat -c
+            adb shell monkey -p ro.udjg.evoting -c android.intent.category.LAUNCHER 1
+            sleep 30
+            adb exec-out screencap -p > emulator/ecran.png
+            adb logcat -d -b crash > emulator/inchideri.txt
+            adb logcat -d > emulator/logcat.txt
+            sh -c 'adb shell pidof ro.udjg.evoting > emulator/proces.txt || echo "aplicatia NU mai ruleaza" > emulator/proces.txt'
+            cat emulator/proces.txt
+            cat emulator/inchideri.txt
+            sh -c 'grep -E "AndroidRuntime|ReactNativeJS|FATAL|DEBUG  :|libc  |SoLoader|ExpoModules|ReactHost|ro.udjg.evoting" emulator/logcat.txt | tail -250 || true'
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator
+          path: emulator/
