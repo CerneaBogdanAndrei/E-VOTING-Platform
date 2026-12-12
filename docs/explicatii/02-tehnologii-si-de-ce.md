@@ -329,6 +329,7 @@ Fișierele sunt în `.github/workflows/` și sunt scrise în **YAML** (un format
 | Workflow | Când rulează | Ce face |
 | --- | --- | --- |
 | `ci.yml` | La fiecare push | Pornește un PostgreSQL de test, instalează tot, rulează linterul, verificarea formatării, cele 202 teste, build-ul și `npm audit`. Separat, verifică tipurile aplicației mobile, îi rulează cele 15 teste (jest-expo) și o împachetează pentru Android. |
+| `android-emulator.yml` | La fiecare schimbare a aplicației | Construiește aplicația pentru x86_64, o pornește pe un emulator Android și pică dacă se închide la pornire (jurnalul și captura de ecran rămân ca artifact). |
 | `android-apk.yml` | Doar manual (Actions → Run workflow) | Instalează Java 17 (Android SDK există deja pe serverele GitHub), rulează `expo prebuild` și `gradlew assembleRelease`, apoi salvează APK-ul în `apk/` și îl face commit. |
 
 **De ce pe GitHub:** construirea unui APK cere Android SDK (câțiva GB). Pe serverele GitHub e gratuit și nu-ți ocupă PC-ul.

@@ -61,6 +61,7 @@ E-VOTING-Platform
 | --- | --- |
 | `ci.yml` | La fiecare push rulează linterul, verificarea formatării, testele (cu o bază PostgreSQL de test), build-ul, `npm audit` și verificarea aplicației mobile. |
 | `android-apk.yml` | Construiește APK-ul și îl pune în `apk/`. |
+| `android-emulator.yml` | Pornește aplicația pe un emulator Android și verifică să nu se închidă la pornire. |
 
 ## `packages/crypto/`: criptografia
 
@@ -278,10 +279,12 @@ E-VOTING-Platform
 | `src/lib/storage.ts`, `local-server.ts` | SecureStore; fișierul cu datele serverului integrat. |
 | `src/lib/election-view.ts`, `errors.ts`, `pending-identity.ts` | Timpul spus pe înțeles; erorile pe înțeles; buletinul citit, până la confirmare. |
 | `src/lib/theme.tsx` | Aspectul: culorile de zi și de noapte, alegerea lor (automat, luminos, întunecat) și fontul. |
+| `src/lib/crash.tsx` | Ecranul de eroare, în loc de închiderea aplicației. |
 | `src/lib/polyfills.ts`, `native.ts`, `notifications.ts`, `format.ts`, `useAsync.ts`, `useNow.ts` | Numerele aleatoare sigure, modulele native NFC și OCR, amintirile, formatarea, încărcarea datelor și ora curentă (timpul rămas scade singur). |
 | `src/api/config.ts`, `src/api/index.ts` | Serverul ales (din aplicație, din `EXPO_PUBLIC_API_URL` sau cel integrat) și clientul. |
 | `test/components.test.tsx` | 15 teste (jest-expo). |
 | `test/accessibility.test.tsx` | 5 teste: textul mărit, etichetele pentru TalkBack, ajutorul pentru citirea cipului. |
+| `test/crash.test.tsx` | 3 teste: ecranul de eroare. |
 | `modules/evoting-nfc/` | Modulul Kotlin pentru cip (PACE, DG1, SOD), cu JMRTD. |
 | `modules/evoting-ocr/` | Modulul Kotlin pentru OCR, cu ML Kit. |
 | `AGENTS.md` | Îndrumări generice pentru unelte AI (venite cu șablonul Expo). |

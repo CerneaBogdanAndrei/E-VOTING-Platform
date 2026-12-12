@@ -231,7 +231,8 @@ Pregătirea pentru două întrebări de la susținere: „De ce nu se poate vota
 
 - **Cine a votat electronic**: după închidere, comisia încarcă lista de la secție, iar serverul spune care persoane au votat deja electronic (niciodată cu cine), ca să fie tăiate de pe listă. Doar rolul `comisie`; fiecare cerere apare în jurnal, fără CNP-uri.
 - **Aplicația**: textul mărit din setările telefonului se aplică până la dublu; TalkBack citește câmpurile, pașii și progresul; ecranul nou „Cum citești cipul”, cu butonul spre setările NFC.
-- Testele: de la 214 la 222. Ghidul complet: 2.22, 9.58, 10.11 (prezentarea cu telefonul și panoul unul lângă altul) și întrebările 54–56.
+- **APK-ul se închidea la pornire**: Hermes nu are `crypto`, iar un layout se încărca înaintea completării care îl adaugă. Găsit pe un emulator Android pornit pe GitHub; reparat cu o intrare nouă, `index.ts`. Plus un ecran de eroare, în loc de închidere.
+- Testele: de la 214 la 225. Ghidul complet: 2.22, 9.58, 10.11 (prezentarea cu telefonul și panoul unul lângă altul) și întrebările 54–56.
 ---
 
 # Partea II: fiecare fișier, pe rând
@@ -265,7 +266,8 @@ Pregătirea pentru două întrebări de la susținere: „De ce nu se poate vota
 
 | Fișier | Ce face |
 | --- | --- |
-| `ci.yml` | La fiecare push, pe serverele GitHub: instalează tot, rulează linterul și verificarea formatării, cele 202 teste (cu un PostgreSQL pornit ca serviciu; 25 dintre ele folosesc site-ul într-un browser simulat), plus, separat, cele 20 de teste ale aplicației mobile, construiește tot și rulează `npm audit`; separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
+| `ci.yml` | La fiecare push, pe serverele GitHub: instalează tot, rulează linterul și verificarea formatării, cele 202 teste (cu un PostgreSQL pornit ca serviciu; 25 dintre ele folosesc site-ul într-un browser simulat), plus, separat, cele 23 de teste ale aplicației mobile, construiește tot și rulează `npm audit`; separat, verifică tipurile aplicației mobile și o împachetează pentru Android. |
+| `android-emulator.yml` | Pornește aplicația (release, x86_64) pe un emulator Android, la fiecare schimbare a aplicației, și pică dacă se închide la pornire; păstrează jurnalul și o captură de ecran. |
 | `android-apk.yml` | Construiește APK-ul. Pornește doar manual (Actions → Android APK → Run workflow); în timpul lucrului, aplicația se încearcă pe telefon cu Expo Go. Pașii: Node 22 și Java 17, construirea pachetelor comune, `expo prebuild` (generează proiectul Android), `gradlew assembleRelease` (compilează; doar arm64, ca fișierul să fie mai mic), apoi copierea APK-ului în `apk/`, încărcarea lui ca artifact și commit-ul pe branch. Câmpul opțional `api_url` leagă APK-ul de un server real. |
 
 ## `packages/crypto/`: criptografia
@@ -571,7 +573,8 @@ Un folder per modul; `src/app.module.ts` le enumeră.
 | `app.json` | Numele aplicației, pachetul Android `ro.udjg.evoting`, permisiunile CAMERA și NFC și pluginurile (router, secure store, cameră și pluginul nostru de împachetare). |
 | `plugins/with-packaging-excludes.js` | Adaugă automat în proiectul Android generat excluderea fișierelor META-INF duplicate. Fără el, build-ul APK pica. |
 | `plugins/with-cleartext-lan.js` | Permite HTTP necriptat în APK, doar ca aplicația să poată vorbi cu un server din rețeaua locală; pe internet, aplicația cere HTTPS. |
-| `src/lib/polyfills.ts` | Pe telefon (motorul Hermes) lipsește `crypto.getRandomValues`, pe care criptografia îl folosește pentru numerele aleatoare; fișierul îl adaugă din `expo-crypto`. |
+| `src/lib/polyfills.ts` | Pe telefon (motorul Hermes) lipsește `crypto.getRandomValues`, pe care criptografia îl folosește pentru numerele aleatoare; fișierul îl adaugă din `expo-crypto` și pornește handler-ul de erori. Se încarcă din `index.ts`, înaintea oricărui ecran. |
+| `src/lib/crash.tsx` | Ecranul de eroare: o eroare neprinsă apare pe ecran, cu mesajul, în loc să închidă aplicația. |
 | `src/lib/profile.tsx` | Profilul: buletinul citit o dată (nume, CNP, document, cum a fost citit, datele de pe cip), păstrat în SecureStore; `registerWithProfile` face înscrierea la un scrutin, cu o pereche de chei nouă. |
 | `src/lib/lock.tsx` | Blocarea cu amprentă, față sau PIN: dialogul sistemului, ecranul de blocare la pornire și după un minut în fundal, confirmarea votului. |
 | `src/lib/session.tsx` | Starea alegătorului per scrutin: credentialul (cheile), înregistrarea, chitanța și momentul verificării, niciodată opțiunea votată; separat pentru fiecare server. |
