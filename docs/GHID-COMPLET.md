@@ -1833,7 +1833,7 @@ Punctele rămase din `ANALIZA.md` §5, pe rând.
   Auditul e intern: unul extern rămâne recomandat.
 - **Curățenia.**
   - S-au șters `docs/EXPLICATIE.md`, cele șapte capitole din `docs/explicatii/` și `docs/README.md` (repetau ghidul de față, în forme mai vechi), plus `apps/mobile/AGENTS.md` (rămas din șablonul Expo).
-  - Pe GitHub s-au șters branch-urile vechi, deja incluse în master.
+  - Pe GitHub rămân de șters trei branch-uri vechi, deja incluse în master: `claude/dezvoltare-si-ghid-complet`, `claude/site-interfata`, `claude/verificare-paralela-si-reparatii`.
   - APK-ul a ieșit din repo.
 
 Testele: de la 225 la **242**.
