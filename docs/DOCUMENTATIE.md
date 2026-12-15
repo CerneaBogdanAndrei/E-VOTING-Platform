@@ -74,7 +74,7 @@ tools/verifier/      CLI: verificarea publică completă, auditul Benaloh
 tools/simulator/     alegeri simulate cap-coadă cu alegători sintetici și metrici de performanță
 demos/attacks/       cele cinci demonstrații de atac
 demos/macheta/       macheta inițială (MODP-2048, într-un singur fișier HTML), păstrată pentru istoric
-docs/                documentația: acest document, GHID-COMPLET.md, EXPLICATIE.md, ANALIZA.md, explicatii/, evaluare/
+docs/                documentația: acest document, GHID-COMPLET.md, ANALIZA.md, DIAGRAME.md, AUDIT-CRIPTOGRAFIC.md, evaluare/
 infra/Caddyfile      reverse proxy-ul HTTPS pentru Docker Compose
 docker-compose.yml   PostgreSQL + backend + web + Caddy (HTTPS), pentru demo
 ```
@@ -99,7 +99,7 @@ Tehnologiile, conform planului:
 
 - Node.js 22.12 sau mai nou și npm 10.
 - PostgreSQL 16, local sau prin Docker. Nu e nevoie de el pentru modul demonstrativ.
-- Pentru telefon: Expo Go, sau Android Studio pentru un development build cu NFC și OCR.
+- Pentru telefon: un Android cu NFC și APK-ul construit de GitHub (Release-ul `apk`, §3.6).
 
 ### 3.2 Instalare și teste
 
@@ -107,8 +107,8 @@ Tehnologiile, conform planului:
 npm install                 # instalează toate pachetele monorepo-ului (fără aplicația mobilă)
 npm run build               # construiește pachetele, backend-ul, CLI-urile și site-ul
 npm run lint && npm run format:check
-npm test                    # 73 + 43 de teste unitare, 61 pentru server (46 end-to-end pe PostgreSQL), 25 pentru site (Vitest)
-(cd apps/mobile && npm test)  # 15 pentru aplicația mobilă (jest-expo)
+npm test                    # 76 + 47 de teste unitare, 71 pentru server (49 end-to-end pe PostgreSQL), 25 pentru site (Vitest)
+(cd apps/mobile && npm ci && npm test)  # 23 pentru aplicația mobilă (jest-expo)
 ```
 
 Testele end-to-end folosesc baza `postgres://evoting:evoting@localhost:5432/evoting_test`, sau variabila `TEST_DATABASE_URL`. Dacă baza nu e disponibilă, sunt sărite cu un mesaj. Testele **golesc** baza la fiecare rulare. Cel mai simplu, cu Docker:
@@ -132,7 +132,7 @@ Fără nicio configurare, site-ul și aplicația mobilă folosesc serverul integ
 
 ```bash
 npm run dev -w @evoting/web            # http://localhost:5173
-cd apps/mobile && npm install && npx expo start   # scanezi QR-ul cu Expo Go sau apeși „w”
+# aplicația: APK-ul din Release-ul „apk” de pe GitHub (§3.6)
 ```
 
 ### 3.4 Cu backend-ul real
@@ -182,14 +182,9 @@ Pe 18 noiembrie 2026, tot sistemul a fost pornit astfel și un scrutin complet a
 
 ### 3.6 Aplicația mobilă cu NFC și OCR
 
-Modulele native nu există în Expo Go, deci e nevoie de un *development build* Android:
+Aplicația se încearcă doar ca APK, construit pe serverele GitHub (`.github/workflows/android-apk.yml`, cu Android SDK) la fiecare schimbare a aplicației sau a pachetelor comune, și publicat în Release-ul `apk`. Pe telefon se deschide link-ul fix `https://github.com/CerneaBogdanAndrei/E-VOTING-Platform/releases/download/apk/vot-verificabil.apk`. Expo Go nu se mai folosește (din 15 decembrie), pentru că nu are modulele native.
 
-```bash
-cd apps/mobile
-npx expo run:android          # cere Android SDK; generează android/ (nu se versionează)
-```
-
-În Expo Go și pe web, aplicația trece automat pe variante de rezervă:
+Pe web și în teste, aplicația trece automat pe variante de rezervă:
 
 - **OCR:** introducerea manuală a rândurilor MRZ, cu aceleași verificări.
 - **NFC și blocarea cu amprentă:** doar în development build și în APK; profilul se poate face și de mână (nume și CNP).
@@ -502,7 +497,7 @@ Fiecare eroare are un loc exact: „buletinul #42”, „trustee-ul t2, candidat
 
 ## 7. Backend-ul: tabele, rute, reguli
 
-### 7.1 Cele douăsprezece tabele (`apps/backend/migrations/`)
+### 7.1 Cele treisprezece tabele (`apps/backend/migrations/`)
 
 Migrările `006`–`010` (3 dec.) adaugă cvorumul și anularea, tabela `contests`, revotul, pragul t-din-n și autoritatea de înregistrare. Migrarea `001_init.sql` creează primele nouă tabele și trigger-ul append-only, `002_rls.sql` pornește Row Level Security, `003_settings_members_challenges.sql` adaugă coloana `candidates.kind` și tabelele `commission_members` și `auth_challenges`, `004_require_nfc.sql` adaugă setarea „doar NFC”, iar `005_append_only.sql` oprește `TRUNCATE` pe board și face append-only și decriptările parțiale și rezultatul. Migrările se aplică automat la pornire, o singură dată fiecare (`schema_migrations`, cu un lock de tranzacție, deci merg și prin pooler-ul Supabase). Toată schema, într-un singur script de lipit în SQL Editor-ul Supabase, e `apps/backend/sql/schema.sql` (generat cu `npm run sql -w @evoting/backend`; un test verifică să fie identic cu migrările).
 
@@ -520,6 +515,7 @@ Migrările `006`–`010` (3 dec.) adaugă cvorumul și anularea, tabela `contest
 | `audit_log` | actor, acțiune, payload, oră | acțiunile comisiei (cu numele membrului), ale trustees și ale serverului |
 | `commission_members` | nume, rol (`comisie` / `observator`), hash-ul token-ului, data revocării | token-ul în clar se arată o singură dată |
 | `auth_challenges` | credentialul, nonce-ul, expirarea | provocările de autentificare, consumate la prima folosire |
+| `rate_limits` | cheia (SHA-256 al rutei și al IP-ului), numărul de cereri, fereastra, blocarea | limitarea strictă de rată, comună instanțelor (migrarea 011, 15 dec.) |
 
 ### 7.2 Rutele
 
@@ -582,7 +578,7 @@ Răspunsurile au antetele de securitate puse de `helmet` (HSTS, `nosniff`, `X-Fr
 | Un trustee trimite o decriptare falsă | dovadă Chaum-Pedersen per Dᵢⱼ | e2e, `trustee.test.ts` |
 | Furtul bazei expune CNP-uri | HMAC cu cheie în afara bazei | e2e „CNP-urile nu apar”, demonstrația 1 |
 | Buletin fals (MRZ printat) | nivel „optic” marcat separat; NFC cu Passive Authentication | e2e NFC (DG1 modificat, CSCA străin, semnătură alterată) |
-| Cip clonat | Chip Authentication | **neimplementat** (§11); certificatele CSCA ale României sunt incluse (`apps/backend/csca/`) |
+| Cip clonat | Active Authentication (DG15, semnătura cipului verificată de server) și Chip Authentication (DG14, făcută de telefon) | implementat pe 15 dec. (`nfc/chip-auth.ts`, modulul NFC); de confirmat ce oferă CEI-ul real; certificatele CSCA ale României sunt incluse (`apps/backend/csca/`) |
 | Reutilizarea unei dovezi sau a unui buletin | Fiat-Shamir legat de scrutin și credential, semnătura credentialului | `ballot.test.ts`, e2e |
 | Brute force pe autentificare | limitare de rată, comparații în timp constant | e2e „limitarea de rată”, demonstrația 4 |
 | Aplicație compromisă criptează alt vot | provocarea Benaloh | `ballot.test.ts`, ecranul de audit |
@@ -628,12 +624,12 @@ Rezultate obținute la rulare:
 
 | Suită | Teste | Ce acoperă |
 | --- | --- | --- |
-| `packages/crypto` | 73 | `encoding`, `elgamal`, `ballot`, `trustee`, `verifier` (18), `parallel` (10, și `checkBallot`), `dkg` (7: părți, contestații, oricare t din n, Lagrange), `contests` (9: scrutine multiple, revot, autoritatea de înregistrare) |
-| `packages/api` | 43 | `format` (și amprenta de culoare), `mock` (19: și cine a votat electronic, cvorumul, anularea, scrutinele multiple, revotul, t-din-n, autoritatea, datele păstrate între porniri, înscrierea deschisă, votul numărat la cerere), `benchmark` (3), `cnp` (5), `mrz`, `dg1` |
-| `apps/backend` | 61 | Fără bază (15): `pg-options` (7, și certificatul Supabase), `schema-sql`, `health`, `backup` (2), `master-list` (2). Pe PostgreSQL real (46): fluxul complet, intervalul, comisia (și cvorumul, anularea, cine a votat electronic), baza „ca în producție”, limitarea de rată, CLI-urile (și t-din-n), `advanced` (6: scrutine multiple, revot, t-din-n cu contestație, autoritatea de înregistrare, roluri separate, fire și flux NDJSON) |
+| `packages/crypto` | 76 | `encoding`, `elgamal`, `ballot` (15, și semnăturile stricte, cheile cu componentă de ordin mic), `trustee`, `verifier` (19, și buletinul vechi pus din nou la revot), `parallel` (10, și `checkBallot`), `dkg` (7: părți, contestații, oricare t din n, Lagrange), `contests` (9: scrutine multiple, revot, autoritatea de înregistrare) |
+| `packages/api` | 47 | `format` (și amprenta de culoare), `mock` (19: și cine a votat electronic, cvorumul, anularea, scrutinele multiple, revotul, t-din-n, autoritatea, datele păstrate între porniri, înscrierea deschisă, votul numărat la cerere), `chip` (4: originalitatea cipului), `benchmark` (3), `cnp` (5), `mrz`, `dg1` |
+| `apps/backend` | 71 | Fără bază (22): `pg-options` (7, și certificatul Supabase), `chip-auth` (4: Active Authentication, ECDSA și RSA ISO 9796-2), `config` (3: setările obligatorii în producție), `schema-sql`, `health`, `backup` (2), `master-list` (2). Pe PostgreSQL real (49): fluxul complet, intervalul, comisia (și cvorumul, anularea, cine a votat electronic), baza „ca în producție”, limitarea de rată (și contoarele comune instanțelor), CLI-urile (și t-din-n), `advanced` (6: scrutine multiple, revot, t-din-n cu contestație, autoritatea de înregistrare, roluri separate, fire și flux NDJSON) |
 
-| `apps/web` | 24 | Vitest + jsdom + Testing Library: `public` (11, și pagina de start pe etape, tab-urile WAI-ARIA în adresă, urna sigilată, ștampila „VERIFICAT”, verdictul pe un scrutin încă deschis), `commission` (13, și intrarea în panou, formularul cu scrutine multiple, revot și prag, modificarea care le păstrează, anularea, membrii cu revocarea confirmată) |
-| `apps/mobile` | 15 | jest-expo + React Native Testing Library: acțiunea următoare după stare, profilul din buletin și înscrierea dintr-o atingere, adresa serverului, gruparea scrutinelor, erorile pe înțeles, scrutinele multiple, ștampila pe buletin, aspectul (zi și noapte), verificarea alegerii, „Ce primește serverul” și „Ai votat!”, participarea cu cvorumul, rezultatul, `useAsync`, amintirile |
+| `apps/web` | 25 | Vitest + jsdom + Testing Library: `public` (11, și pagina de start pe etape, tab-urile WAI-ARIA în adresă, urna sigilată, ștampila „VERIFICAT”, verdictul pe un scrutin încă deschis), `commission` (13, și intrarea în panou, formularul cu scrutine multiple, revot și prag, modificarea care le păstrează, anularea, membrii cu revocarea confirmată) |
+| `apps/mobile` | 23 | jest-expo + React Native Testing Library: acțiunea următoare după stare, profilul din buletin și înscrierea dintr-o atingere, adresa serverului, gruparea scrutinelor, erorile pe înțeles, scrutinele multiple, ștampila pe buletin, aspectul (zi și noapte), verificarea alegerii, „Ce primește serverul” și „Ai votat!”, participarea cu cvorumul, rezultatul, `useAsync`, amintirile |
 
 Pe lângă acestea, verificări manuale:
 
@@ -690,7 +686,7 @@ Spus deschis, ce **nu** a putut fi verificat sau implementat aici:
 1. **Modulele native Kotlin (NFC și OCR) nu au fost compilate** în acest mediu, pentru că nu există Android SDK.
    - Verificat: semnăturile API-ului JMRTD 0.8.9 (cu `javap` pe jar-ul oficial) și detectarea modulelor de autolinking-ul Expo.
    - Rămâne de făcut: `npx expo run:android` pe un calculator cu Android Studio și un test cu o CEI reală.
-2. **Chip Authentication** (anti-clonare) nu e implementată. E marcată opțională în plan.
+2. **Protecția anti-clonare** (15 dec.): Active Authentication e verificată de server, Chip Authentication o face telefonul (serverul notează rezultatul și verifică DG14 în SOD). Ce protocoale oferă CEI-ul se confirmă la prima citire cu APK-ul nou.
 3. **Certificatele CSCA ale României** sunt incluse din 3 dec. (`apps/backend/csca/`, luate din lista publică BSI, cu semnătura verificată); lista trebuie reîmprospătată când apare un CSCA nou.
 4. **Pozițiile CNP-ului în MRZ** urmează structura cunoscută a buletinului vechi; pentru CEI sunt o presupunere. Parserul acceptă doar CNP-uri valide și consistente cu data nașterii, dar trebuie confirmat pe documente reale.
 5. **Motorul OCR** e ML Kit (alternativa din plan), nu Tesseract.

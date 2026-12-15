@@ -2,7 +2,7 @@
 
 Acest fișier explică **tot** proiectul, pas cu pas, pentru cineva care n-a mai văzut codul și nu știe nici criptografie, nici programare web. Explică ce face sistemul, ideile matematice din spate, fiecare tehnologie și de ce a fost aleasă, fiecare folder și fiecare fișier, drumul unui vot prin cod, baza de date, securitatea, testele, cum pornești totul și ce te pot întreba la susținere.
 
-> Starea descrisă: **12 decembrie 2026**, după reorganizarea codului (16 nov.), etapele de dezvoltare din noiembrie, mutarea bazei pe Supabase (2 dec.), runda din 3 decembrie (mai multe scrutine pe același buletin, revotul, trustees t-din-n, autoritatea de înregistrare separată, cvorumul, anularea, certificatele CSCA ale României, scalarea, notificările și testele aplicației; Partea 9, de la 9.29), aplicația refăcută ca produs (3 dec. seara, 9.41), aspectul ei nou (4 dec., 9.47) tema întunecată, cu ștampila „VOTAT” și fontul Atkinson Hyperlegible (4 dec. seara, 9.49) și site-ul refăcut, cu varianta de telefon, tema întunecată și bug-urile reparate (6 dec., 9.52), apoi tema întunecată după Material Design și amprenta de culoare a hash-urilor (6 dec. seara, 9.55) panoul comisiei mai sigur, cu revocarea confirmată și „Copiază” (7 dec., 9.56), și paginile publice verificate pe ecran, cu verdictul corect pe un scrutin încă deschis (7 dec., 9.57), apoi votul electronic ca un canal în plus pe lângă votul la secție, cu lista celor care au votat electronic, și accesibilitatea aplicației (12 dec., 2.22 și 9.58). Toate cifrele de aici (teste, tabele, rute) sunt numărate pe codul de acum. Diagramele sunt în `DIAGRAME.md`.
+> Starea descrisă: **15 decembrie 2026**, după reorganizarea codului (16 nov.), etapele de dezvoltare din noiembrie, mutarea bazei pe Supabase (2 dec.), runda din 3 decembrie (mai multe scrutine pe același buletin, revotul, trustees t-din-n, autoritatea de înregistrare separată, cvorumul, anularea, certificatele CSCA ale României, scalarea, notificările și testele aplicației; Partea 9, de la 9.29), aplicația refăcută ca produs (3 dec. seara, 9.41), aspectul ei nou (4 dec., 9.47) tema întunecată, cu ștampila „VOTAT” și fontul Atkinson Hyperlegible (4 dec. seara, 9.49) și site-ul refăcut, cu varianta de telefon, tema întunecată și bug-urile reparate (6 dec., 9.52), apoi tema întunecată după Material Design și amprenta de culoare a hash-urilor (6 dec. seara, 9.55) panoul comisiei mai sigur, cu revocarea confirmată și „Copiază” (7 dec., 9.56), și paginile publice verificate pe ecran, cu verdictul corect pe un scrutin încă deschis (7 dec., 9.57), apoi votul electronic ca un canal în plus pe lângă votul la secție, cu lista celor care au votat electronic, și accesibilitatea aplicației (12 dec., 2.22 și 9.58), iar pe 15 decembrie limitarea de rată comună instanțelor, originalitatea cipului (Chip Authentication și Active Authentication), auditul criptografic, APK-ul publicat ca Release și curățenia documentației (9.59). Toate cifrele de aici (teste, tabele, rute) sunt numărate pe codul de acum. Diagramele sunt în `DIAGRAME.md`.
 
 ## Cum să folosești ghidul
 
@@ -16,7 +16,7 @@ Se citește de sus până jos: fiecare parte se sprijină pe cele dinainte. Cuvi
 | de scris capitolul de securitate și evaluare | Părțile 8, 11, 12, 13 |
 | de făcut demonstrația practică | Partea 10 |
 
-Celelalte documente din `docs/` rămân valabile și intră mai adânc în anumite teme: `DIAGRAME.md` (arhitectura, stările, votul, cheia t-din-n, numărarea și schema bazei, ca diagrame), `DOCUMENTATIE.md` (formulele și cifrele, pentru lucrare), `EXPLICATIE.md` (istoria proiectului și fiecare fișier), `explicatii/` (șapte capitole, inclusiv codul explicat linie cu linie), `ANALIZA.md` (ce e bun, ce nu, planul). Ghidul de față le adună într-un singur loc, la zi.
+Celelalte documente din `docs/` intră mai adânc în anumite teme: `DIAGRAME.md` (arhitectura, stările, votul, cheia t-din-n, numărarea și schema bazei, ca diagrame), `DOCUMENTATIE.md` (formulele și cifrele, pentru lucrare), `ANALIZA.md` (ce e bun, ce nu, ce s-a rezolvat, planul) și `AUDIT-CRIPTOGRAFIC.md` (auditul codului criptografic). Ghidul de față le adună într-un singur loc, la zi. (Pe 15 decembrie, `EXPLICATIE.md` și cele șapte capitole din `explicatii/` au fost șterse: spuneau același lucru ca ghidul, în forme mai vechi; se găsesc în istoricul Git.)
 
 ## Cuprins
 
@@ -25,7 +25,7 @@ Celelalte documente din `docs/` rămân valabile și intră mai adânc în anumi
 3. [Tehnologiile, una câte una, și de ce au fost alese](#partea-3-tehnologiile-una-câte-una-și-de-ce-au-fost-alese)
 4. [Harta proiectului: fiecare folder și fiecare fișier](#partea-4-harta-proiectului-fiecare-folder-și-fiecare-fișier)
 5. [Un vot urmărit prin cod, de la deget la rezultat](#partea-5-un-vot-urmărit-prin-cod-de-la-deget-la-rezultat)
-6. [Baza de date: cele douăsprezece tabele](#partea-6-baza-de-date-cele-douăsprezece-tabele)
+6. [Baza de date: cele treisprezece tabele](#partea-6-baza-de-date-cele-treisprezece-tabele)
 7. [API-ul: toate rutele serverului](#partea-7-api-ul-toate-rutele-serverului)
 8. [Securitatea: cine ar putea trișa și ce îl oprește](#partea-8-securitatea-cine-ar-putea-trișa-și-ce-îl-oprește)
 9. [Ce s-a schimbat în ultima etapă (16 nov. – 12 dec. 2026)](#partea-9-ce-s-a-schimbat-în-ultima-etapă-16-nov--12-dec-2026)
@@ -526,7 +526,7 @@ Site-ul nu folosește nicio bibliotecă de componente (Material UI, Bootstrap): 
 | Pachet | Ce face | De ce el |
 | --- | --- | --- |
 | `react-native` 0.86 | React pentru telefon: componentele devin elemente native Android (nu o pagină web). | Același limbaj și aceleași pachete comune ca restul proiectului. |
-| `expo` (SDK 57) | O platformă peste React Native: unelte de build, module gata făcute, aplicația Expo Go pentru teste rapide. | Elimină aproape toată configurarea Android. Modulele native proprii se scriu ca **Expo Modules** (Kotlin). |
+| `expo` (SDK 57) | O platformă peste React Native: unelte de build, module gata făcute. Aplicația se încearcă doar ca APK construit pe GitHub (Expo Go nu mai e folosit din 15 decembrie: n-avea modulele native). | Elimină aproape toată configurarea Android. Modulele native proprii se scriu ca **Expo Modules** (Kotlin). |
 | `expo-router` | Navigarea între ecrane după **structura folderelor**: fișierul `src/app/scrutin/[id]/vot.tsx` devine ecranul `/scrutin/<id>/vot`. | Același model ca rutele web; ecranele se găsesc ușor. |
 | `expo-camera` | Camera, pentru fotografierea zonei MRZ. | Modulul oficial Expo. |
 | `expo-secure-store` | Stocare **criptată** pe telefon (cu o cheie din Android Keystore) pentru profil, credential și chitanța votului. | Cheia secretă a credentialului și datele de pe buletin nu trebuie să stea în clar. |
@@ -626,10 +626,10 @@ Pentru că toate pachetele se compilează din `src/` în `dist/`, importurile di
 | `docker-compose.yml` | Cele patru containere ale demo-ului: `db` (PostgreSQL 16), `backend`, `web` (nginx cu site-ul) și `proxy` (Caddy, HTTPS). Partea 10.5. |
 | `README.md` | Prezentarea proiectului, structura, pornirea rapidă, Supabase. |
 | `infra/Caddyfile` | Configurarea lui Caddy: certificat local pentru `localhost`, `/api/*` trimis la server (fără prefix), restul la site. Pentru un domeniu real se schimbă adresa și se scoate `tls internal`. |
-| `.github/workflows/ci.yml` | La fiecare `git push`: instalare, lint, verificarea formatării, toate testele (cu un PostgreSQL pornit ca serviciu), build, `npm audit`; separat, tipurile aplicației mobile și împachetarea ei pentru Android. |
-| `.github/workflows/android-apk.yml` | Construiește APK-ul Android pe serverele GitHub (care au Android SDK) și îl pune în `apk/`. Rulează doar la cerere (Actions → Run workflow), opțional cu adresa unui server real. |
+| `.github/workflows/ci.yml` | La fiecare `git push`: instalare, lint, verificarea formatării, toate testele (cu un PostgreSQL pornit ca serviciu), build; separat, `npm run audit:check` (pică la orice problemă gravă nemotivată în dependențe, și la aplicația mobilă), separat, tipurile aplicației mobile și împachetarea ei pentru Android. |
+| `.github/workflows/android-apk.yml` | Construiește APK-ul Android pe serverele GitHub (care au Android SDK) la fiecare push care schimbă aplicația sau pachetele comune (și la cerere) și îl publică în Release-ul `apk`: link-ul fix `…/releases/download/apk/vot-verificabil.apk` se deschide direct de pe telefon. APK-ul nu mai stă în repo (fiecare versiune adăuga ~67 MB în istoricul Git). |
 | `.github/workflows/android-emulator.yml` | Construiește aplicația ca release (pentru x86_64), o pornește pe un emulator Android și păstrează jurnalul (logcat), jurnalul închiderilor și o captură de ecran (artifactul `emulator`). Rulează singur la fiecare schimbare din `apps/mobile` sau `packages`, și la cerere; pică dacă aplicația nu mai rulează după 30 de secunde. |
-| `apk/vot-verificabil.apk` | Aplicația de instalat pe telefon, construită de workflow-ul de mai sus. Fără adresă de server, folosește serverul integrat. |
+| `scripts/audit-check.mjs` | `npm audit` pe proiect și pe aplicația mobilă; pică la orice problemă gravă (high, critical) din dependențele de producție, în afară de excepțiile scrise în el, fiecare cu motivul și o dată-limită (`npm run audit:check`). |
 
 ## 4.3 `packages/crypto`: matematica
 
@@ -695,6 +695,7 @@ Tot ce au în comun clienții (site, telefon, CLI-uri) cu serverul: forma cereri
 | `src/identity/mrz.ts` | Parserul MRZ (TD1, TD2, TD3): curăță textul OCR, corectează confuziile (O/0, I/1, „«”), verifică toate cifrele de control, reconstituie CNP-ul, spune dacă actul e expirat. |
 | `src/identity/mrz-build.ts` | Construiește MRZ-uri de test (TD1 pentru CEI, TD2 pentru buletinul vechi). |
 | `src/identity/dg1.ts` | DG1 de pe cip: extrage MRZ-ul din structura binară `61 { 5F1F <MRZ> }` și invers; conversii base64. |
+| `src/identity/chip.ts` | Originalitatea cipului, pe înțeles: `chipSummary` (din ce a aflat telefonul la citire) și `chipCheckLabel` (ce a confirmat serverul). |
 | `src/voter.ts` | **Pașii alegătorului**, comuni telefonului, simulatorului și testelor: `electionParams` (cu împărțirea pe scrutine), `authenticate`, `prepareBallot` (o alegere sau câte una per scrutin), `submitBallot`, `recoverReceipt` (chitanța pierdută, de pe board), `verifyOwnBallot` (caută codul, verifică local și spune dacă votul a fost înlocuit de unul ulterior). |
 | `src/format.ts` | Etichete și formatări comune site-ului și telefonului: numele stărilor, metodelor, nivelurilor și rolurilor, „Vot alb”, date în română (scurte pentru ecrane, cu anul pentru documente: `formatFullDateTime`), hash-uri scurtate, procente, `plural` („1 cheie”, „2 chei”, „20 de chei”), `decimal` și procentele cu virgulă („58,2%”), durate („2 zile și 3 ore”, „21 de ore”), poziția față de intervalul scrutinului (`intervalPhase`). |
 | `src/contests.ts` | Scrutinele de pe buletin: `contestGroups` (opțiunile grupate), `contestSizes`, `contestsInput` (cererea comisiei: `candidates` sau `contests`), `buildBallot` (ID-urile și pozițiile opțiunilor, votul alb la finalul fiecărui scrutin), comune serverului și simulatorului. |
@@ -743,6 +744,7 @@ NestJS + PostgreSQL. Un folder per modul (o „responsabilitate”). Fiecare mod
 | `migrations/008_revote.sql` | `elections.allow_revote`, `ballots.round`, unicitatea pe (scrutin, credential, rundă) și trigger-ul care permite runda 2 doar cu revot și doar în ordine. |
 | `migrations/009_threshold.sql` | `elections.threshold` și coloanele t-din-n ale trustees (angajamente, părți, confirmare, cheia de verificare). |
 | `migrations/010_registrar.sql` | `elections.registrar_pubkey` și `registrations.registrar_signature`. |
+| `migrations/011_rate_limits.sql` | Tabela `rate_limits`: contoarele limitării stricte de rată, comune tuturor instanțelor serverului. |
 | `sql/schema.sql` | **Toată schema într-un singur script**, de lipit în SQL Editor-ul din Supabase: `schema_migrations`, apoi migrările în ordine, notate ca aplicate, totul într-o tranzacție. Generat, nu scris de mână (9.25). |
 | `src/db/database.service.ts` | Grupul de conexiuni (`pg.Pool`, implicit maximum 20, `DATABASE_POOL_MAX`), `query` și `transaction` (BEGIN, COMMIT sau ROLLBACK la eroare), `isUniqueViolation` (recunoaște eroarea PostgreSQL 23505). Ascultă erorile conexiunilor (cele libere din bazin și cea a tranzacției în curs), ca o conexiune căzută să nu oprească procesul (9.26). |
 | `src/db/pg-options.ts` | Opțiunile conexiunii: SSL pornit automat pentru orice server care nu e local, `DATABASE_SSL=on/off`; **certificatul verificat**: la Supabase singur, cu CA-ul din `certs/`, la alți furnizori cu `DATABASE_CA` (PEM sau calea fișierului), `off` doar explicit; `DATABASE_PASSWORD`, mesaje clare pentru adrese copiate greșit, `poolSize`, numele `evoting-backend` în lista conexiunilor. |
@@ -759,7 +761,7 @@ NestJS + PostgreSQL. Un folder per modul (o „responsabilitate”). Fiecare mod
 | Fișier | Ce face |
 | --- | --- |
 | `src/common/security.ts` | Token-uri aleatoare, SHA-256, `safeEqual` (comparație în **timp constant**: durata nu depinde de câte caractere se potrivesc, deci un atacator nu poate ghici token-ul literă cu literă după timpul de răspuns), extragerea token-ului din `Authorization: Bearer`, sesiunile alegătorilor semnate cu HMAC (`signSession`, `verifySession`). |
-| `src/common/throttle.ts` | Limita **strictă** pentru rutele sensibile (implicit 30 de cereri pe minut per IP, `SENSITIVE_RATE_LIMIT`). |
+| `src/common/throttle.ts` | Limitarea de rată în două trepte: generală (600 de cereri pe minut per IP, în memorie) și **strictă** pentru rutele marcate `@Sensitive()` (implicit 30 pe minut, `SENSITIVE_RATE_LIMIT`), cu contoarele în PostgreSQL (`RateLimitStorage`, tabela `rate_limits`): comune mai multor instanțe și păstrate la repornire. |
 | `src/common/validate.ts` | Verificarea datelor primite: text obligatoriu și cu lungime maximă, dată validă, obiect, listă cu număr minim și maxim de elemente. Orice abatere → `400 Bad Request` cu un mesaj clar. |
 
 **Modulele**
@@ -783,18 +785,21 @@ NestJS + PostgreSQL. Un folder per modul (o „responsabilitate”). Fiecare mod
 | `src/nfc/passive-auth.ts` | **Passive Authentication**: SOD → CMS → LDSSecurityObject, hash-ul DG1, atributele semnate, semnătura Document Signer-ului (ECDSA, RSA, RSA-PSS, prin OpenSSL), lanțul până la un CSCA de încredere și perioadele de valabilitate. |
 | `src/nfc/passive-auth.service.ts` | Încarcă la pornire certificatele CSCA ale României din `csca/` și pe cele din `CSCA_DIR` și oferă verificarea celorlalte module. |
 | `src/nfc/master-list.ts`, `master-list-cli.ts` | **CSCA Master List** (ICAO 9303-12): citirea listei, verificarea semnăturii ei până la o rădăcină dată (conținut, `messageDigest`, `contentType`, semnătura, semnatarul emis de rădăcină), certificatele unei țări; `npm run csca` le scrie, valabile, în `csca/`. |
-| `src/nfc/test-pki.ts`, `test-pki-cli.ts` | Un PKI „de laborator” (un CSCA, un Document Signer) și **cipuri simulate** (DG1 + SOD semnat), pentru teste, simulator și demo. Comanda `npm run test-pki`. |
+| `src/nfc/test-pki.ts`, `test-pki-cli.ts` | Un PKI „de laborator” (un CSCA, un Document Signer) și **cipuri simulate** (DG1 + SOD semnat; `createTestChipWithKeys`: și DG14, DG15 și semnătura Active Authentication), pentru teste, simulator și demo. Comanda `npm run test-pki`. |
+| `src/nfc/chip-auth.ts` | Protecția anti-clonare: citirea DG14 și DG15 și verificarea **Active Authentication** (semnătura cipului peste provocare: ECDSA „plain” sau RSA cu ISO/IEC 9796-2). |
 | `src/system/system.controller.ts` | `/health` (pentru Docker și monitorizare): verifică și baza de date (`SELECT 1`); 503 dacă nu răspunde în 5 s. |
 
-**Testele serverului** (61: 46 pe PostgreSQL real, 15 fără bază)
+**Testele serverului** (71: 49 pe PostgreSQL real, 22 fără bază)
 
 | Fișier | Ce face |
 | --- | --- |
 | `test/helpers.ts` | Baza de test (o **golește** la fiecare suită!), pornirea serverului pe un port liber, clienți cu și fără token, datele unui scrutin de test. |
 | `test/election-flow.e2e.test.ts` | 17 teste: tot fluxul, de la creare la verificarea publică, cu toate încercările de fraudă (și chitanța recuperată după credential, rezultatul care nu se mai poate modifica din SQL). |
 | `test/interval.e2e.test.ts` | 5 teste: vot înainte de deschidere, scrutin cu închiderea în trecut, voturi simultane cu ore crescătoare, ceasuri diferite, închiderea automată. |
-| `test/commission.e2e.test.ts` | 6 teste: membrii și rolurile, modificarea și ștergerea, votul alb, scoaterea din lista de eligibili, scrutinul „doar NFC”, cvorumul și anularea (și trigger-ul stării finale). |
-| `test/rate-limit.e2e.test.ts` | 3 teste: ghicirea token-ului oprită cu 429, rutele publice neafectate, `/health` (și baza). |
+| `test/commission.e2e.test.ts` | 8 teste: membrii și rolurile, modificarea și ștergerea, votul alb, scoaterea din lista de eligibili, scrutinul „doar NFC”, cipul original (semnătura lui verificată, copia refuzată), cvorumul și anularea (și trigger-ul stării finale). |
+| `test/rate-limit.e2e.test.ts` | 5 teste: ghicirea token-ului oprită cu 429, rutele publice neafectate, `/health` (și baza), blocarea păstrată după repornire și văzută de altă instanță, două instanțe care împart aceeași limită. |
+| `test/config.test.ts` | 3 teste, fără bază: în producție, `SESSION_SECRET` și `CORS_ORIGINS` sunt obligatorii. |
+| `test/chip-auth.test.ts` | 4 teste, fără bază: Active Authentication cu ECDSA și cu RSA (ISO 9796-2), o cheie de necitit, DG14. |
 | `test/database.e2e.test.ts` | 6 teste, „ca în producție”: `schema.sql` creează exact schema migrărilor; trei migrări pornite deodată; conexiuni libere tăiate de server; o tranzacție tăiată în plină desfășurare; înregistrări simultane (aceeași persoană de pe două telefoane); o parolă cu caractere speciale dată prin `DATABASE_PASSWORD`. |
 | `test/cli.e2e.test.ts` | 2 teste lungi: CLI-urile reale, ca procese separate (keygen cu cheie criptată și necriptată, decrypt, verificare online și offline, pe un fir și pe două, un fișier Benaloh incomplet → codul 2); t-din-n cu CLI-ul (keygen, share, confirm, decriptare de 2 din 3, verificare). |
 | `test/advanced.e2e.test.ts` | 6 teste: două scrutine pe buletin (și modificarea lor), revotul (refuzat fără setare și de trigger, permis cu ea), t-din-n cu o contestație întemeiată și decriptarea de 2 din 3, autoritatea de înregistrare (un credential inserat direct în bază nu votează și e prins de verificator), urna și autoritatea rulate separat, validarea pe fire și pachetul de audit în flux. |
@@ -892,7 +897,6 @@ Expo SDK 57 + React Native + Expo Router, plus două module native Kotlin.
 | `plugins/with-cleartext-lan.js` | Plugin Expo: permite HTTP necriptat în build-ul release (Android îl blochează implicit), pentru un server pe calculatorul din aceeași rețea Wi-Fi; aplicația îl acceptă doar pe adrese locale (`checkServerUrl`). |
 | `assets/` | Iconița (urna cu buletinul bifat), iconița adaptivă Android (fundal, desen, varianta monocromă), `logo.png` (în aplicație), `splash-icon.png`, favicon-ul pentru web; `fonts/`: Atkinson Hyperlegible Next (cinci greutăți) și Mono (două), cu licența OFL. |
 | `scripts/iconite.py` | Desenează toate imaginile din `assets/` (Python cu Pillow: `python scripts/iconite.py`), de patru ori mai mari, micșorate apoi, ca marginile să fie netede. |
-| `AGENTS.md` | Indicații pentru asistenții de programare (comenzile Expo, regulile proiectului). |
 | `README.md` | Comenzile și structura. |
 
 **Modulele native**
@@ -902,7 +906,7 @@ Expo SDK 57 + React Native + Expo Router, plus două module native Kotlin.
 | `modules/evoting-nfc/expo-module.config.json` | Declară modulul pentru Expo (autolinking). |
 | `modules/evoting-nfc/android/build.gradle` | Dependențele Kotlin: JMRTD, SCUBA, BouncyCastle. |
 | `modules/evoting-nfc/android/src/main/AndroidManifest.xml` | Permisiunea NFC. |
-| `modules/evoting-nfc/.../EvotingNfcModule.kt` | Citirea CEI: `isSupported`, `isEnabled`, `readDocument(can)` (modul cititor NFC → IsoDep → PACE cu CAN-ul → DG1 și SOD, întoarse în base64), `cancel`. Nu încearcă niciodată PIN-ul. |
+| `modules/evoting-nfc/.../EvotingNfcModule.kt` | Citirea CEI: `isSupported`, `isEnabled`, `readDocument(can)` (modul cititor NFC → IsoDep → PACE cu CAN-ul → DG1 și SOD, întoarse în base64, apoi Active Authentication dacă cipul are DG15 și Chip Authentication dacă are DG14, cu rezultatul în `chip`), `cancel`. Nu încearcă niciodată PIN-ul. |
 | `modules/evoting-ocr/...` | La fel, pentru OCR: `recognizeText(uri)` cu ML Kit, local, întoarce textul brut. |
 
 **Codul**
@@ -923,7 +927,7 @@ Expo SDK 57 + React Native + Expo Router, plus două module native Kotlin.
 | `src/app/masuratori.tsx` | **Măsurătorile pe telefon**: criptarea, verificarea și auditul unui buletin, de 10/20/50 de ori, pe o cheie de test locală; mediana, p95, maximul; rezultatul copiat ca JSON. |
 | `src/components/ui/` | `Screen` (derulabil, cu butoanele principale fixate jos), `Card`, `Button` și `LinkButton`, `Tag` și `StatusTag` (starea ca punct colorat), `Notice`, `Field`, `Typography` (scara tipografică: `Display`, `H1`, `H2`, `P`), `Text` și `TextInput` (fontul aplicației, cu fișierul potrivit greutății), `CheckMark` (bifa desenată), `Segmented` (alegerea aspectului), `Loading`, `Icon` (iconițele filelor, desenate din forme simple), `Layout.tsx` (`Section`, `Row`, `SwitchRow`, `Details` pentru „Detalii tehnice”, `Footer`, `Step`, `Chevron`), `Motion.tsx` (mișcarea: `FadeIn`, apăsarea butoanelor și a cardurilor, `Meter` pentru bare, `PulseDot`; toate se opresc la „mai puține animații”), `tones.ts`, `index.ts`. |
 | `src/components/election/` | `ElectionCard` și `VoteNowCard` (scrutinul în listă; cel de votat acum, evidențiat), `ProgressSteps` (înscriere → vot → verificare), `PrimaryAction` (`actionPlan`: ce poate face alegătorul acum, ca funcție testabilă), `CandidateList`, `ResultCard` (barele se umplu pe rând), `Turnout` (participarea ca bară, cu linia cvorumului), `Reminders`. |
-| `src/components/identity/` | `IdentityCard` (buletinul desenat ca un card, cu CNP-ul ascuns), `MrzSummary` (datele citite și fiecare cifră de control), `KeyValueRow`. |
+| `src/components/identity/` | `IdentityCard` (buletinul desenat ca un card, cu CNP-ul ascuns), `ChipStatus` (cipul original sau nu, cu detaliile tehnice: grupurile de date, PACE, Chip Authentication, Active Authentication), `MrzSummary` (datele citite și fiecare cifră de control), `KeyValueRow`. |
 | `src/components/vote/` | `CandidateOption.tsx` (`BallotSheet`: buletinul ca pe hârtie; `CandidateOption`: o căsuță, cu ștampila când e aleasă; `ChosenOption`: căsuța ștampilată la verificare), `Stamp` (ștampila „VOTAT”: tuș, chenar dublu, goluri de cerneală, apăsarea), `BallotReview` (verificarea alegerii, criptarea în curs, detaliile tehnice ascunse implicit), `CipherPreview` („Ce primește serverul”: începutul criptotextelor reale), `VoteSuccess` („Ai votat!”: ștampila mare și vibrația), `VerifiedSteps` (verificarea automată, pas cu pas), `Ticket` (chitanța ca un bon), `BenalohAudit`. |
 | `src/lib/profile.tsx` | **Profilul**: `Identity` (nume, CNP, document, cum a fost citit, datele de pe cip), `registerWithProfile` (înscrierea la un scrutin, cu o pereche de chei nouă), `NeedsChipError`, starea blocării. |
 | `src/lib/lock.tsx` | **Blocarea** (`expo-local-authentication`): ce metode are telefonul, dialogul sistemului (biometrie „weak”, ca fața să apară unde Android o oferă aplicațiilor, cu PIN-ul ca rezervă), ecranul de blocare la pornire și după un minut în fundal, confirmarea trimiterii votului. |
@@ -933,7 +937,7 @@ Expo SDK 57 + React Native + Expo Router, plus două module native Kotlin.
 | `src/lib/election-view.ts`, `errors.ts`, `pending-identity.ts` | Timpul spus pe înțeles („Se închide peste 4 zile”) și gruparea scrutinelor; erorile serverului pe înțeles; buletinul citit, ținut în memorie până la confirmare. |
 | `src/lib/theme.tsx` | **Aspectul**: paletele de zi și de noapte, `ThemeProvider` (automat după telefon sau ales în Profil, păstrat), `useTheme`, `makeStyles` (stilurile unei componente pentru paleta curentă, create o dată per paletă), fontul (`fontFiles`, `fontFamilyFor`). |
 | `src/lib/crash.tsx` | Ecranul de eroare (`CrashScreen`, la rădăcină) și handler-ul global (`installCrashHandler`): o eroare neprinsă apare pe ecran, cu mesajul și „Încearcă din nou”, în loc să închidă aplicația. |
-| `src/lib/polyfills.ts`, `native.ts`, `notifications.ts`, `format.ts`, `useAsync.ts`, `useNow.ts` | Numerele aleatoare în Hermes (și pornirea handler-ului de erori), modulele native (lipsesc în Expo Go și pe web), amintirile locale (`expo-notifications`), formatările comune, hook-ul de încărcare și ora curentă actualizată la 30 s (timpul rămas scade singur). |
+| `src/lib/polyfills.ts`, `native.ts`, `notifications.ts`, `format.ts`, `useAsync.ts`, `useNow.ts` | Numerele aleatoare în Hermes (și pornirea handler-ului de erori), modulele native (lipsesc pe web și în teste), amintirile locale (`expo-notifications`), formatările comune, hook-ul de încărcare și ora curentă actualizată la 30 s (timpul rămas scade singur). |
 | `src/api/config.ts` | Serverul ales: setarea din aplicație, apoi `EXPO_PUBLIC_API_URL`, altfel cel integrat; `checkServerUrl` (HTTPS, sau HTTP doar pe adrese din rețeaua locală), `checkServerHealth`. |
 | `src/api/index.ts` | Clientul HTTP spre serverul ales sau serverul integrat (datele în `local-server.ts`, înscrierea deschisă, uneltele demonstrative `demoTools`). |
 | `test/components.test.tsx` | 15 teste (jest-expo, React Native Testing Library, pe serverul integrat): vezi 11.4.1. |
@@ -977,13 +981,11 @@ Expo SDK 57 + React Native + Expo Router, plus două module native Kotlin.
 
 | Fișier | Ce conține |
 | --- | --- |
-| `README.md` | Indexul documentației. |
 | `GHID-COMPLET.md` | Acest ghid. |
 | `DIAGRAME.md` | Diagramele Mermaid: arhitectura, stările scrutinului, votul, cheia t-din-n, numărarea și verificarea, schema bazei. |
 | `DOCUMENTATIE.md` | Documentația tehnică, pentru lucrare: formulele, pașii, modelul de amenințare, rezultatele măsurate. |
-| `EXPLICATIE.md` | Ce s-a construit, în ordinea construirii, și fiecare fișier; un vot urmărit prin sistem; testul cu buletinul real. |
 | `ANALIZA.md` | Ce e bun, ce nu, ce s-a rezolvat și planul pe etape. |
-| `explicatii/` | Șapte capitole de la zero: conceptele, tehnologiile, cererile HTTP, codul linie cu linie, harta fișierelor, performanța și testele, glosarul. |
+| `AUDIT-CRIPTOGRAFIC.md` | Auditul codului criptografic (15 decembrie): ce s-a verificat, ce s-a găsit și ce s-a reparat. |
 | `evaluare/simulare-*.json` | Rapoartele simulărilor cu 100, 1.000 și 10.000 de alegători. |
 | `evaluare/verificare-paralela-18-nov.json` | Verificarea aceluiași pachet de 1.000 de buletine pe 1, 2, 4, 8 și 16 fire (mediana a trei rulări, plus rulările brute). |
 | `evaluare/supabase-02-dec.json` | Scrutinul simulat cu baza pe Supabase (40 de alegători), înainte și după reducerea drumurilor până la bază (9.27). |
@@ -1146,9 +1148,9 @@ Fiecare problemă are un loc exact („buletinul #42: Hash-ul anterior nu coresp
 
 ---
 
-# Partea 6. Baza de date: cele douăsprezece tabele
+# Partea 6. Baza de date: cele treisprezece tabele
 
-Baza de date e **PostgreSQL** (local în Docker sau online pe Supabase). Tabelele se creează automat la pornirea serverului, din fișierele `apps/backend/migrations/*.sql` (de la `001_init.sql` la `010_registrar.sql`), aplicate în ordine și o singură dată (`src/db/migrate.ts` ține evidența în tabela tehnică `schema_migrations`). Aceeași schemă, într-un singur fișier de lipit în SQL Editor-ul din Supabase, e `apps/backend/sql/schema.sql` (generat din migrări, vezi 9.25). Pe toate tabelele e pornit **Row Level Security** fără reguli (migrările 002 și 003), ca pe Supabase datele să nu fie accesibile prin API-ul public al platformei.
+Baza de date e **PostgreSQL** (local în Docker sau online pe Supabase). Tabelele se creează automat la pornirea serverului, din fișierele `apps/backend/migrations/*.sql` (de la `001_init.sql` la `011_rate_limits.sql`), aplicate în ordine și o singură dată (`src/db/migrate.ts` ține evidența în tabela tehnică `schema_migrations`). Aceeași schemă, într-un singur fișier de lipit în SQL Editor-ul din Supabase, e `apps/backend/sql/schema.sql` (generat din migrări, vezi 9.25). Pe toate tabelele e pornit **Row Level Security** fără reguli (migrările 002 și 003), ca pe Supabase datele să nu fie accesibile prin API-ul public al platformei.
 
 Câteva cuvinte SQL folosite mai jos: **PK** (*primary key*, cheia primară: identifică unic un rând), **FK** (*foreign key*: valoarea trebuie să existe în altă tabelă), **UNIQUE** (nu pot exista două rânduri cu aceeași valoare), **CHECK** (o condiție pe care orice rând trebuie s-o respecte), **jsonb** (o coloană cu un obiect JSON).
 
@@ -1166,6 +1168,7 @@ Câteva cuvinte SQL folosite mai jos: **PK** (*primary key*, cheia primară: ide
 | `audit_log` | ID, scrutinul (gol pentru acțiunile fără scrutin), actorul (`comisie:Maria Pop`, `trustee:…-t1`, `alegător`, `server`), acțiunea, detaliile (jsonb), ora | fără CNP-uri și fără HMAC-uri | toți |
 | `commission_members` | ID, nume, rol (`comisie`/`observator`), `token_hash`, data creării, data revocării | `token_hash` unic; rândul nu se șterge la revocare | comisia |
 | `auth_challenges` | ID, scrutinul, credentialul, nonce-ul, expirarea | se șterg la folosire, la expirare și la ștergerea scrutinului (`ON DELETE CASCADE`) | serverul, la autentificare |
+| `rate_limits` | contoarele limitării stricte de rată: cheia (SHA-256 al rutei și al adresei IP, nu adresa), treapta, numărul de cereri, sfârșitul ferestrei, blocarea | PK `(key, throttler)`; o singură instrucțiune atomică pe cerere; cele expirate se șterg la 10 minute (migrarea 011) | serverul, pe rutele sensibile |
 
 Diagrama tabelelor și a legăturilor dintre ele e în `DIAGRAME.md` (6).
 
@@ -1335,7 +1338,7 @@ Constrângerea și cumpărarea voturilor (revotul, 2.19, le îngreunează, dar n
 
 ---
 
-# Partea 9. Ce s-a schimbat în ultima etapă (16 nov. – 12 dec. 2026)
+# Partea 9. Ce s-a schimbat în ultima etapă (16 nov. – 15 dec. 2026)
 
 Pe 16 noiembrie codul a fost **reorganizat** fără să i se schimbe comportamentul (fișiere mari împărțite pe module, documentația mutată în `docs/`, analiza scrisă în `ANALIZA.md`). Analiza a găsit 30 de puncte slabe. Etapa următoare a rezolvat o mare parte din ele. Pentru fiecare: problema, soluția, unde e în cod și testul care o dovedește.
 
@@ -1704,7 +1707,7 @@ Autorul a cerut un mod întunecat și „să fie frumoasă aplicația”, cu ghi
 - **Chitanța ca un bon.** Codul de urmărire stă pe o foaie cu crestături și linie punctată, la „Ai votat!” și în „Voturile mele”.
 - **Mai puțin decor.** Am renunțat la etichetele cu majuscule, la „·” între informații și la „→” din butoane. Starea scrutinului e un punct colorat cu un cuvânt. Scrutinele din ecranul principal stau pe câte o foaie, cu linii între ele. Titlurile sunt mari și strânse, iar textul e mai mare (16) și aerisit. Bifele și săgețile sunt desenate, pentru că fontul nu are semnele ✓ și →. Apariția în cascadă a dispărut de pe ecranul de bun venit și din listă. Mișcarea rămâne doar unde răspunde unei acțiuni (ștampila, pașii verificării) și la punctul care pulsează pe scrutinul de votat acum.
 
-## 9.50 Încercarea pe telefon fără APK (Expo Go)
+## 9.50 Încercarea pe telefon fără APK (Expo Go, renunțat pe 15 decembrie)
 
 Autorul a cerut să nu se mai construiască APK-ul la fiecare modificare, ci încercarea mai rapidă, cu Expo:
 
@@ -1804,6 +1807,40 @@ Autorul s-a pregătit pentru două întrebări probabile la susținere: „De ce
 
 Testele: de la 214 la **225**. API 43: lista celor care au votat electronic pe serverul integrat (refuzată cu votul deschis și la un scrutin anulat; liniile din fișier; jurnalul fără CNP-uri) și `parseCnpRows`. Server 61: aceeași listă pe PostgreSQL (409 cu votul deschis, 403 pentru observator, 401 fără token, liniile, jurnalul, și după rezultat). Site 25: cardul apare doar după închidere, arată rândurile și descarcă CSV-ul. Aplicație 23: `accessibility.test.tsx` (5) și `crash.test.tsx` (3).
 
+## 9.59 Runda din 15 decembrie: ce rămăsese din analiză, auditul și curățenia
+
+Punctele rămase din `ANALIZA.md` §5, pe rând.
+
+- **Limitarea de rată comună mai multor instanțe (13).** Rutele sensibile (`@Sensitive()`: token-ul comisiei, autentificarea, înregistrarea, token-urile trustees) au acum o treaptă strictă cu contoarele în PostgreSQL (tabela `rate_limits`, migrarea 011). Fereastra e fixă, iar contorul se actualizează printr-o singură instrucțiune atomică pe cerere. Limita generală (600 pe minut) a rămas în memorie, ca să nu adauge un drum până la bază la fiecare cerere. Dacă baza nu răspunde, contorul strict se ține temporar în memorie. Două teste noi: blocarea rămâne după repornire și o vede și altă instanță, iar două instanțe împart aceeași limită.
+- **Configurarea de producție.** Cu `NODE_ENV=production`, serverul nu mai pornește fără `SESSION_SECRET` (în afară de autoritatea de înregistrare, care nu are sesiuni) și fără `CORS_ORIGINS`. Înainte doar avertiza. Docker Compose cere `SESSION_SECRET` în `.env`.
+- **Cipul original: Chip Authentication și Active Authentication (18).** După DG1 și SOD, modulul NFC află din SOD ce grupuri de date are cipul:
+  - cu **DG15**, face **Active Authentication**: cipul semnează 8 octeți aleatori cu cheia lui privată, iar serverul verifică semnătura (ECDSA „plain” sau RSA cu ISO/IEC 9796-2, `nfc/chip-auth.ts`), cu cheia din DG15 verificată în SOD. O semnătură greșită oprește înscrierea: datele sunt copiate pe alt cip;
+  - cu **DG14**, face **Chip Authentication**: schimbă cheile canalului cu cheia statică a cipului (JMRTD `doEACCA`), apoi citește direct începutul DG1 pe canalul nou și îl compară. Doar cipul original are cheia privată care dă cheile noi. Protocolul e nerepudiabil prin construcție, deci serverul primește doar rezultatul și verifică faptul că DG14 e semnat de stat.
+
+  Un eșec aici nu oprește citirea. Aplicația arată „Cip original”, „Cipul nu oferă verificarea” sau „nu s-a putut verifica”, cu detaliile tehnice (`ChipStatus`). Serverul notează în jurnal cum s-a dovedit (`chip`) și întoarce `chipCheck` la înscriere. Profilurile citite înainte nu au aceste date și merg ca înainte.
+- **Testul cu buletinul real (din `EXPLICATIE.md`, Partea IV, ștearsă).** La prima citire a CEI-ului autorului, modulul a deschis PACE cu CAN-ul și a citit DG1 și SOD. Serverul integrat a scos din DG1 un CNP valid, cu data nașterii la fel ca în MRZ. Deci CNP-ul e în MRZ-ul din DG1. Refuzul de atunci („CNP-ul nu figurează în lista alegătorilor eligibili”) era corect: lista de test conținea doar CNP-uri fictive. Ce grupuri de date are CEI-ul (DG14, DG15) se vede acum direct în aplicație, la „Detalii tehnice despre cip”.
+- **Dependențele (28).**
+  - `npm audit fix` țintit în aplicația mobilă: `cross-spawn` (critică), `node-forge`, `ws`, `terser` și `zod` în limitele versiunilor existente. Varianta completă muta `expo-modules-core` și strica testele.
+  - Au rămas două probleme grave, reparate doar în Expo SDK 58: `decode-uri-component` din `expo-router` (o adresă profundă malformată poate bloca aplicația) și `zod` din `@expo/cli` (unealta de build, nu ajunge în APK).
+  - `scripts/audit-check.mjs` rulează în CI și pică la orice problemă gravă nouă. Cele două de mai sus sunt excepții scrise, cu motivul și data-limită 31 martie 2027.
+  - Planul de actualizare (SDK 58, după susținere) e în `ANALIZA.md`.
+- **Fără Expo Go (29).** Aplicația se încearcă doar ca APK. GitHub îl construiește singur la fiecare schimbare a aplicației și îl publică în Release-ul `apk`, cu un link fix (10.8). APK-ul nu mai stă în repo. `npm test` și `npm run typecheck` din `apps/mobile` construiesc întâi pachetele comune, deci capcana „pachete neconstruite” a dispărut.
+- **Auditul codului criptografic (20).** E în `docs/AUDIT-CRIPTOGRAFIC.md`. S-au reparat trei lucruri:
+  - la revot, un buletin vechi pus din nou în registru de un server necinstit trecea de verificatorul public. Acum verificatorul cere criptotexte diferite în fiecare intrare, iar serverul refuză același buletin trimis de două ori;
+  - semnăturile Ed25519 se verifică strict, după RFC 8032;
+  - cheile de credential trebuie să fie în subgrupul de ordin prim.
+
+  Auditul e intern: unul extern rămâne recomandat.
+- **Curățenia.**
+  - S-au șters `docs/EXPLICATIE.md`, cele șapte capitole din `docs/explicatii/` și `docs/README.md` (repetau ghidul de față, în forme mai vechi), plus `apps/mobile/AGENTS.md` (rămas din șablonul Expo).
+  - Pe GitHub s-au șters branch-urile vechi, deja incluse în master.
+  - APK-ul a ieșit din repo.
+
+Testele: de la 225 la **242**.
+- **Criptografie 76:** buletinul vechi pus din nou, semnătura care nu se poate rescrie, cheile cu componentă de ordin mic.
+- **API 47:** originalitatea cipului pe înțeles, serverul integrat.
+- **Server 71:** limitarea comună (2), configurarea de producție (3), Active Authentication (4), cipul original pe PostgreSQL (1).
+
 ---
 
 # Partea 10. Cum pornești și folosești totul, pas cu pas
@@ -1815,7 +1852,7 @@ Comenzile sunt scrise pentru un terminal Bash (Git Bash pe Windows, sau Linux/ma
 1. **Node.js 22** (sau mai nou): de pe nodejs.org. Verifici cu `node -v`.
 2. **Git**: de pe git-scm.com (pe Windows vine și cu Git Bash).
 3. **Docker Desktop**: pentru baza de date de test și pentru sistemul complet. Pe Windows trebuie **pornit** (iconița cu balena) înainte de orice comandă `docker`.
-4. Opțional, pentru telefon: aplicația **Expo Go** din Google Play; pentru NFC și OCR reale, **Android Studio** (Partea 10.8).
+4. Pentru telefon: un Android cu NFC, pe care instalezi APK-ul construit de GitHub (Partea 10.8). Nu e nevoie de Android Studio.
 
 **Secretele** (cheia HMAC, token-urile) se generează cu `openssl rand -hex 32` sau, dacă nu ai `openssl`, cu Node:
 
@@ -1859,7 +1896,7 @@ Fără nicio configurare, site-ul și aplicația folosesc serverul integrat din 
 
 ```bash
 npm run dev -w @evoting/web                        # site-ul: http://localhost:5173
-cd apps/mobile && npm install && npx expo start    # aplicația: scanezi QR-ul cu Expo Go, sau apeși „w” pentru browser
+# aplicația: APK-ul din Release-ul „apk” de pe GitHub (10.8)
 ```
 
 Un scrutin complet în modul demonstrativ: pe site, **Comisie** → **Intră** (token-ul `demonstratie` e deja completat) → **Scrutin nou** → „Trustees își generează cheile” → importi câteva CNP-uri (sau folosești scrutinul deschis existent) → **Deschide votul** → „Votează 10 alegători de test” → **Închide votul** → „Trustees decriptează rezultatul” → pe pagina publică, **Verificare publică** → **Verifică tot**.
@@ -1890,10 +1927,10 @@ Un scrutin complet în modul demonstrativ: pe site, **Comisie** → **Intră** (
 | `DATABASE_URL` | da | – | Adresa bazei PostgreSQL (locală sau Supabase). |
 | `CNP_HMAC_KEY` | da | – | Cheia HMAC pentru CNP-uri, cel puțin 32 de octeți în hex. **Dacă o pierzi, lista de eligibili devine inutilizabilă.** |
 | `ADMIN_TOKEN` | da | – | Token-ul „rădăcină” al comisiei, cel puțin 16 caractere. |
-| `SESSION_SECRET` | recomandat | generat la fiecare pornire | Semnează sesiunile alegătorilor; fără el, o repornire anulează sesiunile în curs. |
+| `SESSION_SECRET` | **în producție** | generat la fiecare pornire (doar în dezvoltare) | Semnează sesiunile alegătorilor. Cu `NODE_ENV=production`, serverul nu pornește fără el (în afară de autoritatea de înregistrare). |
 | `CSCA_DIR` | pentru NFC | – | Folderul cu certificatele CSCA de încredere. |
 | `PORT` | nu | 3000 | Portul serverului. |
-| `CORS_ORIGINS` | în producție | toate | Site-urile care au voie să cheme API-ul din browser, separate prin virgulă. |
+| `CORS_ORIGINS` | **în producție** | toate (doar în dezvoltare) | Site-urile care au voie să cheme API-ul din browser, separate prin virgulă. Cu `NODE_ENV=production`, serverul nu pornește fără ea. |
 | `RATE_LIMIT` | nu | `on` | `off` doar pentru simulări de încărcare. |
 | `SENSITIVE_RATE_LIMIT` | nu | 30 | Câte cereri pe minut au voie rutele sensibile, per IP. |
 | `AUTO_CLOSE_INTERVAL_MS` | nu | 60000 | La câte milisecunde verifică serverul închiderea automată (0 = deloc). |
@@ -2010,8 +2047,8 @@ Variabile noi în `apps/backend/.env`: `REGISTRAR_SECRET_KEY` (cheia autorităț
 
 | Variantă | Ce merge | Cum |
 | --- | --- | --- |
-| **Expo Go** (în timpul lucrului) | tot, în afară de cip și OCR (profilul se face de mână); iconița e cea a Expo Go | Pe calculator `cd apps/mobile && npm run dev`; pe telefon, aplicația Expo Go (Magazin Play) scanează codul QR. Telefonul și calculatorul în aceeași rețea Wi-Fi; fiecare modificare apare în câteva secunde, fără reinstalare. |
-| **APK** | tot: profilul cu cipul sau camera, amprenta/fața, votul, verificarea, iconița aplicației | `apk/vot-verificabil.apk`, construit **la cerere** de GitHub Actions (Actions → Android APK → Run workflow); se instalează pe telefon („surse necunoscute” permise). Pornește cu serverul integrat. |
+| **APK-ul de pe GitHub** (singura variantă, din 15 decembrie) | tot: profilul cu cipul sau camera, originalitatea cipului, amprenta/fața, votul, verificarea, iconița aplicației | GitHub îl construiește singur la fiecare push care schimbă aplicația sau pachetele comune (~15 minute; și manual: Actions → Android APK → Run workflow). Pe telefon deschizi `https://github.com/CerneaBogdanAndrei/E-VOTING-Platform/releases/download/apk/vot-verificabil.apk` și îl instalezi („surse necunoscute” permise pentru browser), peste versiunea veche. Pornește cu serverul integrat; serverul real se alege din Profil → Server. |
+| **Emulatorul de pe GitHub** | pornirea aplicației, fără NFC | `android-emulator.yml`: jurnalul (logcat) și o captură de ecran, ca artifact; pică dacă aplicația se închide la pornire. |
 | **Development build** | ca APK-ul, cu reîncărcarea codului de pe calculator | `cd apps/mobile && npx expo run:android` (cere Android Studio și telefonul conectat cu USB, cu „USB debugging”). |
 
 **Prima pornire:** „Începe” → cum îți citim buletinul (cartea electronică prin NFC e recomandată: CAN-ul de pe fața buletinului, apoi telefonul așezat pe buletin) → confirmi datele → activezi blocarea cu amprentă, față sau PIN. Apoi, la un scrutin deschis, **Votează**: înscrierea se face singură.
@@ -2042,7 +2079,7 @@ DATABASE_URL=... node demos/attacks/dist/tamper-board.js --election <ID> --seq 3
 | Browserul avertizează la `https://localhost` | Normal: certificat local. Continui sau instalezi `root.crt` (10.5). |
 | Site-ul de pe `:8080` nu încarcă datele | Nu ai acceptat încă certificatul de pe `https://localhost`. |
 | Telefonul nu vede serverul | Folosește IP-ul calculatorului, aceeași rețea Wi-Fi, portul 3000 permis în firewall. |
-| Expo Go spune „Something went wrong” sau că proiectul e incompatibil | Expo Go din Magazin Play e pentru cel mai nou SDK (58), iar proiectul e pe SDK 57. Dezinstalezi Expo Go, instalezi varianta pentru SDK 57 de pe `https://expo.dev/go?sdkVersion=57&platform=android&device=true` și oprești actualizarea automată a Expo Go în Magazin Play. APK-ul nu are problema asta. |
+| Android refuză instalarea APK-ului nou peste cel vechi | Dezinstalezi întâi aplicația veche (profilul se pierde și se face din nou). |
 | `429 Prea multe încercări` | Limitarea de rată: aștepți un minut. Pentru simulări, `RATE_LIMIT=off`. |
 | `Cheia scrutinului nu e încă publicată` | Nu toți trustees și-au trimis cheia. |
 | `Data închiderii a trecut deja` la deschidere | Modifici intervalul scrutinului (e încă în configurare). |
@@ -2078,29 +2115,29 @@ Ca să se vadă pe proiector cum votul de pe telefon ajunge în panoul comisiei,
 
 # Partea 11. Testele: ce verifică fiecare
 
-Un **test automat** e un mic program care folosește codul proiectului și verifică un rezultat așteptat („buletinul cu două voturi trebuie respins”). Dacă o modificare strică ceva, testul pică. Proiectul are **225 de teste** (177 pentru criptografie, API și server, 25 pentru site, 23 pentru aplicația mobilă), rulate cu `npm test` (aplicația mobilă separat, cu `cd apps/mobile && npm test`) și, la fiecare `git push`, de GitHub Actions.
+Un **test automat** e un mic program care folosește codul proiectului și verifică un rezultat așteptat („buletinul cu două voturi trebuie respins”). Dacă o modificare strică ceva, testul pică. Proiectul are **242 de teste** (194 pentru criptografie, API și server, 25 pentru site, 23 pentru aplicația mobilă), rulate cu `npm test` (aplicația mobilă separat, cu `cd apps/mobile && npm test`) și, la fiecare `git push`, de GitHub Actions.
 
 | Suită | Teste | Rulează pe |
 | --- | --- | --- |
-| `packages/crypto` | 73 | doar matematica, fără server (inclusiv t-din-n, scrutinele multiple, revotul, autoritatea de înregistrare și verificarea pe `worker_threads` reale) |
-| `packages/api` | 43 | parserele de identitate, formatările în română (și amprenta de culoare a hash-urilor), măsurătorile de pe telefon și serverul integrat (și datele păstrate între porniri, cine a votat electronic) |
-| `apps/backend` | 61 | serverul real, pornit pe un PostgreSQL real (46); testele CLI rulează programele ca procese separate; 15 teste fără bază (opțiunile conexiunii, scriptul SQL, `/health`, copia de siguranță, lista CSCA) |
+| `packages/crypto` | 76 | doar matematica, fără server (inclusiv t-din-n, scrutinele multiple, revotul și buletinul vechi pus din nou, autoritatea de înregistrare, semnăturile stricte și verificarea pe `worker_threads` reale) |
+| `packages/api` | 47 | parserele de identitate, originalitatea cipului pe înțeles, formatările în română (și amprenta de culoare a hash-urilor), măsurătorile de pe telefon și serverul integrat (și datele păstrate între porniri, cine a votat electronic) |
+| `apps/backend` | 71 | serverul real, pornit pe un PostgreSQL real (49); testele CLI rulează programele ca procese separate; 22 de teste fără bază (opțiunile conexiunii, configurarea de producție, Active Authentication, scriptul SQL, `/health`, copia de siguranță, lista CSCA) |
 | `apps/web` | 25 | site-ul întreg, cu rutele reale, într-un browser simulat (jsdom), pe serverul integrat |
 | `apps/mobile` | 23 | componentele și logica aplicației (jest-expo, React Native Testing Library), pe serverul integrat, plus accesibilitatea (textul mărit, TalkBack, ajutorul pentru cip) și ecranul de eroare |
 
 Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, îi trimit cereri HTTP adevărate și verifică inclusiv ce a ajuns în baza de date.
 
-## 11.1 `packages/crypto` (73)
+## 11.1 `packages/crypto` (76)
 
 **`encoding.test.ts` (6):** JSON-ul canonic nu depinde de ordinea cheilor; ignoră câmpurile `undefined` și respinge valorile instabile; HMAC-SHA256 respectă vectorul de test oficial RFC 4231; HMAC(CNP) diferă la chei diferite și e același la aceeași cheie; scalarii se codifică reversibil, iar valorile ≥ q sunt respinse; hex-ul de lungime greșită sau cu caractere invalide e respins.
 
 **`elgamal.test.ts` (4):** criptare și decriptare; același vot dă de fiecare dată alt criptotext; suma criptotextelor criptează suma voturilor; baby-step giant-step găsește totaluri mici, inclusiv 0 și maximul.
 
-**`ballot.test.ts` (13):** un buletin corect trece; o opțiune în afara listei e refuzată la criptare; vot 2 → pică dovada 0/1; vot −1 → pică dovada 0/1; două voturi → trec dovezile 0/1, pică dovada sumei; buletin gol → pică dovada sumei; buletin „viclean” +2/−1 → trece suma, pică dovezile 0/1; dovezile refolosite în alt scrutin sunt respinse chiar cu semnătură refăcută; un buletin copiat și semnat de alt credential e respins; o modificare a criptotextului invalidează semnătura; un buletin cu număr greșit de criptotexte sau fără dovezi e respins la formă; semnătura Ed25519 a provocării; provocarea Benaloh confirmă opțiunea și prinde o aplicație care criptează altceva.
+**`ballot.test.ts` (15):** un buletin corect trece; o opțiune în afara listei e refuzată la criptare; vot 2 → pică dovada 0/1; vot −1 → pică dovada 0/1; două voturi → trec dovezile 0/1, pică dovada sumei; buletin gol → pică dovada sumei; buletin „viclean” +2/−1 → trece suma, pică dovezile 0/1; dovezile refolosite în alt scrutin sunt respinse chiar cu semnătură refăcută; un buletin copiat și semnat de alt credential e respins; o modificare a criptotextului invalidează semnătura; un buletin cu număr greșit de criptotexte sau fără dovezi e respins la formă; semnătura Ed25519 a provocării; provocarea Benaloh confirmă opțiunea și prinde o aplicație care criptează altceva.
 
 **`trustee.test.ts` (6):** dovada Schnorr e legată de scrutin și de trustee; o cheie publică invalidă sau o dovadă stricată sunt respinse fără ca programul să cadă; cheia secretă trebuie să corespundă celei publice; decriptarea cere toți trustees și dă totalurile corecte; un trustee care trișează e detectat; agregatul nu se poate decripta fără cheia completă.
 
-**`verifier.test.ts` (18):** un scrutin corect trece toți pașii; un scrutin deschis are agregatul și decriptarea „sărite”, nu „picate”; un buletin modificat e găsit exact; un buletin modificat cu hash-urile refăcute e trădat de semnătură; ordinea schimbată e detectată; un buletin șters e detectat; un vot de la un credential neînregistrat (ballot stuffing) e detectat; un credential care votează de două ori e detectat; o decriptare parțială modificată e atribuită trustee-ului vinovat; un rezultat falsificat e detectat; un rezultat cu o opțiune în plus (cu voturi inventate) sau dublată e detectat; un scrutin publicat fără trustees e raportat ca pas picat, nu ca excepție; un agregat greșit e detectat; board-ul rescris față de hash-ul publicat independent e detectat; alegătorul își verifică buletinul după cod; o cheie de trustee fără dovadă validă e detectată; orele primirii trebuie să fie crescătoare și în interval; progresul e raportat (inclusiv începutul fiecărui pas), iar verificatorul cedează periodic controlul.
+**`verifier.test.ts` (19, unul pentru buletinul vechi pus din nou în registru la revot):** un scrutin corect trece toți pașii; un scrutin deschis are agregatul și decriptarea „sărite”, nu „picate”; un buletin modificat e găsit exact; un buletin modificat cu hash-urile refăcute e trădat de semnătură; ordinea schimbată e detectată; un buletin șters e detectat; un vot de la un credential neînregistrat (ballot stuffing) e detectat; un credential care votează de două ori e detectat; o decriptare parțială modificată e atribuită trustee-ului vinovat; un rezultat falsificat e detectat; un rezultat cu o opțiune în plus (cu voturi inventate) sau dublată e detectat; un scrutin publicat fără trustees e raportat ca pas picat, nu ca excepție; un agregat greșit e detectat; board-ul rescris față de hash-ul publicat independent e detectat; alegătorul își verifică buletinul după cod; o cheie de trustee fără dovadă validă e detectată; orele primirii trebuie să fie crescătoare și în interval; progresul e raportat (inclusiv începutul fiecărui pas), iar verificatorul cedează periodic controlul.
 
 **`parallel.test.ts` (10):** `checkBallot` validează buletine trimise deodată pe fire diferite, cu același verdict ca `verifyBallot`; pe `worker_threads` reale, raportul e identic cu cel de pe un singur fir; cu un buletin trișat și o semnătură furată, eșecurile sunt aceleași, în aceeași ordine; rezultatele revin în ordinea board-ului chiar dacă bucățile se termină în altă ordine, iar progresul ajunge la total; agregatul adunat pe bucăți e identic, iar un buletin trunchiat dă aceeași eroare ca pe un fir; un fir căzut oprește verificarea cu eroare; o intrare `null` pe board e raportată, fără ca verificarea să se oprească; auditul Benaloh deosebește datele incomplete de o nepotrivire reală (2 teste); cheile Ed25519 de ordin mic sunt respinse.
 
@@ -2108,7 +2145,7 @@ Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, �
 
 **`contests.test.ts` (9):** buletinul cu două scrutine trece, cu câte o dovadă a sumei; alegerile lipsă sau în scrutinul greșit sunt refuzate; buletinul nu se poate muta pe altă împărțire, iar dovezile de sumă nu se pot omite sau schimba între ele; un singur scrutin păstrează formatul vechi; verificatorul: totalurile pe scrutine, opțiunile amestecate, revotul (și același board fără revot e o fraudă), o înregistrare nesemnată de autoritate, scrutinele vechi neschimbate.
 
-## 11.2 `packages/api` (43)
+## 11.2 `packages/api` (47)
 
 **`cnp.test.ts` (5):** cifra de control și data; data nașterii din CNP (secolul din prima cifră); formatul, prima cifră și județul greșite; generatorul produce doar CNP-uri valide; lista CSV (antet, coloane separate prin `;` sau `,`, ghilimele, CRLF, liniile invalide cu numărul lor).
 
@@ -2116,11 +2153,13 @@ Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, �
 
 **`dg1.test.ts` (3):** MRZ-ul TD1 și TD2 împachetat și despachetat; DG1 fără eticheta 61 sau fără MRZ respins; base64 reversibil.
 
-**`mock.test.ts` (18):** un scrutin complet pe serverul integrat, verificat de verificatorul public; chitanța pierdută se recuperează de pe board, după credential (cine n-a votat n-are ce recupera); scrutinele de demonstrație trec verificatorul; re-înregistrarea înlocuiește credentialul dacă persoana n-a votat, fără să coboare nivelul de încredere; votul alb e criptat ca oricare altă opțiune și apare în rezultat; modificarea și ștergerea doar în configurare; votul refuzat în afara intervalului și închiderea automată; uneltele demonstrative, CNP-ul propriu adăugat în listă și membrii comisiei; scoaterea din lista de eligibili, cu aceleași reguli ca serverul real; scrutinul „doar NFC”; cvorumul și anularea; două scrutine pe buletin; revotul; t-din-n cu o contestație; autoritatea de înregistrare; **datele păstrate între porniri** (votul rămâne pe board și se verifică, persoana nu se mai poate înregistra din nou, o stare stricată se ignoră); **înscrierea deschisă** (orice CNP valid, doar cu opțiunea; CNP invalid și scrutin încheiat refuzate); **votul încheiat și numărat la cerere**, cu votul alegătorului inclus.
+**`chip.test.ts` (4):** originalitatea cipului pe înțeles (reușită, eșec, lipsă, profil vechi), etichetele serverului, serverul integrat care notează Chip Authentication, dar nu pretinde semnătura cipului.
+
+**`mock.test.ts` (19):** un scrutin complet pe serverul integrat, verificat de verificatorul public; chitanța pierdută se recuperează de pe board, după credential (cine n-a votat n-are ce recupera); scrutinele de demonstrație trec verificatorul; re-înregistrarea înlocuiește credentialul dacă persoana n-a votat, fără să coboare nivelul de încredere; votul alb e criptat ca oricare altă opțiune și apare în rezultat; modificarea și ștergerea doar în configurare; votul refuzat în afara intervalului și închiderea automată; uneltele demonstrative, CNP-ul propriu adăugat în listă și membrii comisiei; scoaterea din lista de eligibili, cu aceleași reguli ca serverul real; scrutinul „doar NFC”; cvorumul și anularea; două scrutine pe buletin; revotul; t-din-n cu o contestație; autoritatea de înregistrare; **datele păstrate între porniri** (votul rămâne pe board și se verifică, persoana nu se mai poate înregistra din nou, o stare stricată se ignoră); **înscrierea deschisă** (orice CNP valid, doar cu opțiunea; CNP invalid și scrutin încheiat refuzate); **votul încheiat și numărat la cerere**, cu votul alegătorului inclus.
 
 **`format.test.ts` (6):** acordul numeralelor („1 cheie”, „2 chei”, „20 de chei”, „105 voturi”, „120 de voturi”); duratele („45 de minute”, „21 de ore”, „2 zile și 3 ore”); procentele și zecimalele cu virgulă („58,2%”, „60%”); data completă, cu anul, pentru procesul-verbal; faza intervalului, cu marginile incluse.
 
-## 11.3 `apps/backend` (61, dintre care 46 pe PostgreSQL)
+## 11.3 `apps/backend` (71, dintre care 49 pe PostgreSQL)
 
 **`election-flow.e2e.test.ts` (17), un scrutin cap-coadă:**
 
@@ -2144,9 +2183,13 @@ Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, �
 
 **`interval.e2e.test.ts` (5):** votul nu se poate trimite înainte de deschidere; un scrutin cu data închiderii trecută nu se poate deschide; 16 voturi trimise deodată primesc ore crescătoare, în ordinea de pe board, și trec de verificator; ora unei intrări noi nu e niciodată mai veche decât a celei anterioare (ceasuri diferite pe instanțe); după `closesAt` votul e refuzat, iar serverul închide singur scrutinul.
 
-**`commission.e2e.test.ts` (5):** membrii comisiei (token propriu, observatorul doar citește, revocarea, actorul din jurnal); modificarea și ștergerea doar în configurare; votul alb, numărat separat; scoaterea din lista de eligibili (observatorul refuzat, înregistrarea nevotată ștearsă, votul păstrat, persoana scoasă nu mai votează și nu se mai înregistrează, re-adăugarea, jurnalul fără CNP-uri, refuz după închidere, verificatorul public trece); scrutinul „doar NFC” (OCR refuzat, un cip de test semnat acceptat, setarea schimbată doar în configurare, jurnalul).
+**`commission.e2e.test.ts` (8):** cipul original (semnătura Active Authentication verificată de server, o provocare schimbată și un DG15 străin refuzate, Chip Authentication notată, jurnalul); membrii comisiei (token propriu, observatorul doar citește, revocarea, actorul din jurnal); modificarea și ștergerea doar în configurare; votul alb, numărat separat; scoaterea din lista de eligibili (observatorul refuzat, înregistrarea nevotată ștearsă, votul păstrat, persoana scoasă nu mai votează și nu se mai înregistrează, re-adăugarea, jurnalul fără CNP-uri, refuz după închidere, verificatorul public trece); scrutinul „doar NFC” (OCR refuzat, un cip de test semnat acceptat, setarea schimbată doar în configurare, jurnalul).
 
-**`rate-limit.e2e.test.ts` (3):** ghicirea token-ului comisiei e oprită după câteva încercări (429); rutele publice nu sunt afectate; `/health` răspunde fără token și verifică și baza.
+**`rate-limit.e2e.test.ts` (5):** ghicirea token-ului comisiei e oprită după câteva încercări (429); rutele publice nu sunt afectate; `/health` răspunde fără token și verifică și baza; blocarea e în bază (rămâne după repornire, o vede altă instanță, cheia e un hash); două instanțe împart aceeași limită.
+
+**`config.test.ts` (3, fără bază):** în dezvoltare, `SESSION_SECRET` și `CORS_ORIGINS` au valori implicite; în producție, lipsa lor oprește pornirea, cu numele variabilelor; autoritatea de înregistrare nu are nevoie de `SESSION_SECRET`.
+
+**`chip-auth.test.ts` (4, fără bază):** Active Authentication cu ECDSA (altă provocare, altă cheie și o provocare scurtă pică); RSA cu ISO 9796-2, cu SHA-1 și SHA-256 (o semnătură modificată pică); o cheie pe care serverul n-o poate citi nu e luată drept clonare; DG14.
 
 **`database.e2e.test.ts` (6), baza „ca în producție” (Supabase):** `sql/schema.sql` creează exact schema migrărilor (coloane, constrângeri, indecși, trigger-e, funcții, RLS), după el `migrate` nu mai aplică nimic, iar a doua rulare a scriptului nu schimbă nimic; trei migrări pornite deodată aplică fiecare fișier o singură dată; conexiunile libere tăiate de server (`pg_terminate_backend`) nu opresc procesul, iar cererile următoare merg; o tranzacție tăiată în plină desfășurare eșuează curat, iar bazinul deschide o conexiune nouă; 12 înregistrări simultane trec toate, aceeași persoană de pe două telefoane deodată rămâne cu un singur credential, iar voturile simultane de după trec de verificator; o parolă cu caractere speciale (`@ # / ? % :` și apostrof) dată prin `DATABASE_PASSWORD` chiar conectează (cu un utilizator PostgreSQL creat pentru test).
 
@@ -2270,12 +2313,12 @@ O lucrare bună spune deschis ce **nu** face sistemul. Iată limitările, grupat
 **Limitări ale implementării actuale:**
 
 6. **Pragul t-din-n** e opțional: implicit decriptarea îi cere pe toți. La t-din-n, o contestație dezvăluie public cheia comună dintre doi trustees, deci partea trimisă celui acuzat (pe care acesta o știe oricum); un trustee care ar contesta de multe ori și-ar expune mai multe părți proprii.
-7. **NFC pe documente reale:** certificatele CSCA ale României sunt incluse (9.36), dar **Chip Authentication** (anti-clonare) nu e implementată, iar lista trebuie reîmprospătată când România emite un CSCA nou.
+7. **NFC pe documente reale:** certificatele CSCA ale României sunt incluse (9.36), iar originalitatea cipului se verifică (9.59), cu două limite: Chip Authentication o face telefonul (serverul doar notează rezultatul), iar provocarea pentru Active Authentication o alege telefonul la citire, nu serverul la înscriere. Ce oferă cipul CEI (DG14, DG15) se confirmă pe buletinul real. Lista CSCA trebuie reîmprospătată când România emite un CSCA nou.
 8. **Nivelul „optic”** acceptă orice MRZ cu cifre de control corecte, inclusiv unul printat; la acest nivel, re-înregistrarea permite cuiva care are datele MRZ ale altei persoane să-i înlocuiască credentialul înainte ca aceasta să voteze (vizibil în jurnal). La scrutinele unde contează, comisia bifează acum **„doar NFC”** (9.21) și riscul dispare, cu prețul că fiecare alegător are nevoie de o carte electronică și de un telefon cu NFC.
-9. **Mai multe instanțe ale serverului:** provocările sunt în baza de date, iar sesiunile merg dacă toate instanțele au același `SESSION_SECRET`; contoarele limitării de rată sunt însă în memoria fiecărei instanțe.
+9. **Mai multe instanțe ale serverului:** provocările și contoarele limitării stricte de rată sunt în baza de date, iar sesiunile merg dacă toate instanțele au același `SESSION_SECRET` (obligatoriu în producție); doar limita generală (600 de cereri pe minut) e numărată separat de fiecare instanță.
 10. **Certificatul bazei de date** se verifică singur la Supabase (9.35); la alți furnizori trebuie dat `DATABASE_CA`. Un proiect Supabase gratuit se pune în pauză după o săptămână fără activitate.
 11. **Scalare:** verificarea publică merge pe toate nucleele (~6 s la 1.000 de buletine), serverul validează pe toate nucleele (`BALLOT_WORKERS`), iar pachetul de audit se poate descărca în flux; un singur scrutin rămâne totuși serializat de blocarea board-ului (voturile intră pe rând), iar semnăturile nu se verifică în lot.
-12. **Codul criptografic nu e auditat independent**, iar BigInt-ul din JavaScript nu e în timp constant la nivel de procesor.
+12. **Codul criptografic are un audit intern** (`docs/AUDIT-CRIPTOGRAFIC.md`, trei probleme reparate), **nu și unul independent**, iar BigInt-ul din JavaScript nu e în timp constant la nivel de procesor.
 13. **Testele aplicației mobile** acoperă componentele, nu și ecranele întregi cu navigarea sau modulele native.
 14. **De măsurat pe un telefon real:** ecranul „Măsurători” e gata (9.38); rezultatele de pe telefonul autorului urmează să intre în `docs/evaluare`, la fel ca rata de citire corectă a OCR-ului.
 15. **Serverul nu e găzduit online** (baza da, pe Supabase, 9.25). Pentru o demonstrație publică e nevoie și de un server (un VPS, Render, Railway), de preferat în aceeași regiune cu baza (eu-west-1), și de reconstruirea APK-ului cu adresa lui.
@@ -2287,10 +2330,10 @@ O lucrare bună spune deschis ce **nu** face sistemul. Iată limitările, grupat
 **Ce ar urma**, în ordinea valorii pentru lucrare (detaliat în `docs/ANALIZA.md`):
 
 1. măsurătorile de pe telefonul real (ecranul există, 9.38) și găzduirea serverului online;
-2. Chip Authentication pe cipurile CEI;
+2. confirmarea pe buletinul real a protecției anti-clonare și, dacă CEI-ul o permite, un server care joacă rolul terminalului (Chip Authentication verificabilă de server);
 3. semnăturile verificate în lot;
-4. limitarea de rată comună mai multor instanțe ale serverului;
-5. un audit extern al codului criptografic;
+4. un audit extern al codului criptografic;
+5. trecerea la Expo SDK 58 (după susținere, `ANALIZA.md`, punctul 28);
 6. aplicația pe iPhone și votul de pe calculator cu cititor de carduri (2.22).
 
 ---
@@ -2336,7 +2379,7 @@ Pentru că T ≤ numărul de alegători (√10.000 = 100 de pași), iar cheia e 
 Serverul nu are nevoie să afle CNP-ul înapoi, doar să compare. HMAC e o amprentă într-un singur sens; fără cheie, nu se poate nici calcula, nici inversa. SHA-256 simplu s-ar sparge prin încercări, pentru că CNP-urile sunt puține (demonstrația 1: 68 ms).
 
 **13. Ce garantează Passive Authentication? Dovedește că persoana e titularul actului?**
-Garantează că datele de pe cip au fost scrise și semnate de stat și n-au fost modificate. Nu dovedește că persoana care ține actul e titularul (nu se verifică biometria) și nu împiedică un cip clonat (Chip Authentication nu e implementată). CAN-ul cere însă accesul fizic la card.
+Garantează că datele de pe cip au fost scrise și semnate de stat și n-au fost modificate. Nu dovedește că persoana care ține actul e titularul (nu se verifică biometria) Împotriva unui cip clonat, aplicația cere cipului să-și dovedească cheia secretă (Chip Authentication sau Active Authentication, 9.59). CAN-ul cere oricum accesul fizic la card.
 
 **14. De ce două niveluri de încredere?**
 Pentru că nu toți studenții au carte electronică de identitate. Nivelul „optic” (OCR) e mai slab, iar sistemul îl marchează separat, ca să fie vizibil câte înregistrări au fost făcute așa; o înregistrare NFC nu poate fi înlocuită printr-una optică.
@@ -2363,7 +2406,7 @@ Serverul refuză orice vot după `closesAt`, închide singur scrutinul (verific�
 Criptarea unui buletin durează ~20 ms; serverul validează ~40 de buletine pe secundă pe un fir, iar cu `BALLOT_WORKERS` pe toate nucleele (pe 16 nuclee, votul dus-întors scade de la 487 la 98 ms la 16 voturi simultane); verificarea publică ia ~24 ms per buletin pe un fir (4 minute la 10.000), dar se împarte pe toate nucleele: ~6 s în loc de ~30 s la 1.000 de buletine, pe un PC cu 8 nuclee. Pentru o facultate (10.000 de voturi într-o zi, sub 0,2 pe secundă în medie) e suficient. Cu baza pe Supabase, departe de server, limita o dă latența rețelei: ~2,7 voturi pe secundă per scrutin după optimizare (Partea 12).
 
 **22. Cum ați testat?**
-225 de teste automate, dintre care 46 pornesc serverul real pe PostgreSQL (inclusiv conexiuni tăiate intenționat din bază și trustees t-din-n prin CLI-ul real), 10 verifică lucrul în paralel pe fire reale, 24 folosesc site-ul ca un om, într-un browser simulat, iar 15 testează aplicația mobilă; cinci demonstrații de atac; simulări cu 100, 1.000 și 10.000 de alegători, în care rezultatul publicat a fost egal cu voturile simulate și verificatorul a trecut; GitHub Actions rulează totul la fiecare modificare; tot sistemul pornit în Docker, prin HTTPS.
+242 de teste automate, dintre care 49 pornesc serverul real pe PostgreSQL (inclusiv conexiuni tăiate intenționat din bază și trustees t-din-n prin CLI-ul real), 10 verifică lucrul în paralel pe fire reale, 24 folosesc site-ul ca un om, într-un browser simulat, iar 15 testează aplicația mobilă; cinci demonstrații de atac; simulări cu 100, 1.000 și 10.000 de alegători, în care rezultatul publicat a fost egal cu voturile simulate și verificatorul a trecut; GitHub Actions rulează totul la fiecare modificare; tot sistemul pornit în Docker, prin HTTPS.
 
 **23. De ce TypeScript peste tot?**
 Ca o dovadă generată pe telefon să fie verificată de exact același cod pe server și la audit. Două implementări ale aceleiași matematici, în limbaje diferite, ar putea diferi într-un detaliu.
@@ -2468,6 +2511,13 @@ Pentru că identitatea sigură vine din cipul buletinului, iar cipul îl citeșt
 **56. Ce împiedică pe cineva să voteze și din aplicație, și la secție?**
 Votul electronic se închide înainte de ziua votului la secție. După închidere, comisia încarcă lista de la secție în panou, iar serverul îi spune care persoane au votat electronic, ca să fie tăiate de pe listă. Serverul spune doar dacă cineva a votat, niciodată cu cine, ca lista semnată de la secție. Lista nu se poate cere în timpul votului, ca nimeni să nu poată urmări cine a votat deja, și fiecare cerere apare în jurnalul de audit (2.22).
 
+
+**57. Cum știți că datele citite prin NFC nu vin de pe un cip copiat?**
+Passive Authentication arată doar că datele sunt cele scrise de stat; ele se pot copia pe alt cip. Cipul original are însă o cheie privată care nu se poate citi. Cu DG15, cipul semnează o provocare aleatoare, iar serverul verifică semnătura cu cheia din DG15, semnată de stat în SOD. Cu DG14, telefonul face Chip Authentication: cheile canalului se schimbă pe baza cheii cipului, iar o citire cu cheile noi reușește doar pe cipul original. Rezultatul apare în aplicație („Cip original”) și în jurnalul serverului. Limita: Chip Authentication o face telefonul, deci serverul o notează, nu o reface.
+
+**58. Cine a auditat criptografia?**
+Există un audit intern, cu metoda și rezultatele scrise în `docs/AUDIT-CRIPTOGRAFIC.md`: codul citit linie cu linie față de standarde, atacurile cunoscute din Helios și Belenios căutate pe rând, câte un test pentru fiecare problemă. A găsit și a reparat trei lucruri, cel mai important fiind un buletin vechi pus din nou în registru la revot. Bibliotecile de bază (`@noble/*`) au audituri externe publicate. Un audit independent al codului proiectului rămâne recomandat înainte de alegeri reale.
+
 ---
 
 # Partea 15. Glosar
@@ -2489,7 +2539,8 @@ Votul electronic se închide înainte de ziua votului la secție. După închide
 | **CAN** | *Card Access Number*: cele 6 cifre tipărite pe fața CEI, necesare pentru PACE. |
 | **CEI** | Cartea electronică de identitate, cu cip. |
 | **Chaum-Pedersen** | Dovadă zero-knowledge că două puncte au același multiplicator față de două baze. Folosită la suma buletinului și la decriptarea parțială. |
-| **Chip Authentication** | Protocol care dovedește că cipul nu e o copie. Neimplementat. |
+| **Active Authentication** | Protocol ICAO prin care cipul semnează o provocare cu cheia lui privată (cheia publică e în DG15); dovedește că nu e o copie. Semnătura se verifică pe server. |
+| **Chip Authentication** | Protocol ICAO prin care telefonul și cipul schimbă cheile canalului pe baza cheii statice a cipului (DG14); doar cipul original le poate calcula, deci nu e o copie. |
 | **CI** | *Continuous Integration*: rularea automată a testelor la fiecare modificare (GitHub Actions). |
 | **Cifră de control** | O cifră calculată din celelalte, care prinde greșelile de citire (la CNP și în MRZ). |
 | **CLI** | Program din linia de comandă (terminal): `evoting-trustee`, `evoting-verify`, `evoting-simulate`. |

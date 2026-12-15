@@ -289,4 +289,11 @@ erDiagram
     text nonce
     timestamptz expires_at
   }
+  rate_limits {
+    text key PK "SHA-256 al rutei și al IP-ului"
+    text throttler PK
+    integer hits
+    timestamptz window_end
+    timestamptz blocked_until
+  }
 ```

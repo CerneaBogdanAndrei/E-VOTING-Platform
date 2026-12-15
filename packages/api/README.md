@@ -19,6 +19,6 @@ Stratul comun dintre clienți (web, mobil, CLI-uri) și server: contractul HTTP,
 
 ## Teste
 
-`npm test -w @evoting/api` rulează 43 de teste: `cnp.test.ts` (5), `mrz.test.ts` (7), `dg1.test.ts` (3), `format.test.ts` (6), `benchmark.test.ts` (3), `mock.test.ts` (19: un scrutin complet verificat de verificatorul public, demonstrațiile, re-înregistrarea, votul alb, modificarea, intervalul, uneltele demonstrative, scoaterea din listă, „doar NFC”, cvorumul și anularea, scrutinele multiple, revotul, t-din-n, autoritatea de înregistrare, datele păstrate între porniri, înscrierea deschisă, votul numărat la cerere, cine a votat electronic).
+`npm test -w @evoting/api` rulează 47 de teste: `chip.test.ts` (4: originalitatea cipului pe înțeles), `cnp.test.ts` (5), `mrz.test.ts` (7), `dg1.test.ts` (3), `format.test.ts` (6), `benchmark.test.ts` (3), `mock.test.ts` (19: un scrutin complet verificat de verificatorul public, demonstrațiile, re-înregistrarea, votul alb, modificarea, intervalul, uneltele demonstrative, scoaterea din listă, „doar NFC”, cvorumul și anularea, scrutinele multiple, revotul, t-din-n, autoritatea de înregistrare, datele păstrate între porniri, înscrierea deschisă, votul numărat la cerere, cine a votat electronic).
 
-Detalii: [docs/DOCUMENTATIE.md §6](../../docs/DOCUMENTATIE.md#6-identitatea-cnp-mrz-și-nfc) și [docs/explicatii/03](../../docs/explicatii/03-cum-circula-cererile.md).
+Detalii: [docs/DOCUMENTATIE.md §6](../../docs/DOCUMENTATIE.md#6-identitatea-cnp-mrz-și-nfc) și [docs/GHID-COMPLET.md](../../docs/GHID-COMPLET.md).
