@@ -3,7 +3,6 @@ import { NestFactory } from '@nestjs/core'
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import helmet from 'helmet'
 import { AppModule } from './app.module.js'
-import { setSensitiveLimit } from './common/throttle.js'
 import type { AppConfig } from './config.js'
 import { migrate } from './db/migrate.js'
 import { sslWarning } from './db/pg-options.js'
@@ -14,7 +13,6 @@ export const REGISTRATION_ROUTE = /^\/elections\/[^/]+\/register\/(ocr|nfc)\/?$/
 export async function createApp(config: AppConfig, { logger = true }: { logger?: boolean } = {}): Promise<NestExpressApplication> {
   const log = logger ? (m: string) => console.log(m) : () => undefined
   await migrate(config.databaseUrl, log)
-  setSensitiveLimit(config.sensitiveLimit)
   const app = await NestFactory.create<NestExpressApplication>(AppModule.forConfig(config), {
     logger: logger ? ['log', 'warn', 'error'] : false,
     bodyParser: false,
@@ -39,7 +37,6 @@ export async function createApp(config: AppConfig, { logger = true }: { logger?:
   }
   app.enableShutdownHooks()
   if (logger) {
-    if (config.production && config.corsOrigins === true) console.warn('CORS_ORIGINS lipsește: orice site poate chema API-ul din browser')
     const ssl = sslWarning(config.databaseUrl)
     if (ssl) console.warn(ssl)
   }

@@ -85,8 +85,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (production && !registrar.registrarPublicKey) {
     console.warn('REGISTRAR_SECRET_KEY lipsește: scrutinele noi nu au autoritate de înregistrare, deci nimic nu oprește serverul să adauge credentiale')
   }
-  if (production && !env.SESSION_SECRET) {
-    console.warn('SESSION_SECRET lipsește: sesiunile alegătorilor nu supraviețuiesc unei reporniri și nu merg cu mai multe instanțe')
+  // în producție, două setări nu mai au valori implicite: fără ele, serverul ar porni nesigur fără să se vadă
+  if (production) {
+    const unsafe = [
+      // sesiunile alegătorilor se semnează cu el; generat la pornire, s-ar pierde la repornire și ar diferi între instanțe
+      ...(role !== 'registrar' && !env.SESSION_SECRET ? ['SESSION_SECRET (openssl rand -hex 32)'] : []),
+      // fără listă, orice site ar putea chema API-ul din browserul unui membru al comisiei
+      ...(!env.CORS_ORIGINS ? ['CORS_ORIGINS (adresele site-ului, despărțite prin virgulă)'] : []),
+    ]
+    if (unsafe.length) throw new Error(`În producție (NODE_ENV=production) sunt obligatorii: ${unsafe.join(', ')}`)
   }
   return {
     databaseUrl: env.DATABASE_URL!,

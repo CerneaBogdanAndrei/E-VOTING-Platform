@@ -2,13 +2,12 @@
 // Controller-ul doar leagă rutele de servicii și pune protecțiile (token, rol, limită de rată).
 
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, Res, UseGuards } from '@nestjs/common'
-import { Throttle } from '@nestjs/throttler'
 import type { AdminIdentity } from '@evoting/api'
 import { Admin, AdminGuard, CommissionGuard, adminActor } from '../admin/admin.guard.js'
 import { AuditService } from '../audit/audit.service.js'
 import { BallotsService } from '../ballots/ballots.service.js'
 import { bearer } from '../common/security.js'
-import { SENSITIVE } from '../common/throttle.js'
+import { Sensitive } from '../common/throttle.js'
 import { RegistrationService } from '../registration/registration.service.js'
 import { TallyService } from '../tally/tally.service.js'
 import { TrusteesService } from '../trustees/trustees.service.js'
@@ -193,7 +192,7 @@ export class ElectionsController {
 
   @Post(':id/trustees')
   @HttpCode(200)
-  @Throttle(SENSITIVE)
+  @Sensitive()
   submitTrusteeKey(@Param('id') id: string, @Headers('authorization') auth: string | undefined, @Body() body: unknown) {
     return this.trustees.submitKey(id, bearer(auth), body)
   }
@@ -201,7 +200,7 @@ export class ElectionsController {
   /** t-din-n, runda a doua: angajamentele și părțile criptate. */
   @Post(':id/trustees/dealing')
   @HttpCode(200)
-  @Throttle(SENSITIVE)
+  @Sensitive()
   submitTrusteeDealing(@Param('id') id: string, @Headers('authorization') auth: string | undefined, @Body() body: unknown) {
     return this.trustees.submitDealing(id, bearer(auth), body)
   }
@@ -209,14 +208,14 @@ export class ElectionsController {
   /** t-din-n, runda a treia: { ok: true } sau { complaint }. */
   @Post(':id/trustees/confirm')
   @HttpCode(200)
-  @Throttle(SENSITIVE)
+  @Sensitive()
   confirmTrusteeShares(@Param('id') id: string, @Headers('authorization') auth: string | undefined, @Body() body: unknown) {
     return this.trustees.confirmShares(id, bearer(auth), body)
   }
 
   @Post(':id/tally/partial')
   @HttpCode(200)
-  @Throttle(SENSITIVE)
+  @Sensitive()
   submitPartial(@Param('id') id: string, @Headers('authorization') auth: string | undefined, @Body() body: unknown) {
     return this.tally.submitPartial(id, bearer(auth), body)
   }
@@ -224,13 +223,13 @@ export class ElectionsController {
   // ───────────── alegătorul ─────────────
 
   @Post(':id/register/ocr')
-  @Throttle(SENSITIVE)
+  @Sensitive()
   registerOcr(@Param('id') id: string, @Body() body: unknown) {
     return this.registration.registerOcr(id, body)
   }
 
   @Post(':id/register/nfc')
-  @Throttle(SENSITIVE)
+  @Sensitive()
   registerNfc(@Param('id') id: string, @Body() body: unknown) {
     return this.registration.registerNfc(id, body)
   }
