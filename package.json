@@ -21,7 +21,8 @@
     "lint": "oxlint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "audit:check": "node scripts/audit-check.mjs"
   },
   "engines": {
     "node": ">=22.12"

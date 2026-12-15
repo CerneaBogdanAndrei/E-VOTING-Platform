@@ -35,8 +35,6 @@ jobs:
       - run: npm run format:check
       - run: npm test
       - run: npm run build
-      - run: npm audit --omit=dev --audit-level=high
-        continue-on-error: true
 
   mobile:
     name: Aplicația mobilă (tipuri, teste și bundle Android)
@@ -52,6 +50,8 @@ jobs:
         working-directory: apps/mobile
       - run: npx tsc --noEmit
         working-directory: apps/mobile
+      # npm audit pe proiect și pe aplicație: pică la orice problemă gravă fără o excepție motivată (scripts/audit-check.mjs)
+      - run: npm run audit:check
       # componentele aplicației, cu React Native Testing Library pe serverul integrat (jest-expo)
       - run: npm test
         working-directory: apps/mobile
