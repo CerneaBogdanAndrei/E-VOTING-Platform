@@ -100,7 +100,7 @@ class EvotingNfcModule : Module() {
   private fun readFile(service: PassportService, fid: Short): ByteArray =
     service.getInputStream(fid, PassportService.DEFAULT_MAX_BLOCKSIZE).use { it.readBytes() }
 
-  private fun errorText(e: Exception): String = (e.cause?.message ?: e.message ?: e.javaClass.simpleName).take(200)
+  private fun errorText(e: Throwable): String = (e.cause?.message ?: e.message ?: e.javaClass.simpleName).take(200)
 
   /**
    * Protecția anti-copiere, după ce DG1 și SOD au fost citite. Grupurile de date prezente se află din SOD
@@ -112,7 +112,7 @@ class EvotingNfcModule : Module() {
     result["pace"] = pace.protocolOIDString ?: pace.objectIdentifier
     val groups = try {
       SODFile(ByteArrayInputStream(sod)).dataGroupHashes.keys.sorted()
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
       emptyList()
     }
     result["dataGroups"] = groups
@@ -128,7 +128,7 @@ class EvotingNfcModule : Module() {
         result["aaChallenge"] = b64(challenge)
         result["aaSignature"] = b64(aa.response)
         result["activeAuthentication"] = "done"
-      } catch (e: Exception) {
+      } catch (e: Throwable) {
         result["activeAuthentication"] = "failed"
         result["aaError"] = errorText(e)
       }
@@ -158,7 +158,7 @@ class EvotingNfcModule : Module() {
         }
         result["chipAuthentication"] = "ok"
         result["caProtocol"] = oid
-      } catch (e: Exception) {
+      } catch (e: Throwable) {
         result["chipAuthentication"] = "failed"
         result["caError"] = errorText(e)
       }
@@ -205,7 +205,7 @@ class EvotingNfcModule : Module() {
           "chip" to chip,
         ),
       )
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
       promise.reject(CodedException("NFC_READ_FAILED", e.message ?: "Citirea cipului a eșuat; ține telefonul nemișcat și reîncearcă", e))
     } finally {
       pending = null
