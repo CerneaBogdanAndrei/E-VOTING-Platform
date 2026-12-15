@@ -5,7 +5,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { generateCredential } from '@evoting/crypto'
-import { cnpBirthDate, type ApiClient, type Election, type MrzData, type Registration, type VoterCredential } from '../api'
+import { cnpBirthDate, type ApiClient, type ChipEvidence, type Election, type MrzData, type Registration, type VoterCredential } from '../api'
 import { secure } from './storage'
 
 export type IdentitySource = 'nfc' | 'camera' | 'mrz' | 'manual'
@@ -21,8 +21,11 @@ export interface Identity {
   expiryDate: string | null
   /** Cum a fost citit buletinul. */
   source: IdentitySource
-  /** Datele de pe cip (base64), doar la citirea NFC: serverul verifică pe ele semnătura statului. */
-  chip: { dg1: string; sod: string } | null
+  /**
+   * Datele de pe cip (base64), doar la citirea NFC: serverul verifică pe ele semnătura statului.
+   * `evidence`: ce a aflat telefonul despre originalitatea cipului (lipsește la profilurile mai vechi).
+   */
+  chip: { dg1: string; sod: string; evidence?: ChipEvidence } | null
   createdAt: string
 }
 
@@ -99,7 +102,12 @@ export async function registerWithProfile(
   if (election.requireNfc && !identity.chip) throw new NeedsChipError()
   const credential = generateCredential()
   const registration = identity.chip
-    ? await api.registerNfc(election.id, { ...identity.chip, credentialPubkey: credential.publicKey })
+    ? await api.registerNfc(election.id, {
+        dg1: identity.chip.dg1,
+        sod: identity.chip.sod,
+        chip: identity.chip.evidence,
+        credentialPubkey: credential.publicKey,
+      })
     : await api.registerOcr(election.id, { cnp: identity.cnp, credentialPubkey: credential.publicKey })
   return { credential, registration }
 }

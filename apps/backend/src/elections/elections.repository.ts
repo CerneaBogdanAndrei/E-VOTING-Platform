@@ -53,6 +53,8 @@ export interface CastState {
   registrarSignature: string | null
   /** Câte voturi a trimis deja (mai mult de unul doar cu revotul permis). */
   votes: number
+  /** Exact acest buletin (același hash) e deja pe board: o retrimitere, nu un vot nou. */
+  duplicate: boolean
   last: BoardEntry | undefined
 }
 
@@ -220,17 +222,24 @@ export class ElectionsRepository {
    * celelalte voturi așteaptă. Citirea se face într-o interogare separată de blocare, ca să vadă votul
    * pe care l-a adăugat tranzacția de dinainte (o interogare nouă vede tot ce s-a confirmat până la ea).
    */
-  async castState(client: Queryable, id: string, credentialPubkey: string): Promise<CastState> {
-    const { rows } = await client.query<{ registered: boolean; registrar_signature: string | null; votes: number; last: BallotRow | null }>(
+  async castState(client: Queryable, id: string, credentialPubkey: string, ballotHash: string): Promise<CastState> {
+    const { rows } = await client.query<{ registered: boolean; registrar_signature: string | null; votes: number; duplicate: boolean; last: BallotRow | null }>(
       `SELECT
          r.credential_pubkey IS NOT NULL AS registered, r.registrar_signature,
          (SELECT count(*)::int FROM ballots WHERE election_id = $1 AND credential_pubkey = $2) AS votes,
+         EXISTS (SELECT 1 FROM ballots WHERE election_id = $1 AND credential_pubkey = $2 AND ballot_hash = $3) AS duplicate,
          (SELECT row_to_json(b) FROM (SELECT * FROM ballots WHERE election_id = $1 ORDER BY seq DESC LIMIT 1) b) AS last
        FROM (SELECT 1) AS one LEFT JOIN registrations r ON r.election_id = $1 AND r.credential_pubkey = $2`,
-      [id, credentialPubkey],
+      [id, credentialPubkey, ballotHash],
     )
     const r = rows[0]
-    return { registered: r.registered, registrarSignature: r.registrar_signature, votes: r.votes, last: r.last ? toEntry(r.last) : undefined }
+    return {
+      registered: r.registered,
+      registrarSignature: r.registrar_signature,
+      votes: r.votes,
+      duplicate: r.duplicate,
+      last: r.last ? toEntry(r.last) : undefined,
+    }
   }
 
   async head(id: string, client: Queryable = this.db): Promise<BoardHead> {

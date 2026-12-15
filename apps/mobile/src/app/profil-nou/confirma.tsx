@@ -3,6 +3,7 @@
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
+import { ChipStatus } from '../../components/identity/ChipStatus'
 import { IdentityCard } from '../../components/identity/IdentityCard'
 import { Button, H1, Notice, P, Screen } from '../../components/ui'
 import { clearPendingIdentity, pendingIdentity } from '../../lib/pending-identity'
@@ -53,6 +54,7 @@ export default function ConfirmIdentityScreen() {
         <Notice tone="bad" text="Acest buletin e al altei persoane decât cea din profil. Pentru alt alegător, șterge întâi profilul (din Profil)." />
       )}
       {identity.source === 'nfc' && <Notice tone="ok" text="Datele vin de pe cip și sunt semnate de stat: serverul le verifică la fiecare înscriere." />}
+      {identity.chip && <ChipStatus evidence={identity.chip.evidence} />}
     </Screen>
   )
 }

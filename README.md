@@ -8,16 +8,16 @@ Sistem de vot online în care fiecare alegător își poate verifica votul, iar 
 
 ## Documentația
 
-Toată documentația e în [docs/](docs/README.md):
+Toată documentația e în [docs/](docs/):
 
 | Document | Pentru ce |
 | --- | --- |
 | [docs/GHID-COMPLET.md](docs/GHID-COMPLET.md) | **Începe de aici.** Tot proiectul explicat de la zero, într-un singur fișier: ideile, tehnologiile și de ce, fiecare fișier, drumul unui vot prin cod, baza de date, rutele, securitatea, cum pornești totul, testele, întrebări pentru susținere. |
 | [docs/DIAGRAME.md](docs/DIAGRAME.md) | Diagramele (Mermaid): arhitectura, stările scrutinului, votul, cheia t-din-n, numărarea, schema bazei. |
 | [docs/DOCUMENTATIE.md](docs/DOCUMENTATIE.md) | Documentația completă, pas cu pas: teorie, pornire, securitate, evaluare. |
-| [docs/EXPLICATIE.md](docs/EXPLICATIE.md) | Ce s-a construit, în ordine, și ce face fiecare fișier. |
 | [docs/ANALIZA.md](docs/ANALIZA.md) | Ce e bun, ce lipsește, ce s-a rezolvat și planul de dezvoltare. |
-| [docs/explicatii/](docs/explicatii/README.md) | Totul explicat de la zero, cuvânt cu cuvânt, în șapte capitole, inclusiv codul linie cu linie. |
+| [docs/AUDIT-CRIPTOGRAFIC.md](docs/AUDIT-CRIPTOGRAFIC.md) | Auditul codului criptografic: ce s-a verificat, ce s-a găsit, ce s-a reparat. |
+| [docs/evaluare/](docs/evaluare/) | Măsurătorile brute (JSON): simulările cu 100–10.000 de alegători, verificarea în paralel, Supabase, telefonul. |
 
 Fiecare pachet și aplicație are un `README.md` cu harta fișierelor lui.
 
@@ -38,7 +38,7 @@ demos/attacks/      cele cinci demonstrații de atac
 demos/macheta/      macheta inițială (MODP-2048), păstrată pentru istoric
 docs/               documentația și măsurătorile (evaluare/)
 infra/              Caddyfile: HTTPS pentru Docker Compose
-apk/                APK-ul construit de GitHub Actions
+scripts/            audit-check.mjs: npm audit pe proiect și pe aplicația mobilă (în CI)
 ```
 
 ## Pornire rapidă
@@ -46,13 +46,15 @@ apk/                APK-ul construit de GitHub Actions
 ```bash
 npm install && npm run build
 npm run lint && npm run format:check
-npm test                                   # 73 + 43 de teste unitare, 61 pentru server (46 end-to-end pe PostgreSQL), 25 pentru site
+npm test                                   # 76 + 47 de teste unitare, 71 pentru server (49 end-to-end pe PostgreSQL), 25 pentru site
 
 npm run dev -w @evoting/web                # site-ul, cu serverul integrat: http://localhost:5173
-cd apps/mobile && npm install && npx expo start   # aplicația mobilă (Expo Go)
+cd apps/mobile && npm ci && npm test             # aplicația mobilă: 23 de teste (pe telefon, APK-ul de mai jos)
 
 cp .env.example .env && docker compose up --build # tot sistemul: https://localhost (API la /api); direct web :8080, API :3000
 ```
+
+**Aplicația pe telefon (Android cu NFC):** GitHub construiește APK-ul la fiecare schimbare a aplicației și îl publică în Release-ul `apk`. De pe telefon: [`releases/download/apk/vot-verificabil.apk`](https://github.com/CerneaBogdanAndrei/E-VOTING-Platform/releases/download/apk/vot-verificabil.apk).
 
 La `https://localhost`, browserul cere o confirmare: certificatul e unul local, emis de Caddy pentru demo. Pașii pe larg, inclusiv pe Windows, sunt în [docs/GHID-COMPLET.md, Partea 10](docs/GHID-COMPLET.md#partea-10-cum-pornești-și-folosești-totul-pas-cu-pas).
 

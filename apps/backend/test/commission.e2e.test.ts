@@ -4,9 +4,9 @@
 
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
-import { buildTd1, prepareBallot, quorumState, submitBallot, type ApiClient, type Election } from '@evoting/api'
+import { buildTd1, bytesToBase64, prepareBallot, quorumState, submitBallot, type ApiClient, type Election } from '@evoting/api'
 import { generateCredential, generateTrusteeKey, partialDecrypt, verifyElection } from '@evoting/crypto'
-import { createTestChip } from '../src/nfc/test-pki.js'
+import { createTestChip, createTestChipWithKeys } from '../src/nfc/test-pki.js'
 import { databaseAvailable, electionInput, rejects, resetDatabase, sql, startServer, type TestServer } from './helpers.js'
 
 const available = await databaseAvailable()
@@ -234,6 +234,40 @@ describe('backend: comisia', { skip: !available }, () => {
     await submitBallot(s.api, opened, v, prepareBallot(opened, v, 1))
     const created = (await s.api.getAuditLog(election.id)).find((x) => x.action === 'election.create')!
     assert.equal((created.payload as { requireNfc: boolean }).requireNfc, true)
+  })
+
+  it('cipul original: semnătura lui (Active Authentication) e verificată de server, o copie e refuzată', async () => {
+    const CNP = '1990101400016'
+    const { election } = await s.api.createElection(electionInput({ title: 'Anti-clonare' }))
+    await s.api.importEligible(election.id, CNP)
+    const mrz = buildTd1({ surname: 'Pop', givenNames: 'Ion', documentNumber: 'GL7777777', cnp: CNP, sex: 'M', expiry: '330101' })
+    const chip = await createTestChipWithKeys(s.pki, mrz)
+    const { dg1, sod } = chip
+
+    // semnătura peste altă provocare decât cea trimisă: datele sunt copiate pe un cip fără cheia originală
+    const replayed = { ...chip.chip, aaChallenge: bytesToBase64(new Uint8Array(8)) }
+    await assert.rejects(
+      s.api.registerNfc(election.id, { dg1, sod, chip: replayed, credentialPubkey: generateCredential().publicKey }),
+      rejects(400, /Active Authentication/),
+    )
+    // cheia din DG15 trebuie să fie cea semnată de stat în SOD
+    const foreign = await createTestChipWithKeys(s.pki, mrz)
+    await assert.rejects(
+      s.api.registerNfc(election.id, { dg1, sod, chip: { ...foreign.chip }, credentialPubkey: generateCredential().publicKey }),
+      rejects(400, /hash-ul DG1[45]/),
+    )
+
+    const reg = await s.api.registerNfc(election.id, { dg1, sod, chip: chip.chip, credentialPubkey: generateCredential().publicKey })
+    assert.equal(reg.chipCheck, 'active-authentication')
+    // doar Chip Authentication (făcută de telefon): serverul o notează, cu DG14 verificat în SOD
+    const { aaChallenge: _c, aaSignature: _s, dg15: _d, ...onlyCa } = chip.chip
+    const ca = await s.api.registerNfc(election.id, { dg1, sod, chip: onlyCa, credentialPubkey: generateCredential().publicKey })
+    assert.equal(ca.chipCheck, 'chip-authentication')
+    // fără dovezi (profil vechi): înregistrarea merge, fără chipCheck
+    const plain = await s.api.registerNfc(election.id, { dg1, sod, credentialPubkey: generateCredential().publicKey })
+    assert.equal(plain.chipCheck, undefined)
+    const log = (await s.api.getAuditLog(election.id)).filter((x) => x.action.startsWith('voter.')).map((x) => (x.payload as { chip?: string }).chip)
+    assert.deepEqual(log, ['active-authentication', 'chip-authentication', 'neverificat'])
   })
 
   it('cvorumul e o setare a scrutinului; anularea oprește votul și decriptarea, iar board-ul rămâne verificabil', async () => {

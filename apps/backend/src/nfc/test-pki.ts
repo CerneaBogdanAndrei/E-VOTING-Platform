@@ -3,12 +3,12 @@
 // dacă certificatul lui e pus explicit în CSCA_DIR. Nu are nicio legătură cu
 // certificatele reale ale statului și nu poate produce documente acceptate în altă parte.
 
-import type { webcrypto as nodeWebcrypto } from 'node:crypto'
+import { generateKeyPairSync, randomBytes, sign as cryptoSign, type webcrypto as nodeWebcrypto } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import * as asn1js from 'asn1js'
 import * as pkijs from 'pkijs'
-import { bytesToBase64, dg1FromMrz } from '@evoting/api'
+import { bytesToBase64, dg1FromMrz, type ChipEvidence } from '@evoting/api'
 
 const webcrypto = globalThis.crypto
 pkijs.setEngine('node', new pkijs.CryptoEngine({ name: 'node', crypto: webcrypto }))
@@ -163,4 +163,72 @@ export async function createTestChip(pki: TestPki, mrz: string): Promise<{ dg1: 
   const dg2 = new Uint8Array(64).fill(0x75)
   const sod = await issueSod(pki, { 1: dg1, 2: dg2 })
   return { dg1: bytesToBase64(dg1), sod: bytesToBase64(sod) }
+}
+
+/** Un fișier LDS: eticheta de un octet, lungimea (DER) și conținutul. */
+export function ldsFile(tag: number, content: Uint8Array): Uint8Array {
+  const n = content.length
+  const len = n < 0x80 ? [n] : n < 0x100 ? [0x81, n] : [0x82, n >> 8, n & 0xff]
+  return new Uint8Array([tag, ...len, ...content])
+}
+
+/** DG14 cu ActiveAuthenticationInfo (ecdsa-plain-SHA256) și cheia statică pentru Chip Authentication (id-PK-ECDH). */
+function testDg14(caPublicKeySpki: Uint8Array): Uint8Array {
+  const spki = asn1js.fromBER(caPublicKeySpki.slice().buffer).result
+  const infos = new asn1js.Set({
+    value: [
+      new asn1js.Sequence({
+        value: [
+          new asn1js.ObjectIdentifier({ value: '2.23.136.1.1.5' }),
+          new asn1js.Integer({ value: 1 }),
+          new asn1js.ObjectIdentifier({ value: '0.4.0.127.0.7.1.1.4.1.3' }),
+        ],
+      }),
+      new asn1js.Sequence({
+        value: [new asn1js.ObjectIdentifier({ value: '0.4.0.127.0.7.2.2.3.2.2' }), new asn1js.Integer({ value: 2 })],
+      }),
+      new asn1js.Sequence({ value: [new asn1js.ObjectIdentifier({ value: '0.4.0.127.0.7.2.2.1.2' }), spki] }),
+    ],
+  })
+  return ldsFile(0x6e, new Uint8Array(infos.toBER()))
+}
+
+export interface TestChipWithKeys {
+  dg1: string
+  sod: string
+  /** Dovezile pe care le-ar trimite telefonul după citire, cu o semnătură validă a cipului. */
+  chip: ChipEvidence
+  /** Semnătura cipului (Active Authentication) peste o provocare oarecare. */
+  signChallenge(challenge: Uint8Array): Uint8Array
+}
+
+/**
+ * Un cip simulat cu protecție anti-clonare: DG15 (cheia EC pentru Active Authentication) și DG14
+ * (cheia pentru Chip Authentication), amândouă cu hash-ul în SOD, ca pe documentele reale.
+ */
+export async function createTestChipWithKeys(pki: TestPki, mrz: string): Promise<TestChipWithKeys> {
+  const dg1 = dg1FromMrz(mrz)
+  const aa = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+  const ca = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+  const dg15 = ldsFile(0x6f, new Uint8Array(aa.publicKey.export({ format: 'der', type: 'spki' })))
+  const dg14 = testDg14(new Uint8Array(ca.publicKey.export({ format: 'der', type: 'spki' })))
+  const sod = await issueSod(pki, { 1: dg1, 2: new Uint8Array(64).fill(0x75), 14: dg14, 15: dg15 })
+  const signChallenge = (challenge: Uint8Array) => new Uint8Array(cryptoSign('sha256', challenge, { key: aa.privateKey, dsaEncoding: 'ieee-p1363' }))
+  const challenge = new Uint8Array(randomBytes(8))
+  return {
+    dg1: bytesToBase64(dg1),
+    sod: bytesToBase64(sod),
+    chip: {
+      dataGroups: [1, 2, 14, 15],
+      pace: 'PACE-ECDH-GM-AES-CBC-CMAC-128',
+      chipAuthentication: 'ok',
+      caProtocol: '0.4.0.127.0.7.2.2.3.2.2',
+      activeAuthentication: 'done',
+      dg14: bytesToBase64(dg14),
+      dg15: bytesToBase64(dg15),
+      aaChallenge: bytesToBase64(challenge),
+      aaSignature: bytesToBase64(signChallenge(challenge)),
+    },
+    signChallenge,
+  }
 }

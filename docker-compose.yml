@@ -39,7 +39,8 @@ services:
       DATABASE_CA: ${DATABASE_CA:-}
       CNP_HMAC_KEY: ${CNP_HMAC_KEY:?setează CNP_HMAC_KEY în .env (openssl rand -hex 32)}
       ADMIN_TOKEN: ${ADMIN_TOKEN:?setează ADMIN_TOKEN în .env}
-      SESSION_SECRET: ${SESSION_SECRET:-}
+      # obligatoriu în producție: sesiunile alegătorilor se semnează cu el (openssl rand -hex 32)
+      SESSION_SECRET: ${SESSION_SECRET:?setează SESSION_SECRET în .env (openssl rand -hex 32)}
       CSCA_DIR: /pki/csca
       PKI_DIR: /pki
       GENERATE_TEST_PKI: ${GENERATE_TEST_PKI:-true}

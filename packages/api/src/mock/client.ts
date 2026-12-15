@@ -225,7 +225,10 @@ export function createMockClient(ctx: MockContext, run: Run, { openEnrollment = 
           throw new ApiError(400, err instanceof Error ? err.message : 'DG1 invalid')
         }
         if (!mrz?.valid || !mrz.cnp) throw new ApiError(400, 'DG1 nu conține un MRZ valid cu CNP')
-        return registerCnp(id, mrz.cnp, input.credentialPubkey, 'nfc')
+        const registration = registerCnp(id, mrz.cnp, input.credentialPubkey, 'nfc')
+        // Chip Authentication o face oricum telefonul; semnătura cipului (Active Authentication) o verifică
+        // doar serverul real, deci aici nu se pretinde
+        return input.chip?.chipAuthentication === 'ok' && input.chip.dg14 ? { ...registration, chipCheck: 'chip-authentication' as const } : registration
       }),
     authChallenge: (id, credentialPubkey) =>
       run(() => {

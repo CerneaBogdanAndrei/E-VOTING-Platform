@@ -6,13 +6,14 @@
 // cu cheia ei (REGISTRAR_SECRET_KEY), iar urna și verificatorul public acceptă doar credentiale semnate.
 
 import { ConflictException, ForbiddenException, Inject, Injectable, ServiceUnavailableException } from '@nestjs/common'
-import { base64ToBytes, isValidCnp, mrzFromDg1, parseMrz, type Registration, type RegistrationMethod, type TrustLevel } from '@evoting/api'
+import { base64ToBytes, isValidCnp, mrzFromDg1, parseMrz, type ChipCheck, type Registration, type RegistrationMethod, type TrustLevel } from '@evoting/api'
 import { cnpHmac, isCredentialPubkey, signRegistration } from '@evoting/crypto'
 import { AuditService } from '../audit/audit.service.js'
 import { bad, obj, str } from '../common/validate.js'
 import { CONFIG, type AppConfig } from '../config.js'
 import { Database, isUniqueViolation } from '../db/database.service.js'
 import { ElectionsRepository } from '../elections/elections.repository.js'
+import { verifyActiveAuthentication } from '../nfc/chip-auth.js'
 import { PassiveAuthService } from '../nfc/passive-auth.service.js'
 
 const TRUST_RANK: Record<TrustLevel, number> = { optic: 1, criptografic: 2 }
@@ -38,6 +39,8 @@ export class RegistrationService {
    * NFC: serverul face Passive Authentication pe SOD (semnătura până la CSCA și
    * hash-ul DG1), apoi extrage CNP-ul din MRZ-ul din DG1. Verificarea e aici, nu
    * în aplicație, pentru că o aplicație modificată ar putea pretinde orice.
+   * Dacă telefonul a trimis și dovezile anti-clonare (DG14, DG15, semnătura cipului),
+   * hash-urile lor trebuie să fie în SOD, iar semnătura cipului trebuie să fie validă.
    */
   async registerNfc(electionId: string, body: unknown): Promise<Registration> {
     const input = obj(body, 'înregistrarea')
@@ -49,8 +52,13 @@ export class RegistrationService {
     } catch {
       throw bad('DG1 și SOD trebuie trimise în base64')
     }
-    const pa = await this.passiveAuth.verify(dg1, sod)
+    const chip = chipEvidence(input.chip)
+    const extra: Record<number, Uint8Array> = {}
+    if (chip.dg14) extra[14] = chip.dg14
+    if (chip.dg15) extra[15] = chip.dg15
+    const pa = await this.passiveAuth.verify(dg1, sod, extra)
     if (!pa.ok) throw bad(`Passive Authentication a eșuat: ${pa.reason}`)
+    const chipCheck = checkChip(chip)
     let mrz
     try {
       mrz = parseMrz(mrzFromDg1(dg1))
@@ -60,7 +68,7 @@ export class RegistrationService {
     if (!mrz?.valid) throw bad('MRZ-ul din DG1 nu trece cifrele de control')
     if (mrz.expired) throw bad('Documentul este expirat')
     if (!mrz.cnp) throw bad('CNP-ul nu a putut fi extras din DG1')
-    return this.register(electionId, mrz.cnp, input.credentialPubkey, 'nfc', { dsc: pa.signer })
+    return this.register(electionId, mrz.cnp, input.credentialPubkey, 'nfc', { dsc: pa.signer, chip: chipCheck ?? 'neverificat' }, chipCheck)
   }
 
   private async register(
@@ -69,6 +77,7 @@ export class RegistrationService {
     credentialPubkey: unknown,
     method: RegistrationMethod,
     extra: Record<string, unknown> = {},
+    chipCheck: ChipCheck | null = null,
   ): Promise<Registration> {
     if (!isCredentialPubkey(credentialPubkey)) throw bad('Cheia de credential nu e o cheie publică Ed25519 validă')
     const hmac = cnpHmac(this.config.cnpHmacKey, cnp)
@@ -127,7 +136,14 @@ export class RegistrationService {
         )
         // în jurnal intră doar credentialul și metoda, nu și HMAC-ul (care ar lega credentialul de persoană)
         await this.audit.log('alegător', replacedPrevious ? 'voter.reregister' : 'voter.register', electionId, { credentialPubkey, method, ...extra }, client)
-        const registration: Registration = { electionId, credentialPubkey, method, trustLevel, registeredAt: rows[0].registered_at.toISOString() }
+        const registration: Registration = {
+          electionId,
+          credentialPubkey,
+          method,
+          trustLevel,
+          registeredAt: rows[0].registered_at.toISOString(),
+          ...(chipCheck ? { chipCheck } : {}),
+        }
         return replacedPrevious ? { ...registration, replacedPrevious } : registration
       } catch (err) {
         if (isUniqueViolation(err, 'registrations_election_id_cnp_hmac_key')) throw new ConflictException('Persoana este deja înregistrată la acest scrutin')
@@ -136,4 +152,52 @@ export class RegistrationService {
       }
     })
   }
+}
+
+interface ChipInput {
+  dg14?: Uint8Array
+  dg15?: Uint8Array
+  aaChallenge?: Uint8Array
+  aaSignature?: Uint8Array
+  /** Ce spune aplicația despre Chip Authentication (pe care serverul nu o poate reface). */
+  chipAuthentication?: string
+}
+
+/** Dovezile anti-clonare din cerere (toate opționale; profilurile mai vechi nu le au). */
+function chipEvidence(value: unknown): ChipInput {
+  if (value === undefined || value === null) return {}
+  const input = obj(value, 'chip')
+  const bytes = (field: string, max: number) => {
+    const v = input[field]
+    if (v === undefined || v === null || v === '') return undefined
+    try {
+      return base64ToBytes(str(v, field, { max }))
+    } catch (err) {
+      if (err instanceof Error && 'getStatus' in err) throw err
+      throw bad(`chip.${field} trebuie trimis în base64`)
+    }
+  }
+  const status = typeof input.chipAuthentication === 'string' ? input.chipAuthentication : undefined
+  return {
+    dg14: bytes('dg14', 8000),
+    dg15: bytes('dg15', 4000),
+    aaChallenge: bytes('aaChallenge', 100),
+    aaSignature: bytes('aaSignature', 2000),
+    chipAuthentication: status,
+  }
+}
+
+/**
+ * Cum se știe că cipul e cel original. Active Authentication o verifică serverul (o semnătură greșită
+ * oprește înregistrarea: e semnul unei copii); Chip Authentication o face telefonul, iar serverul o
+ * acceptă doar dacă DG14 (cheia cipului) a trecut prin Passive Authentication.
+ */
+function checkChip(chip: ChipInput): ChipCheck | null {
+  if (chip.dg15 && chip.aaChallenge && chip.aaSignature) {
+    const aa = verifyActiveAuthentication({ dg15: chip.dg15, dg14: chip.dg14, challenge: chip.aaChallenge, signature: chip.aaSignature })
+    if (aa.ok) return 'active-authentication'
+    if (aa.definitive) throw bad(`Semnătura cipului (Active Authentication) nu e validă: ${aa.reason}. Datele pot fi copiate pe alt cip.`)
+  }
+  if (chip.dg14 && chip.chipAuthentication === 'ok') return 'chip-authentication'
+  return null
 }

@@ -1,5 +1,6 @@
 // Citirea cărții electronice de identitate: PACE cu CAN-ul, apoi DG1 (datele din MRZ) și SOD (semnătura
 // statului). Serverul verifică SOD-ul la fiecare înscriere (Passive Authentication); poza (DG2) nu se citește.
+// Apoi cipul își dovedește originalitatea (Chip Authentication sau Active Authentication), dacă le are.
 
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
@@ -27,10 +28,10 @@ export default function NfcProfileScreen() {
     setError(undefined)
     try {
       if (!nfcModule.isEnabled()) throw new Error('NFC-ul e oprit. Pornește-l din setările rapide ale telefonului și încearcă din nou.')
-      const { dg1, sod } = await nfcModule.readDocument(can)
+      const { dg1, sod, chip } = await nfcModule.readDocument(can)
       const mrz = parseMrz(mrzFromDg1(base64ToBytes(dg1)))
       if (!mrz?.valid || !mrz.cnp) throw new Error('Datele de pe cip nu conțin un CNP valid.')
-      setPendingIdentity(identityFromMrz(mrz, 'nfc', { dg1, sod }))
+      setPendingIdentity(identityFromMrz(mrz, 'nfc', { dg1, sod, ...(chip ? { evidence: chip } : {}) }))
       router.push({ pathname: '/profil-nou/confirma', params })
     } catch (err) {
       setError(friendlyNfcError(errorMessage(err)))
@@ -97,8 +98,13 @@ export default function NfcProfileScreen() {
         <Step n={2} title="Datele și semnătura statului" text="Se citesc doar datele din zona MRZ (DG1) și semnătura lor (SOD). Poza nu se citește." />
         <Step
           n={3}
+          title="Cipul își dovedește originalitatea"
+          text="Cipul folosește o cheie secretă pusă de stat, care nu se poate copia (Chip Authentication sau Active Authentication). Așa se vede că datele nu sunt copiate pe alt cip."
+        />
+        <Step
+          n={4}
           title="Verificarea pe server"
-          text="La fiecare înscriere, serverul verifică semnătura până la certificatul României (Passive Authentication)."
+          text="La fiecare înscriere, serverul verifică semnătura până la certificatul României (Passive Authentication) și, dacă există, semnătura cipului."
         />
       </Details>
     </Screen>

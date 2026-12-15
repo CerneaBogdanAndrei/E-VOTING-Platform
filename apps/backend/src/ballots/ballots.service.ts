@@ -5,6 +5,7 @@ import { ConflictException, ForbiddenException, Inject, Injectable, Unauthorized
 import type { BallotReceipt } from '@evoting/api'
 import {
   appendEntry,
+  ballotHash,
   verifyBallot,
   verifyRegistration,
   type Ballot,
@@ -89,13 +90,22 @@ export class BallotsService implements OnModuleDestroy {
         const e = await this.elections.lock(client, electionId)
         if (e.status !== 'open') throw new ConflictException('Scrutinul nu este deschis')
         // înregistrat? a votat? ultima intrare? într-un singur drum până la bază (scrutinul e blocat între timp)
-        const { registered, registrarSignature, votes, last: previous } = await this.elections.castState(client, electionId, ballot.credentialPubkey)
+        const {
+          registered,
+          registrarSignature,
+          votes,
+          duplicate,
+          last: previous,
+        } = await this.elections.castState(client, electionId, ballot.credentialPubkey, ballotHash(ballot))
         if (!registered) throw new ForbiddenException('Credential neînregistrat la acest scrutin')
         // un credential apărut în bază fără semnătura autorității de înregistrare nu votează
         if (e.registrar_pubkey && !verifyRegistration(e.registrar_pubkey, electionId, ballot.credentialPubkey, registrarSignature)) {
           throw new ForbiddenException('Credentialul nu e semnat de autoritatea de înregistrare')
         }
         if (votes > 0 && !e.allow_revote) throw new ConflictException('Acest credential a votat deja')
+        // același buletin trimis din nou (o reîncercare după un răspuns pierdut) nu intră a doua oară: la revot, verificatorul
+        // public ar lua altfel copia drept un buletin vechi pus din nou în registru
+        if (duplicate) throw new ConflictException('Acest buletin a fost deja primit: un buletin nou se criptează din nou, cu alte numere aleatoare')
         if (votes >= MAX_VOTES_PER_CREDENTIAL) throw new ConflictException(`Un credential poate vota de cel mult ${MAX_VOTES_PER_CREDENTIAL} ori`)
         // Ora se ia abia acum, cu rândul scrutinului blocat: intrările primesc ore în ordinea lor
         // de pe board, cum cere verificatorul. Luată înainte de blocare, două voturi simultane

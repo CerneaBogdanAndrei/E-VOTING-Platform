@@ -21,6 +21,7 @@ import { AuditService } from './audit/audit.service.js'
 import { AuthController } from './auth/auth.controller.js'
 import { AuthService } from './auth/auth.service.js'
 import { BallotsService } from './ballots/ballots.service.js'
+import { RateLimitStorage, throttlers } from './common/throttle.js'
 import { CONFIG, type AppConfig } from './config.js'
 import { Database } from './db/database.service.js'
 import { AutoCloseService } from './elections/auto-close.service.js'
@@ -33,23 +34,29 @@ import { SystemController } from './system/system.controller.js'
 import { TallyService } from './tally/tally.service.js'
 import { TrusteesService } from './trustees/trustees.service.js'
 
-/** Limita generală: 600 de cereri pe minut per IP. Rutele sensibile au limita strictă din common/throttle.ts. */
-const GENERAL_LIMIT = { ttl: 60_000, limit: 600 }
-
 @Module({})
 export class AppModule {
+  // contoarele stricte ale limitării de rată stau în bază (common/throttle.ts)
+  constructor(db: Database, storage: RateLimitStorage) {
+    storage.attach(db)
+  }
+
   static forConfig(config: AppConfig): DynamicModule {
+    // limita generală (600 pe minut, în memorie) și cea strictă a rutelor @Sensitive() (în PostgreSQL)
+    const storage = new RateLimitStorage()
     return {
       module: AppModule,
       imports: [
         ThrottlerModule.forRoot({
-          throttlers: [{ name: 'default', ...GENERAL_LIMIT }],
+          throttlers: throttlers(config.sensitiveLimit),
           skipIf: () => !config.rateLimit,
+          storage,
         }),
       ],
       controllers: [ElectionsController, AuthController, AdminController, SystemController],
       providers: [
         { provide: CONFIG, useValue: config },
+        { provide: RateLimitStorage, useValue: storage },
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         Database,
         AuditService,

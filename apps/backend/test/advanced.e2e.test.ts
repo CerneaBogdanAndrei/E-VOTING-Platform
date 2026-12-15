@@ -161,7 +161,11 @@ describe('backend: scrutine pe același buletin, revot, t-din-n, autoritatea de 
     assert.equal(election.allowRevote, true)
     const { opened, keys } = await openWithKeys(election, trusteeTokens)
     const first = await vote(opened, CNPS[0], 0)
-    const second = await submitBallot(s.api, opened, first.v, prepareBallot(opened, first.v, 2))
+    const secondBallot = prepareBallot(opened, first.v, 2)
+    const second = await submitBallot(s.api, opened, first.v, secondBallot)
+    // același buletin, retrimis (o reîncercare după un răspuns pierdut): nu intră a doua oară în registru,
+    // altfel verificatorul public l-ar lua drept un buletin vechi pus din nou (auditul din 15 decembrie)
+    await assert.rejects(submitBallot(s.api, opened, first.v, secondBallot), rejects(409, /deja primit/))
     await vote(opened, CNPS[1], 2)
     assert.deepEqual(await verifyOwnBallot(s.api, election.id, first.receipt), { status: 'ok', seq: 1, supersededBy: 2 })
     assert.equal((await recoverReceipt(s.api, election.id, first.v.publicKey))?.seq, second.seq)

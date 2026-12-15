@@ -111,7 +111,17 @@ function withinValidity(cert: X509Certificate, now: Date) {
   return new Date(cert.validFrom) <= now && now <= new Date(cert.validTo)
 }
 
-export function verifyPassiveAuth(dg1: Uint8Array, sod: Uint8Array, trustStore: X509Certificate[], now = new Date()): PassiveAuthResult {
+/**
+ * `extra`: alte grupuri de date citite de pe cip (de exemplu DG14 și DG15, pentru protecția anti-clonare);
+ * fiecare trebuie să aibă hash-ul în SOD, altfel verificarea eșuează.
+ */
+export function verifyPassiveAuth(
+  dg1: Uint8Array,
+  sod: Uint8Array,
+  trustStore: X509Certificate[],
+  now = new Date(),
+  extra: Record<number, Uint8Array> = {},
+): PassiveAuthResult {
   try {
     const parsed = asn1js.fromBER(toBuffer(unwrapSod(sod)))
     if (parsed.offset === -1) return fail('SOD-ul nu e ASN.1 valid')
@@ -128,6 +138,12 @@ export function verifyPassiveAuth(dg1: Uint8Array, sod: Uint8Array, trustStore: 
     const expected = lds.hashes.get(1)
     if (!expected) return fail('SOD-ul nu conține hash-ul DG1')
     if (!createHash(lds.hashAlgorithm).update(dg1).digest().equals(expected)) return fail('hash-ul DG1 nu corespunde celui semnat în SOD (date modificate)')
+    for (const [num, bytes] of Object.entries(extra)) {
+      const hash = lds.hashes.get(Number(num))
+      if (!hash) return fail(`SOD-ul nu conține hash-ul DG${num}`)
+      if (!createHash(lds.hashAlgorithm).update(bytes).digest().equals(hash))
+        return fail(`hash-ul DG${num} nu corespunde celui semnat în SOD (date modificate)`)
+    }
 
     // 2. semnătura Document Signer-ului peste atributele semnate
     if (signedData.signerInfos.length !== 1) return fail('SOD-ul trebuie să aibă exact un semnatar')

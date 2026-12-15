@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { Alert, View } from 'react-native'
 import { Text } from '../../components/ui/Text'
 import { server } from '../../api'
+import { ChipStatus } from '../../components/identity/ChipStatus'
 import { IdentityCard } from '../../components/identity/IdentityCard'
 import { Button, Row, Screen, Section, Segmented, SwitchRow } from '../../components/ui'
 import { authenticate, deviceSecurity, type DeviceSecurity } from '../../lib/lock'
@@ -58,6 +59,9 @@ export default function ProfileScreen() {
           variant="secondary"
           onPress={() => router.push({ pathname: '/profil-nou/nfc', params: { upgrade: '1' } })}
         />
+      )}
+      {identity.chip && (
+        <ChipStatus evidence={identity.chip.evidence} onReadAgain={() => router.push({ pathname: '/profil-nou/nfc', params: { upgrade: '1' } })} />
       )}
 
       <Section

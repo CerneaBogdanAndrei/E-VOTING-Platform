@@ -36,12 +36,9 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "expo start",
-    "dev": "expo start --lan",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
-    "web": "expo start --web",
+    "pretypecheck": "npm --prefix ../.. run build:packages",
     "typecheck": "tsc --noEmit",
+    "pretest": "npm --prefix ../.. run build:packages",
     "test": "jest"
   },
   "private": true,

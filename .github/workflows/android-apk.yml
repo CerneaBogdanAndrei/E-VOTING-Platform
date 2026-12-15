@@ -1,11 +1,13 @@
 name: Android APK
 
-# Construiește aplicația mobilă (cu modulele native NFC și OCR) pe serverele GitHub,
-# care au Android SDK, și pune APK-ul în folderul apk/ din branch și ca artifact.
+# Construiește aplicația mobilă (cu modulele native NFC și OCR) pe serverele GitHub, care au Android SDK,
+# și o publică în Release-ul „apk” al proiectului. Link-ul de descărcare rămâne mereu același:
+#   https://github.com/CerneaBogdanAndrei/E-VOTING-Platform/releases/download/apk/vot-verificabil.apk
+# (se deschide direct de pe telefon; Android cere o dată permisiunea de instalare din browser).
 #
-# Rulează doar la cerere: Actions → Android APK → Run workflow (de exemplu înainte de susținere).
-# În timpul lucrului, aplicația se încearcă direct pe telefon cu Expo Go, fără APK: modificările apar
-# în câteva secunde (apps/mobile/README.md, „Pe telefon, fără APK”).
+# Rulează singur la fiecare push care schimbă aplicația sau pachetele comune, pe orice branch (APK-ul din
+# Release e cel mai nou construit; notele lui spun din ce commit și de pe ce branch), și la cerere:
+# Actions → Android APK → Run workflow. APK-ul nu se mai pune în repo: fiecare versiune adăuga ~67 MB în istoric.
 #
 # Fără EXPO_PUBLIC_API_URL, aplicația pornește cu serverul integrat (totul pe telefon, mod demonstrativ).
 # Serverul se poate schimba oricând din aplicație (Profil → Server); api_url doar alege serverul implicit:
@@ -18,12 +20,18 @@ on:
         description: 'Serverul implicit al aplicației (gol = serverul integrat, pe telefon)'
         required: false
         default: ''
+  push:
+    paths:
+      - apps/mobile/**
+      - packages/**
+      - .github/workflows/android-apk.yml
 
 permissions:
   contents: write
 
+# un singur Release pentru toate branch-urile: construcțiile se fac pe rând, ultima câștigă
 concurrency:
-  group: android-apk-${{ github.ref }}
+  group: android-apk
   cancel-in-progress: true
 
 jobs:
@@ -62,29 +70,25 @@ jobs:
         working-directory: apps/mobile/android
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --stacktrace
 
-      - name: Copiază APK-ul în apk/
+      - name: Copiază APK-ul
         run: |
-          mkdir -p apk
-          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk apk/vot-verificabil.apk
-          ls -la apk
+          mkdir -p "$RUNNER_TEMP/apk"
+          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apk/vot-verificabil.apk"
+          ls -la "$RUNNER_TEMP/apk"
 
       - uses: actions/upload-artifact@v4
         with:
           name: vot-verificabil-apk
-          path: apk/vot-verificabil.apk
+          path: ${{ runner.temp }}/apk/vot-verificabil.apk
 
-      - name: Salvează APK-ul în branch
-        if: github.ref_type == 'branch'
+      - name: Publică APK-ul în Release-ul „apk”
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # expo prebuild modifică fișiere versionate (ex. scripturile din package.json): se anulează,
-          # iar APK-ul se adaugă peste ultima versiune a branch-ului
-          cp apk/vot-verificabil.apk "$RUNNER_TEMP/vot-verificabil.apk"
-          git checkout -- .
-          git pull --ff-only origin "${GITHUB_REF_NAME}"
-          mkdir -p apk
-          cp "$RUNNER_TEMP/vot-verificabil.apk" apk/vot-verificabil.apk
-          git add apk/vot-verificabil.apk
-          git commit -m "APK construit din ${GITHUB_SHA::7} [skip ci]" || exit 0
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          # Release-ul se reface la fiecare construcție, legat de commit-ul din care e făcut APK-ul
+          gh release delete apk --cleanup-tag --yes || true
+          gh release create apk "$RUNNER_TEMP/apk/vot-verificabil.apk" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "APK (ultima construcție)" \
+            --notes "Construit din ${GITHUB_SHA::7}, branch ${GITHUB_REF_NAME}, la $(date -u '+%Y-%m-%d %H:%M') UTC. Server implicit: ${EXPO_PUBLIC_API_URL:-integrat (mod demonstrativ)}. Instalare: deschide pe telefon https://github.com/${GITHUB_REPOSITORY}/releases/download/apk/vot-verificabil.apk"
