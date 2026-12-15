@@ -17,6 +17,7 @@ export { checkCnp, cnpBirthDate, isValidCnp, generateCnp, parseCnpList, parseCnp
 export { parseMrz, normalizeMrzLines, mrzCheckDigit, type MrzData, type MrzCheck, type MrzFormat } from './identity/mrz.js'
 export { buildTd1, buildTd2, type MrzInput } from './identity/mrz-build.js'
 export { mrzFromDg1, dg1FromMrz, base64ToBytes, bytesToBase64 } from './identity/dg1.js'
+export { chipSummary, chipCheckLabel, type ChipSummary } from './identity/chip.js'
 export {
   authenticate,
   electionParams,

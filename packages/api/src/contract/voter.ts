@@ -8,11 +8,43 @@ export interface RegisterOcrInput {
   credentialPubkey: string
 }
 
+/**
+ * Ce a aflat telefonul despre autenticitatea cipului, la citire (ICAO 9303, partea 11). Datele binare sunt în
+ * base64. Câmpurile lipsesc la profilurile citite înainte de această verificare.
+ */
+export interface ChipEvidence {
+  /** Grupurile de date anunțate în SOD (de exemplu 1, 2, 3, 7, 14). */
+  dataGroups?: number[]
+  /** Protocolul PACE folosit (numele lui în JMRTD). */
+  pace?: string
+  /** Chip Authentication, pe baza cheii din DG14: făcută de telefon. */
+  chipAuthentication?: 'ok' | 'failed' | 'unsupported'
+  caProtocol?: string
+  caError?: string
+  /** Active Authentication, pe baza cheii din DG15: cipul a semnat provocarea; serverul verifică semnătura. */
+  activeAuthentication?: 'done' | 'failed' | 'unsupported'
+  aaError?: string
+  dg14?: string
+  dg15?: string
+  /** Provocarea de 8 octeți și semnătura cipului peste ea. */
+  aaChallenge?: string
+  aaSignature?: string
+}
+
+/**
+ * Cum s-a arătat că datele vin de pe cipul original, nu de pe o copie:
+ * `active-authentication` = semnătura cipului, verificată de server;
+ * `chip-authentication` = verificată de aplicație (cheia cipului din DG14, semnată de stat).
+ */
+export type ChipCheck = 'active-authentication' | 'chip-authentication'
+
 export interface RegisterNfcInput {
   /** DG1 și SOD citite de pe cip, base64. Serverul face Passive Authentication. */
   dg1: string
   sod: string
   credentialPubkey: string
+  /** Dovezile anti-clonare de la citire, dacă există. */
+  chip?: ChipEvidence
 }
 
 export interface Registration {
@@ -26,6 +58,8 @@ export interface Registration {
    * înlocuit cu acesta. Posibil doar cu același nivel de încredere sau mai mare.
    */
   replacedPrevious?: boolean
+  /** Doar la NFC: cum s-a dovedit că cipul e cel original (lipsește dacă nu s-a putut dovedi). */
+  chipCheck?: ChipCheck
 }
 
 /** Ce se publică despre înregistrări: doar credentialele, fără nicio legătură cu persoana. */

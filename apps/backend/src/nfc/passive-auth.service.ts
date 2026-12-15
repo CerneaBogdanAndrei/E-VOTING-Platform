@@ -49,7 +49,8 @@ export class PassiveAuthService implements OnModuleInit {
     if (this.trustStore.length === 0) this.logger.warn('Niciun certificat CSCA: înregistrarea prin NFC va fi refuzată')
   }
 
-  async verify(dg1: Uint8Array, sod: Uint8Array): Promise<PassiveAuthResult> {
-    return verifyPassiveAuth(dg1, sod, this.trustStore)
+  /** `extra`: alte grupuri de date de pe cip (DG14, DG15), verificate și ele față de SOD. */
+  async verify(dg1: Uint8Array, sod: Uint8Array, extra: Record<number, Uint8Array> = {}): Promise<PassiveAuthResult> {
+    return verifyPassiveAuth(dg1, sod, this.trustStore, new Date(), extra)
   }
 }

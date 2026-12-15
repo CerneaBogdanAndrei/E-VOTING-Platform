@@ -15,6 +15,13 @@ import org.jmrtd.PACEKeySpec
 import org.jmrtd.PassportService
 import org.jmrtd.lds.CardAccessFile
 import org.jmrtd.lds.PACEInfo
+import org.jmrtd.lds.SODFile
+import org.jmrtd.lds.SecurityInfo
+import org.jmrtd.lds.icao.DG14File
+import org.jmrtd.lds.icao.DG15File
+import org.jmrtd.protocol.ReadBinaryAPDUSender
+import java.io.ByteArrayInputStream
+import java.security.SecureRandom
 import java.security.Security
 
 /**
@@ -23,6 +30,12 @@ import java.security.Security
  * semnate de stat). Poza (DG2) nu se citește. Verificarea semnăturii (Passive
  * Authentication) se face pe server, nu aici: o aplicație modificată ar putea
  * pretinde orice.
+ *
+ * Apoi protecția împotriva cipurilor copiate (ICAO 9303, partea 11), dacă cipul o oferă:
+ *   - Active Authentication (DG15): cipul semnează o provocare aleatoare; semnătura pleacă la server;
+ *   - Chip Authentication (DG14): schimb de chei cu cheia statică a cipului, apoi o citire cu cheile noi,
+ *     comparată cu DG1 citit înainte; doar cipul original are cheia privată care le dă.
+ * Un eșec aici nu oprește citirea: datele (DG1, SOD) sunt deja citite, iar rezultatul ajunge în `chip`.
  *
  * Nu se încearcă niciodată PIN-ul cardului: doar CAN-ul tipărit pe față.
  */
@@ -82,6 +95,79 @@ class EvotingNfcModule : Module() {
     NfcAdapter.getDefaultAdapter(activity)?.disableReaderMode(activity)
   }
 
+  private fun b64(bytes: ByteArray): String = Base64.encodeToString(bytes, Base64.NO_WRAP)
+
+  private fun readFile(service: PassportService, fid: Short): ByteArray =
+    service.getInputStream(fid, PassportService.DEFAULT_MAX_BLOCKSIZE).use { it.readBytes() }
+
+  private fun errorText(e: Exception): String = (e.cause?.message ?: e.message ?: e.javaClass.simpleName).take(200)
+
+  /**
+   * Protecția anti-copiere, după ce DG1 și SOD au fost citite. Grupurile de date prezente se află din SOD
+   * (lista hash-urilor semnate de stat). Întâi Active Authentication (merge pe canalul PACE), apoi Chip
+   * Authentication, care schimbă cheile canalului.
+   */
+  private fun checkChip(service: PassportService, cardService: CardService, dg1: ByteArray, sod: ByteArray, pace: PACEInfo): Map<String, Any> {
+    val result = mutableMapOf<String, Any>()
+    result["pace"] = pace.protocolOIDString ?: pace.objectIdentifier
+    val groups = try {
+      SODFile(ByteArrayInputStream(sod)).dataGroupHashes.keys.sorted()
+    } catch (e: Exception) {
+      emptyList()
+    }
+    result["dataGroups"] = groups
+
+    // Active Authentication: cipul semnează 8 octeți aleatori cu cheia lui privată; serverul verifică
+    if (15 in groups) {
+      try {
+        val dg15 = readFile(service, PassportService.EF_DG15)
+        result["dg15"] = b64(dg15)
+        val publicKey = DG15File(ByteArrayInputStream(dg15)).publicKey
+        val challenge = ByteArray(8).also { SecureRandom().nextBytes(it) }
+        val aa = service.doAA(publicKey, null, null, challenge)
+        result["aaChallenge"] = b64(challenge)
+        result["aaSignature"] = b64(aa.response)
+        result["activeAuthentication"] = "done"
+      } catch (e: Exception) {
+        result["activeAuthentication"] = "failed"
+        result["aaError"] = errorText(e)
+      }
+    } else {
+      result["activeAuthentication"] = "unsupported"
+    }
+
+    // Chip Authentication: chei noi din cheia statică a cipului (DG14); o citire cu ele dovedește cheia privată
+    if (14 in groups) {
+      try {
+        val dg14Bytes = readFile(service, PassportService.EF_DG14)
+        result["dg14"] = b64(dg14Bytes)
+        val dg14 = DG14File(ByteArrayInputStream(dg14Bytes))
+        val keyInfo = dg14.chipAuthenticationPublicKeyInfos.firstOrNull()
+          ?: throw IllegalStateException("DG14 nu conține cheia publică pentru Chip Authentication")
+        val caInfo = dg14.chipAuthenticationInfos.firstOrNull { it.keyId == keyInfo.keyId } ?: dg14.chipAuthenticationInfos.firstOrNull()
+        // fără ChipAuthenticationInfo, ICAO cere varianta 1 cu 3DES
+        val oid = caInfo?.objectIdentifier
+          ?: if (keyInfo.objectIdentifier == SecurityInfo.ID_PK_ECDH) SecurityInfo.ID_CA_ECDH_3DES_CBC_CBC else SecurityInfo.ID_CA_DH_3DES_CBC_CBC
+        service.doEACCA(keyInfo.keyId, oid, keyInfo.objectIdentifier, keyInfo.subjectPublicKey)
+        // citire directă (fără memoria JMRTD) prin canalul cu cheile noi: o copie fără cheia privată n-ar putea răspunde
+        val sender = ReadBinaryAPDUSender(cardService)
+        sender.sendSelectFile(service.wrapper, PassportService.EF_DG1)
+        val head = sender.sendReadBinary(service.wrapper, 0, 0, minOf(16, dg1.size), false, false)
+        if (head == null || !head.contentEquals(dg1.copyOfRange(0, minOf(16, dg1.size)))) {
+          throw IllegalStateException("cipul nu a răspuns corect cu cheile din Chip Authentication")
+        }
+        result["chipAuthentication"] = "ok"
+        result["caProtocol"] = oid
+      } catch (e: Exception) {
+        result["chipAuthentication"] = "failed"
+        result["caError"] = errorText(e)
+      }
+    } else {
+      result["chipAuthentication"] = "unsupported"
+    }
+    return result
+  }
+
   private fun onTag(tag: Tag, can: String) {
     val promise = pending ?: return
     try {
@@ -109,12 +195,14 @@ class EvotingNfcModule : Module() {
       }
       service.sendSelectApplet(true)
 
-      val dg1 = service.getInputStream(PassportService.EF_DG1, PassportService.DEFAULT_MAX_BLOCKSIZE).use { it.readBytes() }
-      val sod = service.getInputStream(PassportService.EF_SOD, PassportService.DEFAULT_MAX_BLOCKSIZE).use { it.readBytes() }
+      val dg1 = readFile(service, PassportService.EF_DG1)
+      val sod = readFile(service, PassportService.EF_SOD)
+      val chip = checkChip(service, cardService, dg1, sod, pace)
       promise.resolve(
         mapOf(
-          "dg1" to Base64.encodeToString(dg1, Base64.NO_WRAP),
-          "sod" to Base64.encodeToString(sod, Base64.NO_WRAP),
+          "dg1" to b64(dg1),
+          "sod" to b64(sod),
+          "chip" to chip,
         ),
       )
     } catch (e: Exception) {
