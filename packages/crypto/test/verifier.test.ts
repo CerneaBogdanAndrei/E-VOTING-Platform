@@ -99,6 +99,26 @@ describe('verificatorul public', () => {
     assert.match(creds.failures[0].message, /a mai votat/)
   })
 
+  it('un buletin vechi pus din nou în registru (la revot ar înlocui votul nou) e detectat', async () => {
+    const bundle = clone(sim.bundle)
+    bundle.election.allowRevote = true
+    bundle.tally = null
+    bundle.result = null
+    const cred = generateCredential()
+    bundle.registrations.push({ credentialPubkey: cred.publicKey })
+    const first = encryptBallot(sim.params, 0, cred.secretKey, cred.publicKey).ballot
+    const second = encryptBallot(sim.params, 2, cred.secretKey, cred.publicKey).ballot
+    // revotul cinstit trece
+    for (const ballot of [first, second]) bundle.board.push(appendEntry(bundle.election.id, bundle.board.at(-1), ballot, new Date().toISOString()))
+    assert.equal((await verifyElection(bundle)).ok, true)
+    // serverul pune din nou primul buletin, semnat valid de alegător: ar conta el, nu ultimul vot
+    bundle.board.push(appendEntry(bundle.election.id, bundle.board.at(-1), first, new Date().toISOString()))
+    const report = await verifyElection(bundle)
+    const creds = report.steps.find((s) => s.id === 'credentials')!
+    assert.equal(creds.status, 'fail')
+    assert.match(creds.failures[0].message, /Repetă criptotextele buletinului #\d+/)
+  })
+
   it('o decriptare parțială modificată e detectată și atribuită trustee-ului', async () => {
     const bundle = clone(sim.bundle)
     const p = bundle.tally!.partials[1]

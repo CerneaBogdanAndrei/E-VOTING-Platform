@@ -96,6 +96,12 @@ export const STEP_TITLES: Record<StepId, string> = {
 }
 
 const MAX_LISTED_FAILURES = 50
+
+/** Criptotextele unei intrări, ca text (null dacă intrarea nu are forma așteptată; asta o raportează alt pas). */
+function ballotContentKey(e: BoardEntry | undefined): string | null {
+  if (!e || !Array.isArray(e.ciphertexts)) return null
+  return e.ciphertexts.map((c) => `${String(c?.a)}:${String(c?.b)}`).join('|')
+}
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err))
 // Disponibil în Node, browser și React Native; declarat aici ca biblioteca să nu depindă de tipurile DOM.
 declare function setTimeout(callback: () => void, ms: number): unknown
@@ -251,6 +257,9 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
   const revote = election.allowRevote === true
   const seen = new Map<string, number>()
   let replaced = 0
+  // criptotextele sunt aleatoare, deci două buletine reale nu au niciodată aceleași criptotexte; repetate,
+  // înseamnă un buletin vechi pus din nou pe registru (la revot, ar înlocui votul mai nou al alegătorului)
+  const contents = new Map<string, number>()
   const signatures = await work.signatures(election.id, board, (done) => progress('credentials', done, board.length))
   for (let k = 0; k < board.length; k++) {
     const e = board[k]
@@ -262,6 +271,12 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
     else if (first !== undefined) replaced++
     else seen.set(credential, e?.seq ?? k + 1)
     if (!signatures[k]) fail(creds, where, 'Semnătura credentialului nu e validă')
+    const content = ballotContentKey(e)
+    if (content !== null) {
+      const copy = contents.get(content)
+      if (copy !== undefined) fail(creds, where, `Repetă criptotextele buletinului #${copy}: un buletin vechi a fost pus din nou în registru`)
+      else contents.set(content, e?.seq ?? k + 1)
+    }
   }
   if (creds.status === 'ok') {
     creds.details.push(

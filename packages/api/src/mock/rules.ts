@@ -3,6 +3,7 @@
 
 import {
   appendEntry,
+  ballotHash,
   checkComplaint,
   checkDealing,
   combinePartialDecryptions,
@@ -393,8 +394,13 @@ export function cast(ctx: MockContext, s: ElectionState, ballot: Ballot, receive
   if (t < new Date(s.data.opensAt).getTime()) throw new ApiError(409, 'Votul nu a început încă')
   if (t > new Date(s.data.closesAt).getTime()) throw new ApiError(409, 'Votul s-a încheiat')
   if (!s.registrations.has(ballot.credentialPubkey)) throw new ApiError(403, 'Credential neînregistrat la acest scrutin')
-  const previous = s.board.filter((e) => e.credentialPubkey === ballot.credentialPubkey).length
+  const mine = s.board.filter((e) => e.credentialPubkey === ballot.credentialPubkey)
+  const previous = mine.length
   if (previous > 0 && !s.data.allowRevote) throw new ApiError(409, 'Acest credential a votat deja')
+  // același buletin, trimis din nou (o reîncercare după un răspuns pierdut): nu intră de două ori în registru
+  const hash = ballotHash(ballot)
+  if (mine.some((e) => e.ballotHash === hash))
+    throw new ApiError(409, 'Acest buletin a fost deja primit: un buletin nou se criptează din nou, cu alte numere aleatoare')
   if (previous >= MAX_VOTES_PER_CREDENTIAL) throw new ApiError(409, `Un credential poate vota de cel mult ${MAX_VOTES_PER_CREDENTIAL} ori`)
   if (verify) {
     const check = verifyBallot(electionParams(ctx.snapshot(s)), ballot)

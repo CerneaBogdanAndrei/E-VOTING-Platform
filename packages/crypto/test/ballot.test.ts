@@ -12,6 +12,9 @@ import {
   verifySignature,
   type ElectionParams,
 } from '../src/index.js'
+import { ed25519 } from '@noble/curves/ed25519.js'
+import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
+import { isCredentialPubkey } from '../src/index.js'
 import { clone, forgeBallot, testKey } from './helpers.js'
 
 describe('buletinul și dovezile zero-knowledge', () => {
@@ -114,5 +117,31 @@ describe('buletinul și dovezile zero-knowledge', () => {
     assert.deepEqual(auditBallot(params, ballot.ciphertexts, secrets), { ok: true, choice: 1, choices: [1] })
     // aplicația pretinde că a criptat candidatul 0, dar a criptat 1
     assert.equal(auditBallot(params, ballot.ciphertexts, { ...secrets, choice: 0 }).ok, false)
+  })
+
+  it('semnătura nu se poate rescrie: R + T (T de ordin mic) pică, pentru că provocarea conține chiar R', () => {
+    const cred = generateCredential()
+    const message = 'evoting/v1/test|mesaj'
+    const signature = hexToBytes(signMessage(cred.secretKey, message))
+    assert.equal(verifySignature(cred.publicKey, message, bytesToHex(signature)), true)
+    // punctul (0, −1), de ordin 2: [8](R + T) = [8]R, dar k = H(R' ‖ A ‖ M) se schimbă odată cu R'
+    const torsion = ed25519.Point.fromHex('ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f')
+    const malleated = new Uint8Array(signature)
+    malleated.set(ed25519.Point.fromBytes(signature.subarray(0, 32)).add(torsion).toBytes(), 0)
+    assert.equal(verifySignature(cred.publicKey, message, bytesToHex(malleated)), false)
+    // nici S + L (S necanonic) nu trece
+    const s = BigInt(`0x${bytesToHex(Uint8Array.from(signature.subarray(32)).reverse())}`) + ed25519.Point.Fn.ORDER
+    const big = new Uint8Array(signature)
+    big.set(hexToBytes(s.toString(16).padStart(64, '0')).reverse(), 32)
+    assert.equal(verifySignature(cred.publicKey, message, bytesToHex(big)), false)
+  })
+
+  it('cheile de credential cu componentă de ordin mic sunt refuzate', () => {
+    const cred = generateCredential()
+    assert.equal(isCredentialPubkey(cred.publicKey), true)
+    const torsion = ed25519.Point.fromHex('ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f')
+    const mixed = ed25519.Point.fromHex(cred.publicKey).add(torsion).toHex()
+    assert.equal(isCredentialPubkey(mixed), false)
+    assert.equal(isCredentialPubkey('0100000000000000000000000000000000000000000000000000000000000000'), false)
   })
 })
