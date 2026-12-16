@@ -56,6 +56,9 @@ services:
       EVOTING_ROLE: ballot-box
       # semnătura și dovezile fiecărui vot se verifică pe toate nucleele, nu doar pe firul principal
       BALLOT_WORKERS: ${BALLOT_WORKERS:-auto}
+      # marca de timp RFC 3161 pe registru, la închidere (off = fără); perioada de contestații înainte de ștergerea datelor
+      TSA_URL: ${TSA_URL:-https://freetsa.org/tsr}
+      PURGE_AFTER_HOURS: ${PURGE_AFTER_HOURS:-72}
       REGISTRAR_PUBLIC_KEY: ${REGISTRAR_PUBLIC_KEY:?setează REGISTRAR_PUBLIC_KEY în .env (npm run registrar-key -w @evoting/backend)}
     # doar în rețeaua internă: Caddy e singura intrare (porturile directe sunt în docker-compose.dev.yml)
     expose:

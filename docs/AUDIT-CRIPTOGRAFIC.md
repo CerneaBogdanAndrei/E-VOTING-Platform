@@ -35,8 +35,8 @@ Bibliotecile de bază, `@noble/curves` și `@noble/hashes`, nu au fost reauditat
 | A1 | Un buletin vechi pus din nou în registru nu era observat la scrutinele cu revot | medie | **reparată** |
 | A2 | Semnăturile Ed25519 se verificau după regulile permisive ZIP-215 | scăzută | **reparată** |
 | A3 | Chei de credential cu componentă de ordin mic („amestecate”) | scăzută | **reparată** |
-| A4 | Generarea distribuită a cheii: ultimul trustee poate influența distribuția lui Y | scăzută | documentată |
-| A5 | Datele din fișierul de cheie al trustee-ului nu sunt legate de criptare (AAD) | scăzută | documentată |
+| A4 | Generarea distribuită a cheii: ultimul trustee poate influența distribuția lui Y | scăzută | **reparată** (16 dec., protocolul 2) |
+| A5 | Datele din fișierul de cheie al trustee-ului nu sunt legate de criptare (AAD) | scăzută | **reparată** (16 dec., fișierul de cheie v3) |
 | A6 | Aritmetica cu BigInt nu e în timp constant | informativă | documentată |
 | A7 | Un buletin cu r = 0 își arată singur votul | informativă | documentată |
 | A8 | Active Authentication: provocarea o alege telefonul, nu serverul | informativă | documentată |
@@ -69,7 +69,7 @@ Bibliotecile de bază, `@noble/curves` și `@noble/hashes`, nu au fost reauditat
 
 **Test.** `ballot.test.ts` („cheile de credential cu componentă de ordin mic sunt refuzate”).
 
-### A4. Distribuția cheii publice (scăzută, documentată)
+### A4. Distribuția cheii publice (scăzută, reparată pe 16 decembrie)
 
 **Problema.** În runda întâi, fiecare trustee publică Yᵢ cu o dovadă Schnorr. Dovada oprește atacul cu „cheie rogue”: nimeni nu poate publica o cheie fără să-i știe secretul. Totuși, ultimul trustee vede cheile celorlalți înainte să o aleagă pe a lui. Ar putea genera multe chei și o păstra pe cea care dă un Y cu o anumită proprietate (de exemplu, un anumit bit). Este observația lui Gennaro și coautorii (1999) despre „Joint-Feldman”.
 
@@ -77,15 +77,21 @@ Bibliotecile de bază, `@noble/curves` și `@noble/hashes`, nu au fost reauditat
 - Influențarea distribuției lui Y nu ajută la decriptarea voturilor: Gennaro, Jarecki, Krawczyk și Rabin (2003) arată că schemele bazate pe logaritmul discret rămân sigure.
 - O contestație întemeiată oprește scrutinul, nu scoate trustee-ul din calcul, deci nici varianta prin descalificare nu e posibilă.
 
-**Reparația posibilă.** Fiecare trustee publică întâi H(Yᵢ) și abia după ce le-au publicat toți, Yᵢ (o rundă în plus).
+**Reparația (16 decembrie, protocolul 2).** Fiecare trustee publică întâi angajamentul cheii, H(LP("evoting/v2/trustee-key-commitment", scrutin, trustee, Yᵢ, c, s)), cu (c, s) dovada Schnorr; abia după ce le-au publicat toți, trimite Yᵢ și dovada. Angajamentul îl leagă de cheia aleasă înainte să le vadă pe ale celorlalți, deci nu mai are ce încerca. Atacul cu „cheie rogue” era deja oprit de dovada Schnorr; angajamentul oprește influențarea distribuției lui Y.
+- `packages/crypto/src/trustee.ts` (`keyCommitment`, `matchesCommitment`); serverul (`trustees.service.ts`, `POST /elections/:id/trustees/commit`, migrarea 012) refuză o cheie înainte de toate angajamentele și o cheie care nu corespunde angajamentului ei; serverul integrat aplică aceleași reguli.
+- Verificatorul public (`verify.ts`), la scrutinele cu protocolul 2: fiecare Yᵢ corespunde angajamentului ei, iar în jurnalul de audit (cu lanț de hash-uri) toate angajamentele apar înaintea primei chei dezvăluite.
+- CLI-ul: `keygen` publică angajamentul și așteaptă angajamentele celorlalți, apoi trimite cheia; `reveal` o trimite mai târziu.
+- Teste: `packages/crypto/test/protocol-v2.test.ts` (angajamentul, cheia neangajată, cheia dezvăluită prea devreme), `apps/backend/test/election-flow.e2e.test.ts` (refuzurile serverului), `apps/backend/test/cli.e2e.test.ts`.
 
-### A5. Fișierul de cheie al trustee-ului (scăzută, documentată)
+Scrutinele create înainte (protocolul 1) se verifică în continuare după regulile lor.
+
+### A5. Fișierul de cheie al trustee-ului (scăzută, reparată pe 16 decembrie)
 
 **Problema.** Cheia secretă e criptată cu AES-256-GCM, cu cheia derivată prin scrypt (N = 2¹⁵, r = 8, p = 1), cu sare și IV aleatoare. Restul fișierului (scrutinul, trustee-ul, Yᵢ) nu e legat de criptare ca date asociate (AAD), deci cine poate scrie fișierul le poate schimba.
 
 **De ce rămâne.** `partialDecrypt` verifică oricum că xᵢG = Yᵢ, iar dovezile publice leagă fiecare decriptare de Yᵢ-ul publicat. O schimbare în fișier duce doar la o eroare, nu la o decriptare greșită acceptată.
 
-**Reparația posibilă.** Metadatele ca AAD, într-o versiune nouă a formatului de fișier.
+**Reparația (16 decembrie).** Fișierul de cheie versiunea 3 (`packages/api/src/trustee/keyfile.ts`, comun CLI-ului și panoului comisiei): toate metadatele (formatul, versiunea, rolul, scrutinul, trustee-ul, Yᵢ, dovada, angajamentul, serverul, data) și parametrii criptării (scrypt, sarea, IV-ul) intră în AES-256-GCM ca date asociate autentificate, sub forma JSON-ului lor canonic. Orice schimbare în ele face decriptarea să pice. Fișierele versiunii 2 se citesc în continuare. Testul `packages/api/test/keyfile.test.ts` schimbă, pe rând, fiecare câmp și verifică faptul că fișierul nu se mai deschide.
 
 ### A6. Timp constant (informativă, documentată)
 
@@ -107,6 +113,15 @@ Protecția anti-clonare adăugată pe 15 decembrie are două limite asumate (ANA
 - **Chip Authentication:** e nerepudiabilă prin construcție, deci serverul nu o poate reface. Primește rezultatul de la aplicație și verifică doar că DG14 (cheia cipului) e semnat de stat.
 
 O variantă complet verificabilă de server ar fi un server care joacă rolul terminalului, cu telefonul doar ca releu, ca la cartea de identitate germană (eID-Server).
+
+### După audit: mecanismele adăugate în versiunea 1.0 (16 decembrie)
+
+Pe lângă reparațiile A4 și A5, versiunea 1.0 a adăugat patru mecanisme, fiecare cu testele lui:
+
+- **Jurnalul de audit cu lanț de hash-uri** (migrarea 013): append-only, iar hash-ul fiecărei intrări îl calculează un trigger din baza de date, cu aceeași codificare cu lungimi ca restul protocolului (`packages/crypto/src/audit-chain.ts`). Cine are acces direct la bază nu mai poate rescrie cine a închis sau a anulat votul fără să rupă lanțul, pe care verificatorul public îl reface.
+- **Marca de timp RFC 3161 pe registru**, la închidere (migrarea 014, `packages/api/src/timestamp/`): o autoritate de marcare a timpului (implicit FreeTSA) semnează amprenta registrului de atunci. Verificatorul reface amprenta din registrul publicat și verifică semnătura CMS, scopul „timeStamping” al certificatului și lanțul până la rădăcina FreeTSA. Testat și pe un răspuns real al FreeTSA, păstrat ca fișier.
+- **Auditul Benaloh pe alt dispozitiv** (migrarea 015): verificarea făcută chiar de telefonul auditat nu ajunge, pentru că un telefon compromis ar putea minți și acolo. Buletinul auditat se publică sub un cod scurt, iar site-ul reface criptarea pe alt dispozitiv. Serverul verifică doar forma, ca un buletin criptat greșit să rămână vizibil.
+- **Pseudonimul CNP diferit la fiecare scrutin**: HMAC-SHA256(k, LP("evoting/v2/cnp-pseudonym", scrutin, CNP)). Cine vede baza nu mai poate lega aceeași persoană între scrutine. După perioada de contestații, datele de identitate se pot șterge definitiv (migrarea 016), fără efect asupra verificării publice.
 
 ## 4. Ce a trecut verificarea
 

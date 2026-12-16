@@ -107,7 +107,7 @@ Tehnologiile, conform planului:
 npm install                 # instalează toate pachetele monorepo-ului (fără aplicația mobilă)
 npm run build               # construiește pachetele, backend-ul, CLI-urile și site-ul
 npm run lint && npm run format:check
-npm test                    # 76 + 47 de teste unitare, 73 pentru server (49 end-to-end pe PostgreSQL), 28 pentru site (Vitest)
+npm test                    # 84 + 61 de teste unitare, 81 pentru server (57 end-to-end pe PostgreSQL), 30 pentru site (Vitest)
 (cd apps/mobile && npm ci && npm test)  # 23 pentru aplicația mobilă (jest-expo)
 ```
 
@@ -497,7 +497,7 @@ Fiecare eroare are un loc exact: „buletinul #42”, „trustee-ul t2, candidat
 
 ## 7. Backend-ul: tabele, rute, reguli
 
-### 7.1 Cele treisprezece tabele (`apps/backend/migrations/`)
+### 7.1 Cele cincisprezece tabele (`apps/backend/migrations/`)
 
 Migrările `006`–`010` (3 dec.) adaugă cvorumul și anularea, tabela `contests`, revotul, pragul t-din-n și autoritatea de înregistrare. Migrarea `001_init.sql` creează primele nouă tabele și trigger-ul append-only, `002_rls.sql` pornește Row Level Security, `003_settings_members_challenges.sql` adaugă coloana `candidates.kind` și tabelele `commission_members` și `auth_challenges`, `004_require_nfc.sql` adaugă setarea „doar NFC”, iar `005_append_only.sql` oprește `TRUNCATE` pe board și face append-only și decriptările parțiale și rezultatul. Migrările se aplică automat la pornire, o singură dată fiecare (`schema_migrations`, cu un lock de tranzacție, deci merg și prin pooler-ul Supabase). Toată schema, într-un singur script de lipit în SQL Editor-ul Supabase, e `apps/backend/sql/schema.sql` (generat cu `npm run sql -w @evoting/backend`; un test verifică să fie identic cu migrările).
 
@@ -506,15 +506,17 @@ Migrările `006`–`010` (3 dec.) adaugă cvorumul și anularea, tabela `contest
 | `elections` | titlu, stare, interval, cheia publică Y, `require_nfc`, cvorumul, `allow_revote`, `threshold`, `registrar_pubkey`, anularea, agregatul | stări: draft → open → closed → tallied, plus `cancelled` (finală, trigger) |
 | `contests` | titlul și poziția scrutinelor de pe buletin | unul singur la un scrutin obișnuit |
 | `candidates` | nume, descriere, poziție, `kind` (`candidate` sau `blank`), `contest` | poziția = indicele în vectorul de vot; votul alb e ultimul în fiecare scrutin |
-| `trustees` | nume, hash-ul token-ului, Yᵢ, dovada Schnorr; la t-din-n angajamentele, părțile criptate, confirmarea, Y′ⱼ | niciodată xᵢ sau o parte în clar |
-| `eligible_voters` | `cnp_hmac` | populată la import |
+| `trustees` | nume, hash-ul token-ului, angajamentul cheii (protocolul 2), Yᵢ, dovada Schnorr; la t-din-n angajamentele, părțile criptate, confirmarea, Y′ⱼ | niciodată xᵢ sau o parte în clar |
+| `eligible_voters` | `cnp_hmac` (la protocolul 2, pseudonimul CNP-ului la acel scrutin) | populată la import; golită definitiv la ștergerea datelor de identitate (GDPR) |
 | `registrations` | `cnp_hmac` (unic), credential (unic), metodă, nivel de încredere, semnătura autorității de înregistrare | singura legătură cu identitatea e HMAC-ul |
 | `ballots` | criptotexte, dovezi, semnătură, ballot_hash, prev_hash, hash, received_at, `round` | append-only (trigger-e pentru `UPDATE`, `DELETE`, `TRUNCATE`); runda 2+ doar cu revot (trigger) |
 | `partial_decryptions` | Dᵢⱼ și dovezile | un rând per trustee; append-only |
 | `results` | totaluri, număr de buletine | public; append-only |
-| `audit_log` | actor, acțiune, payload, oră | acțiunile comisiei (cu numele membrului), ale trustees și ale serverului |
+| `audit_log` | actor, acțiune, payload, oră, lanțul de hash-uri (`seq`, `prev_hash`, `entry_hash`) | acțiunile comisiei (cu numele membrului), ale trustees și ale serverului; append-only, cu lanțul calculat de un trigger (migrarea 013) |
 | `commission_members` | nume, rol (`comisie` / `observator`), hash-ul token-ului, data revocării | token-ul în clar se arată o singură dată |
 | `auth_challenges` | credentialul, nonce-ul, expirarea | provocările de autentificare, consumate la prima folosire |
+| `board_timestamps` | marca de timp RFC 3161 a registrului de la închidere | definitivă odată primită (migrarea 014) |
+| `audited_ballots` | buletinele auditate (Benaloh), după codul scurt | fără credential și fără identitate (migrarea 015) |
 | `rate_limits` | cheia (SHA-256 al rutei și al IP-ului), numărul de cereri, fereastra, blocarea | limitarea strictă de rată, comună instanțelor (migrarea 011, 15 dec.) |
 
 ### 7.2 Rutele
@@ -523,18 +525,20 @@ Migrările `006`–`010` (3 dec.) adaugă cvorumul și anularea, tabela `contest
 | --- | --- | --- | --- |
 | GET | `/elections`, `/elections/:id` | oricine | – |
 | GET | `/elections/:id/board`, `/board/page?page=&size=`, `/board/:hash`, `/board/credential/:cheie`, `/board-head` | oricine | – |
-| GET | `/elections/:id/registrations`, `/tally`, `/result`, `/audit-bundle`, `/audit-bundle/stream` (NDJSON) | oricine | – |
+| GET | `/elections/:id/registrations`, `/tally`, `/result`, `/audit-bundle`, `/audit-bundle/stream` (NDJSON; cu jurnalul și marca de timp) | oricine | – |
+| GET | `/elections/:id/audited-ballots/:cod` (buletinul auditat, Benaloh) | oricine | – |
 | POST | `/elections` (cu `candidates` sau `contests`, `allowBlank`, `requireNfc`, `quorum`, `allowRevote`, `threshold`) | comisia | rolul `comisie` |
 | PATCH, DELETE | `/elections/:id` (doar în `draft`) | comisia | rolul `comisie` |
-| POST | `/elections/:id/eligible` (text/csv), `/eligible/remove` (text/csv), `/electronic-voters` (text/csv, doar după închidere), `/open`, `/close`, `/cancel` | comisia | rolul `comisie` |
+| POST | `/elections/:id/eligible` (text/csv), `/eligible/remove` (text/csv), `/electronic-voters` (text/csv, doar după închidere), `/open`, `/close`, `/cancel`, `/purge` (GDPR, după perioada de contestații, cu `{ confirm }`) | comisia | rolul `comisie` |
 | GET | `/elections/:id/audit-log`, `/admin/members` | comisia | orice rol (și observatorii) |
 | GET | `/admin/check` | comisia | orice rol, limită strictă |
 | POST, DELETE | `/admin/members`, `/admin/members/:id` | comisia | rolul `comisie` (creare cu limită strictă) |
-| POST | `/elections/:id/trustees`, `/trustees/dealing`, `/trustees/confirm` (t-din-n) | CLI trustee | token trustee, limită strictă |
+| POST | `/elections/:id/trustees/commit` (angajamentul, protocolul 2), `/trustees`, `/trustees/dealing`, `/trustees/confirm` (t-din-n) | CLI trustee sau panoul (modul rapid) | token trustee, limită strictă |
 | POST | `/elections/:id/tally/partial` | CLI trustee | token trustee, limită strictă |
 | POST | `/elections/:id/register/ocr`, `/register/nfc` | aplicația (la autoritatea de înregistrare, dacă rulează separat) | limită strictă |
 | POST | `/auth/challenge`, `/auth/verify` | aplicația | limită strictă |
 | POST | `/elections/:id/ballots` | aplicația | sesiune semnată |
+| POST | `/elections/:id/audited-ballots` (buletinul auditat, doar cu votul deschis) | aplicația | limită strictă |
 | GET | `/health` (verifică și baza; 503 dacă nu răspunde) | monitorizare | – |
 
 Limitarea de rată:
@@ -624,11 +628,11 @@ Rezultate obținute la rulare:
 
 | Suită | Teste | Ce acoperă |
 | --- | --- | --- |
-| `packages/crypto` | 76 | `encoding`, `elgamal`, `ballot` (15, și semnăturile stricte, cheile cu componentă de ordin mic), `trustee`, `verifier` (19, și buletinul vechi pus din nou la revot), `parallel` (10, și `checkBallot`), `dkg` (7: părți, contestații, oricare t din n, Lagrange), `contests` (9: scrutine multiple, revot, autoritatea de înregistrare) |
-| `packages/api` | 47 | `format` (și amprenta de culoare), `mock` (19: și cine a votat electronic, cvorumul, anularea, scrutinele multiple, revotul, t-din-n, autoritatea, datele păstrate între porniri, înscrierea deschisă, votul numărat la cerere), `chip` (4: rezultatul Chip Authentication și Active Authentication), `benchmark` (3), `cnp` (5), `mrz`, `dg1` |
-| `apps/backend` | 73 | Fără bază (24): `pg-options` (7, și certificatul Supabase), `chip-auth` (4: Active Authentication, ECDSA și RSA ISO 9796-2), `config` (5: setările obligatorii în producție, PKI-ul de test refuzat în producție), `schema-sql`, `health`, `backup` (2), `master-list` (2). Pe PostgreSQL real (49): fluxul complet, intervalul, comisia (și cvorumul, anularea, cine a votat electronic), baza „ca în producție”, limitarea de rată (și contoarele comune instanțelor), CLI-urile (și t-din-n), `advanced` (6: scrutine multiple, revot, t-din-n cu contestație, autoritatea de înregistrare, roluri separate, fire și flux NDJSON) |
+| `packages/crypto` | 84 | `protocol-v2` (8: codificarea cu lungimi, pseudonimul, angajamentele cheilor, jurnalul cu lanț, marca de timp în verificator), `encoding`, `elgamal`, `ballot` (15, și semnăturile stricte, cheile cu componentă de ordin mic), `trustee`, `verifier` (19, și buletinul vechi pus din nou la revot), `parallel` (10, și `checkBallot`), `dkg` (7: părți, contestații, oricare t din n, Lagrange), `contests` (9: scrutine multiple, revot, autoritatea de înregistrare) |
+| `packages/api` | 61 | `keyfile` (5: fișierul de cheie v3 cu AAD, ceremonia automată), `timestamp` (5: RFC 3161, un răspuns real FreeTSA), `audited-ballot` (2), `privacy` (2), `format` (și amprenta de culoare), `mock` (19: și cine a votat electronic, cvorumul, anularea, scrutinele multiple, revotul, t-din-n, autoritatea, datele păstrate între porniri, înscrierea deschisă, votul numărat la cerere), `chip` (4: rezultatul Chip Authentication și Active Authentication), `benchmark` (3), `cnp` (5), `mrz`, `dg1` |
+| `apps/backend` | 81 | Fără bază (24): `pg-options` (7, și certificatul Supabase), `chip-auth` (4: Active Authentication, ECDSA și RSA ISO 9796-2), `config` (5: setările obligatorii în producție, PKI-ul de test refuzat în producție), `schema-sql`, `health`, `backup` (2), `master-list` (2). Pe PostgreSQL real (57): fluxul complet, marca de timp RFC 3161 și jurnalul append-only, buletinele auditate, pseudonimul și ștergerea datelor de identitate, intervalul, comisia (și cvorumul, anularea, cine a votat electronic), baza „ca în producție”, limitarea de rată (și contoarele comune instanțelor), CLI-urile (și t-din-n), `advanced` (6: scrutine multiple, revot, t-din-n cu contestație, autoritatea de înregistrare, roluri separate, fire și flux NDJSON) |
 
-| `apps/web` | 28 | Vitest + jsdom + Testing Library: `security-headers` (3: antetele de securitate, aceleași în nginx și Caddy, pagina fără scripturi scrise în ea), `public` (11, și pagina de start pe etape, tab-urile WAI-ARIA în adresă, urna sigilată, ștampila „VERIFICAT”, verdictul pe un scrutin încă deschis), `commission` (13, și intrarea în panou, formularul cu scrutine multiple, revot și prag, modificarea care le păstrează, anularea, membrii cu revocarea confirmată) |
+| `apps/web` | 30 | Vitest + jsdom + Testing Library: `security-headers` (3: antetele de securitate, aceleași în nginx și Caddy, pagina fără scripturi scrise în ea), `public` (12, și auditul după cod, și pagina de start pe etape, tab-urile WAI-ARIA în adresă, urna sigilată, ștampila „VERIFICAT”, verdictul pe un scrutin încă deschis), `commission` (13, și intrarea în panou, formularul cu scrutine multiple, revot și prag, modificarea care le păstrează, anularea, membrii cu revocarea confirmată) |
 | `apps/mobile` | 23 | jest-expo + React Native Testing Library: acțiunea următoare după stare, profilul din buletin și înscrierea dintr-o atingere, adresa serverului, gruparea scrutinelor, erorile pe înțeles, scrutinele multiple, ștampila pe buletin, aspectul (zi și noapte), verificarea alegerii, „Ce primește serverul” și „Ai votat!”, participarea cu cvorumul, rezultatul, `useAsync`, amintirile |
 
 Pe lângă acestea, verificări manuale:

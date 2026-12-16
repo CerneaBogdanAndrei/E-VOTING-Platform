@@ -2,7 +2,7 @@
 
 Acest fișier explică **tot** proiectul, pas cu pas, pentru cineva care n-a mai văzut codul și nu știe nici criptografie, nici programare web. Explică ce face sistemul, ideile matematice din spate, fiecare tehnologie și de ce a fost aleasă, fiecare folder și fiecare fișier, drumul unui vot prin cod, baza de date, securitatea, testele, cum pornești totul și ce te pot întreba la susținere.
 
-> Starea descrisă: **16 decembrie 2026**, după reorganizarea codului (16 nov.), etapele de dezvoltare din noiembrie, mutarea bazei pe Supabase (2 dec.), runda din 3 decembrie (mai multe scrutine pe același buletin, revotul, trustees t-din-n, autoritatea de înregistrare separată, cvorumul, anularea, certificatele CSCA ale României, scalarea, notificările și testele aplicației; Partea 9, de la 9.29), aplicația refăcută ca produs (3 dec. seara, 9.41), aspectul ei nou (4 dec., 9.47) tema întunecată, cu ștampila „VOTAT” și fontul Atkinson Hyperlegible (4 dec. seara, 9.49) și site-ul refăcut, cu varianta de telefon, tema întunecată și bug-urile reparate (6 dec., 9.52), apoi tema întunecată după Material Design și amprenta de culoare a hash-urilor (6 dec. seara, 9.55) panoul comisiei mai sigur, cu revocarea confirmată și „Copiază” (7 dec., 9.56), și paginile publice verificate pe ecran, cu verdictul corect pe un scrutin încă deschis (7 dec., 9.57), apoi votul electronic ca un canal în plus pe lângă votul la secție, cu lista celor care au votat electronic, și accesibilitatea aplicației (12 dec., 2.22 și 9.58), iar pe 15 decembrie limitarea de rată comună instanțelor, protecția anti-clonare a cipului (Chip Authentication și Active Authentication, ICAO 9303), auditul criptografic, APK-ul publicat ca Release și curățenia documentației (9.59), iar pe 16 decembrie pregătirea versiunii 1.0 (9.60 și următoarele). Toate cifrele de aici (teste, tabele, rute) sunt numărate pe codul de acum. Diagramele sunt în `DIAGRAME.md`.
+> Starea descrisă: **16 decembrie 2026**, după reorganizarea codului (16 nov.), etapele de dezvoltare din noiembrie, mutarea bazei pe Supabase (2 dec.), runda din 3 decembrie (mai multe scrutine pe același buletin, revotul, trustees t-din-n, autoritatea de înregistrare separată, cvorumul, anularea, certificatele CSCA ale României, scalarea, notificările și testele aplicației; Partea 9, de la 9.29), aplicația refăcută ca produs (3 dec. seara, 9.41), aspectul ei nou (4 dec., 9.47) tema întunecată, cu ștampila „VOTAT” și fontul Atkinson Hyperlegible (4 dec. seara, 9.49) și site-ul refăcut, cu varianta de telefon, tema întunecată și bug-urile reparate (6 dec., 9.52), apoi tema întunecată după Material Design și amprenta de culoare a hash-urilor (6 dec. seara, 9.55) panoul comisiei mai sigur, cu revocarea confirmată și „Copiază” (7 dec., 9.56), și paginile publice verificate pe ecran, cu verdictul corect pe un scrutin încă deschis (7 dec., 9.57), apoi votul electronic ca un canal în plus pe lângă votul la secție, cu lista celor care au votat electronic, și accesibilitatea aplicației (12 dec., 2.22 și 9.58), iar pe 15 decembrie limitarea de rată comună instanțelor, protecția anti-clonare a cipului (Chip Authentication și Active Authentication, ICAO 9303), auditul criptografic, APK-ul publicat ca Release și curățenia documentației (9.59), iar pe 16 decembrie pregătirea versiunii 1.0 (9.60, 9.61). Toate cifrele de aici (teste, tabele, rute) sunt numărate pe codul de acum. Diagramele sunt în `DIAGRAME.md`.
 
 ## Cum să folosești ghidul
 
@@ -25,7 +25,7 @@ Celelalte documente din `docs/` intră mai adânc în anumite teme: `DIAGRAME.md
 3. [Tehnologiile, una câte una, și de ce au fost alese](#partea-3-tehnologiile-una-câte-una-și-de-ce-au-fost-alese)
 4. [Harta proiectului: fiecare folder și fiecare fișier](#partea-4-harta-proiectului-fiecare-folder-și-fiecare-fișier)
 5. [Un vot urmărit prin cod, de la deget la rezultat](#partea-5-un-vot-urmărit-prin-cod-de-la-deget-la-rezultat)
-6. [Baza de date: cele treisprezece tabele](#partea-6-baza-de-date-cele-treisprezece-tabele)
+6. [Baza de date: cele cincisprezece tabele](#partea-6-baza-de-date-cele-cincisprezece-tabele)
 7. [API-ul: toate rutele serverului](#partea-7-api-ul-toate-rutele-serverului)
 8. [Securitatea: cine ar putea trișa și ce îl oprește](#partea-8-securitatea-cine-ar-putea-trișa-și-ce-îl-oprește)
 9. [Ce s-a schimbat în ultima etapă (16 nov. – 16 dec. 2026)](#partea-9-ce-s-a-schimbat-în-ultima-etapă-16-nov--16-dec-2026)
@@ -659,11 +659,12 @@ Tot ce ține de criptografie, scris o singură dată și folosit de server, tele
 | `src/proofs.ts` | Cele patru dovezi: Schnorr (`proveSchnorr`, `verifySchnorr`), Chaum-Pedersen (`proveEqualLogs`, `verifyEqualLogs`), disjunctiva 0/1 (`proveZeroOne`, `verifyZeroOne`) și etichetele lor (`DOMAIN`). |
 | `src/credential.ts` | Credentialul **Ed25519**: generare, verificarea unei chei publice, semnare, verificarea semnăturii, textul semnat la autentificare (`authMessage`); semnătura **autorității de înregistrare** peste (scrutin, credential): `signRegistration`, `verifyRegistration` (2.20). |
 | `src/ballot.ts` | `encryptBallot` (criptotextele, dovezile, semnătura; o alegere sau câte una per scrutin), `verifyBallot` (forma, semnătura, dovezile, inclusiv suma per scrutin), `auditBallot` (provocarea Benaloh, cu mai multe alegeri), `contestLayout` și `contestRanges` (împărțirea pe scrutine, 2.18), amprentele buletinului (`ballotDigest`, `ballotHash`). |
-| `src/board.ts` | Board-ul: hash-ul genesis, hash-ul unei intrări, `appendEntry` (intrarea următoare), `checkOwnEntry` (verificarea propriului vot după cod), `countedEntries` (buletinele care se numără: toate, sau cu revotul ultimul al fiecărui credential, 2.19), `normalizeTrackingCode`. |
+| `src/audit-chain.ts` | **Lanțul jurnalului de audit** (protocolul 2): geneza per scrutin, hash-ul unei intrări (codificarea cu lungimi), `appendAuditEntry` (serverul integrat), `checkAuditChain` (verificatorul). Pe serverul real, același calcul îl face trigger-ul din migrarea 013. |
+| `src/board.ts` | Board-ul: hash-ul genesis, hash-ul unei intrări, `appendEntry` (intrarea următoare), `checkOwnEntry` (verificarea propriului vot după cod), `countedEntries` (buletinele care se numără: toate, sau cu revotul ultimul al fiecărui credential, 2.19), `normalizeTrackingCode`, `boardTimestampStatement` și `boardTimestampImprint` (ce se marchează în timp la închidere). |
 | `src/trustee.ts` | `generateTrusteeKey` (xᵢ, Yᵢ și dovada Schnorr), `verifyTrusteeKey`, `combinePublicKeys` (Y = ΣYᵢ), `partialDecrypt` și `verifyPartialDecryption`. |
 | `src/dkg.ts` | **Trustees t-din-n** (2.17): `dealShares` (polinomul, angajamentele, părțile criptate), `checkDealing`, `openShare` (deschiderea și verificarea unei părți), `makeComplaint` și `checkComplaint` (contestația verificabilă public), `verificationKey` (Y′ⱼ), `thresholdKey` (x′ⱼ), `lagrangeCoefficients`. |
 | `src/tally.ts` | `computeAggregate` (suma criptotextelor per candidat, și pentru o bucată din board), `sumAggregates` (suma unor agregate parțiale), `babyStepGiantStep`, `combinePartialDecryptions` (totalurile; la t-din-n, cu coeficienții Lagrange). |
-| `src/verify.ts` | **Verificatorul public**, `verifyElection`: cei șase pași (cheile, lanțul cu orele, credentialele, dovezile, agregatul, decriptarea), fiecare eroare cu locul ei exact, progres și cedarea periodică a controlului. Înțelege și noutățile din 3 dec.: împărțirea pe scrutine (suma per scrutin), revotul (agregatul din ultimul vot al fiecăruia), pragul t-din-n (împărțirile, confirmările, cheile Y′ⱼ, interpolarea Lagrange), semnăturile autorității de înregistrare și scrutinul anulat. Partea scumpă o face un `BallotWork` (un fir sau mai multe). O intrare malformată e raportată, nu oprește verificarea. |
+| `src/verify.ts` | **Verificatorul public**, `verifyElection`: cei opt pași (cheile, cu angajamentele la protocolul 2, lanțul cu orele, marca de timp RFC 3161, credentialele, dovezile, agregatul, decriptarea, jurnalul de audit), fiecare eroare cu locul ei exact, progres și cedarea periodică a controlului. Înțelege și noutățile din 3 dec.: împărțirea pe scrutine (suma per scrutin), revotul (agregatul din ultimul vot al fiecăruia), pragul t-din-n (împărțirile, confirmările, cheile Y′ⱼ, interpolarea Lagrange), semnăturile autorității de înregistrare și scrutinul anulat. Partea scumpă o face un `BallotWork` (un fir sau mai multe). O intrare malformată e raportată, nu oprește verificarea. |
 | `src/parallel.ts` | **Lucrul în paralel**, comun tuturor platformelor: `sequentialWork`, `createParallelWork` (bazinul de „lucrători”: bucăți de board, primul fir liber, rezultatele la loc în ordine), `handleWorkRequest`. Bazinul primește și cereri simultane: `checkBallot` validează un singur buletin pe un fir liber (folosit de server, `BALLOT_WORKERS`). |
 | `src/node/parallel.ts`, `src/node/worker.ts` | Adaptorul pentru Node (`@evoting/crypto/node`): `createNodeWork` pornește `worker_threads` care rulează `worker.ts`; `defaultThreads` = numărul de nuclee. Folosit de `evoting-verify`, de CLI-ul trustee-ului și de simulator. |
 | `src/index.ts` | Ce se exportă din pachet (tot ce folosesc celelalte componente). |
@@ -711,6 +712,11 @@ Tot ce au în comun clienții (site, telefon, CLI-uri) cu serverul: forma cereri
 | `src/format.ts` | Etichete și formatări comune site-ului și telefonului: numele stărilor, metodelor, nivelurilor și rolurilor, „Vot alb”, date în română (scurte pentru ecrane, cu anul pentru documente: `formatFullDateTime`), hash-uri scurtate, procente, `plural` („1 cheie”, „2 chei”, „20 de chei”), `decimal` și procentele cu virgulă („58,2%”), durate („2 zile și 3 ore”, „21 de ore”), poziția față de intervalul scrutinului (`intervalPhase`). |
 | `src/contests.ts` | Scrutinele de pe buletin: `contestGroups` (opțiunile grupate), `contestSizes`, `contestsInput` (cererea comisiei: `candidates` sau `contests`), `buildBallot` (ID-urile și pozițiile opțiunilor, votul alb la finalul fiecărui scrutin), comune serverului și simulatorului. |
 | `src/quorum.ts` | Cvorumul: variantele din formular, `parseQuorum`, `quorumRequired`, `quorumState` (câți trebuie, câți au votat, câți mai lipsesc), `quorumLabel`. |
+| `src/trustee/keyfile.ts` | **Fișierul de cheie al trustee-ului, versiunea 3**: AES-256-GCM cu metadatele ca date asociate autentificate (A5), scrypt (@noble/hashes) și WebCrypto, comun CLI-ului și panoului; citește și fișierele versiunii 2. Pachetul ceremoniei automate (`TrusteeKeyBundle`). |
+| `src/trustee/ceremony.ts` | Pașii trustees, comuni CLI-ului și panoului: `newTrusteeKey` (cheia, dovada, angajamentul), `revealKey`, `submitAllTrusteeKeys` (simulator, teste), `runKeyCeremony` (modul rapid din panou) și `decryptAsTrustee` (verificarea registrului înainte de decriptarea parțială). |
+| `src/timestamp/index.ts` | **Marca de timp RFC 3161** (`@evoting/api/timestamp`, separat, pentru că aduce pkijs): cererea către autoritate, despachetarea răspunsului și verificarea (amprenta, semnătura CMS, scopul „timeStamping”, lanțul până la rădăcina de încredere, `createTimestampVerifier`). Rădăcina FreeTSA e în `roots.ts` și `freetsa-root.pem`. |
+| `src/timestamp/test-tsa.ts` | O autoritate de marcare a timpului de test, pentru testele automate (fără internet). |
+| `src/audited-ballot.ts` | Buletinele auditate (Benaloh pe alt dispozitiv): codurile scurte (fără caractere care se confundă), normalizarea lor, forma buletinului primit. |
 | `src/electronic-voters.ts` | `electronicVotersRefusal`: lista celor care au votat electronic se poate cere doar după închidere (2.22); aceeași regulă pe serverul real și pe cel integrat. |
 | `src/threshold.ts` | Pragul t-din-n: `parseThreshold` (2 ≤ t < n, altfel toți), `thresholdLabel` („oricare 2 din 3 trustees”). |
 | `src/benchmark.ts` | Măsurătorile de pe telefon (`runBallotBenchmark`: criptare, verificare, audit Benaloh, de N ori; `timingStats`), folosite de ecranul „Măsurători” și testate în Node. |
@@ -756,12 +762,18 @@ NestJS + PostgreSQL. Un folder per modul (o „responsabilitate”). Fiecare mod
 | `migrations/009_threshold.sql` | `elections.threshold` și coloanele t-din-n ale trustees (angajamente, părți, confirmare, cheia de verificare). |
 | `migrations/010_registrar.sql` | `elections.registrar_pubkey` și `registrations.registrar_signature`. |
 | `migrations/011_rate_limits.sql` | Tabela `rate_limits`: contoarele limitării stricte de rată, comune tuturor instanțelor serverului. |
+| `migrations/012_protocol_v2_key_commitments.sql` | `elections.protocol_version` (1 pentru scrutinele existente, 2 pentru cele noi) și angajamentul cheii trustees (`key_commitment`). |
+| `migrations/013_audit_chain.sql` | Jurnalul de audit append-only, cu lanț de hash-uri calculat de un trigger (intrările existente intră în lanț la migrare). |
+| `migrations/014_board_timestamps.sql` | Tabela `board_timestamps`: marca de timp RFC 3161 a registrului de la închidere, definitivă odată primită. |
+| `migrations/015_audited_ballots.sql` | Tabela `audited_ballots`: buletinele auditate, după codul scurt. |
+| `migrations/016_identity_purge.sql` | Ștergerea datelor de identitate (GDPR): `cnp_hmac` poate fi gol, `purged_at`, trigger-ele care opresc amprentele puse înapoi și anularea ștergerii. |
 | `sql/schema.sql` | **Toată schema într-un singur script**, de lipit în SQL Editor-ul din Supabase: `schema_migrations`, apoi migrările în ordine, notate ca aplicate, totul într-o tranzacție. Generat, nu scris de mână (9.25). |
 | `src/db/database.service.ts` | Grupul de conexiuni (`pg.Pool`, implicit maximum 20, `DATABASE_POOL_MAX`), `query` și `transaction` (BEGIN, COMMIT sau ROLLBACK la eroare), `isUniqueViolation` (recunoaște eroarea PostgreSQL 23505). Ascultă erorile conexiunilor (cele libere din bazin și cea a tranzacției în curs), ca o conexiune căzută să nu oprească procesul (9.26). |
 | `src/db/pg-options.ts` | Opțiunile conexiunii: SSL pornit automat pentru orice server care nu e local, `DATABASE_SSL=on/off`; **certificatul verificat**: la Supabase singur, cu CA-ul din `certs/`, la alți furnizori cu `DATABASE_CA` (PEM sau calea fișierului), `off` doar explicit; `DATABASE_PASSWORD`, mesaje clare pentru adrese copiate greșit, `poolSize`, numele `evoting-backend` în lista conexiunilor. |
 | `src/db/migrate.ts` | Aplică fișierele din `migrations/` în ordine, o singură dată fiecare, fiecare în tranzacția ei, cu un lacăt PostgreSQL de tranzacție (`pg_advisory_xact_lock`) ca două instanțe să nu le aplice simultan (merge și prin pooler-ul Supabase). Ține evidența în tabela `schema_migrations`. `readMigrations` citește fișierele (cu sfârșituri de rând LF și pe Windows). |
 | `src/db/migrate-cli.ts` | Comanda `npm run migrate`: doar migrările, fără server. |
 | `src/db/schema-sql.ts`, `schema-sql-cli.ts` | Construiesc `sql/schema.sql` din migrări (comanda `npm run sql`). |
+| `src/db/purge-cli.ts` | `npm run purge -- --election ID --confirm ID`: ștergerea datelor de identitate din linia de comandă, cu aceleași reguli ca panoul. |
 | `src/db/backup.ts`, `backup-cli.ts` | **Copia de siguranță** (`npm run backup`): `pg_dump` dintr-un container `postgres:<versiunea serverului>-alpine` (fără PostgreSQL instalat), doar schema `public`, parola doar prin mediu, certificatul verificat; fișierul în `backups/` (în `.gitignore`: conține HMAC-urile). |
 | `certs/supabase-root-2021-ca.crt` | CA-ul public al Supabase (din panoul Database → SSL), cu care conexiunea verifică identitatea bazei. |
 | `csca/` | Certificatele CSCA ale României (7, încă valabile), luate din lista publică a Germaniei (BSI) după verificarea semnăturii ei; încărcate singure la pornire. `csca/README.md` spune sursa, amprentele și cum se reîmprospătează. |
@@ -782,12 +794,15 @@ NestJS + PostgreSQL. Un folder per modul (o „responsabilitate”). Fiecare mod
 | `src/admin/admin.guard.ts` | Autentificarea comisiei. `AdminGuard` acceptă `ADMIN_TOKEN` (administratorul „rădăcină”) sau token-ul unui membru (căutat după SHA-256, doar dacă nu e revocat) și pune identitatea pe cerere. `CommissionGuard` cere în plus rolul `comisie`. Decoratorul `@Admin()` dă identitatea controllerului; `adminActor` o transformă în actorul din jurnal (`comisie:Maria Pop`). |
 | `src/admin/admin.controller.ts` | Rutele `/admin/check` (cine sunt), `/admin/members` (listă, creare) și `/admin/members/:id` (revocare). |
 | `src/admin/members.service.ts` | Membrii comisiei: creare (token aleator, păstrat doar ca SHA-256, întors o singură dată), listare, revocare (rândul rămâne, ca jurnalul să rămână lizibil). |
-| `src/audit/audit.service.ts` | Jurnalul de audit: scrie și citește acțiunile comisiei, ale trustees, ale alegătorilor (fără date personale) și ale serverului. |
+| `src/audit/audit.service.ts` | Jurnalul de audit: scrie și citește acțiunile comisiei, ale trustees, ale alegătorilor (fără date personale) și ale serverului; lanțul de hash-uri îl calculează baza de date. |
+| `src/timestamps/timestamps.service.ts` | **Marca de timp la închidere**: amprenta scrisă în tranzacția închiderii, cererea către autoritate după COMMIT, reîncercarea mărcilor neprimite (din `AutoCloseService`), marca pentru pachetul de audit. |
+| `src/audited/audited.service.ts` | Buletinele auditate: publicarea cu cod scurt (doar cu votul deschis) și citirea după cod. |
+| `src/elections/purge.ts` | Ștergerea datelor de identitate după perioada de contestații (`purgeIdentity`, `purgeAvailableAt`), comună rutei și comenzii `npm run purge`. |
 | `src/elections/elections.controller.ts` | **Toate rutele `/elections`**: citirile publice (și pachetul de audit în flux, NDJSON), acțiunile comisiei (și anularea), trustees (cheia, părțile și confirmarea t-din-n) și alegătorul. Leagă fiecare rută de serviciul potrivit și pune protecțiile. Ruta `board/page` e declarată înaintea lui `board/:hash`. |
 | `src/elections/elections.repository.ts` | **Citirile**: scrutinele cu scrutinele de pe buletin, candidații, trustees (cu datele t-din-n) și statisticile, board-ul (întreg sau pe pagini), căutarea după cod, înregistrările publice (cu semnătura autorității), agregatul, rezultatul, pachetul de audit (dintr-un instantaneu `REPEATABLE READ`, și în flux: `streamAuditBundle`, câte 1.000 de buletine). Plus `lock`, `castState` (la vot, într-o interogare: înregistrat, semnătura autorității, câte voturi are, ultima intrare), `findByCredential` (ultimul vot al unui credential) și `params` (cheia, împărțirea pe scrutine, starea, intervalul). |
 | `src/elections/elections.service.ts` | **Acțiunile comisiei**: creare (cu scrutinele de pe buletin, cvorumul, revotul, pragul și cheia autorității), modificare și ștergere (doar în configurare), importul și scoaterea eligibililor, deschiderea (cu toate cheile, la t-din-n și cu toate părțile confirmate), închiderea (agregatul; cu revotul, din ultimul vot al fiecăruia), **anularea** (cu motiv) și `closeExpired`. |
 | `src/elections/election.rows.ts` | Rândurile din PostgreSQL transformate în obiectele contractului; interogarea comună cu statisticile (și `voters`, alegătorii distincți); `slug`. |
-| `src/elections/auto-close.service.ts` | **Închiderea automată**: la fiecare minut (`AUTO_CLOSE_INTERVAL_MS`), cheamă `closeExpired`. În jurnal, actorul e `server`, cu `automatic: true`. |
+| `src/elections/auto-close.service.ts` | **Închiderea automată**: la fiecare minut (`AUTO_CLOSE_INTERVAL_MS`), cheamă `closeExpired`, apoi reîncearcă mărcile de timp neprimite. În jurnal, actorul e `server`, cu `automatic: true`. |
 | `src/trustees/trustees.service.ts` | Trustees: autentificarea cu token-ul și cheia Yᵢ cu dovada Schnorr (când au trimis toți, se publică Y). La t-din-n: părțile (`submitDealing`, verificate public) și confirmarea sau contestația (`confirmShares`); o contestație întemeiată anulează partea greșită și confirmările, iar după ultima confirmare se publică cheile Y′ⱼ. |
 | `src/registration/registration.service.ts` | **Înregistrarea**: prin OCR (nivel „optic”) sau NFC (Passive Authentication, nivel „criptografic”); „doar NFC” refuză OCR-ul. Verifică eligibilitatea, permite re-înregistrarea înainte de vot (nu cu un nivel mai mic), blochează scrutinul doar partajat și **semnează credentialul cu cheia autorității de înregistrare** (dacă scrutinul are una). |
 | `src/auth/auth.controller.ts`, `auth.service.ts` | Rutele `/auth/challenge` și `/auth/verify`: provocarea (păstrată în tabela `auth_challenges`, valabilă 2 minute, consumată la prima încercare) și sesiunea de 10 minute. |
@@ -800,7 +815,7 @@ NestJS + PostgreSQL. Un folder per modul (o „responsabilitate”). Fiecare mod
 | `src/nfc/chip-auth.ts` | Protecția anti-clonare: citirea DG14 și DG15 și verificarea **Active Authentication** (semnătura cipului peste provocare: ECDSA „plain” sau RSA cu ISO/IEC 9796-2). |
 | `src/system/system.controller.ts` | `/health` (pentru Docker și monitorizare): verifică și baza de date (`SELECT 1`); 503 dacă nu răspunde în 5 s. |
 
-**Testele serverului** (73: 49 pe PostgreSQL real, 24 fără bază)
+**Testele serverului** (81: 57 pe PostgreSQL real, 24 fără bază)
 
 | Fișier | Ce face |
 | --- | --- |
@@ -872,13 +887,13 @@ Panoul comisiei și pagina publică a fiecărui scrutin. React + Vite + React Ro
 | `src/pages/commission/ElectionForm.tsx` | Formularul comun: titlu, interval, candidați (adăugare, ștergere, mutare), **mai multe scrutine pe același buletin** („+ Încă un scrutin”, cu titlul fiecăruia), vot alb, „doar NFC”, **revotul**, **cvorumul**, trustees și **pragul** („toți” sau „oricare t din n”) doar la creare. |
 | `src/pages/commission/CommissionElection.tsx` | Pagina unui scrutin pentru comisie: starea, ceasul, acțiunile (modifică, șterge, deschide, închide, **anulează** cu motiv, toate cu confirmare), etapele, statisticile (au votat, cvorumul din setare), trustees (cu rundele cheii t-din-n), opțiunile grupate pe scrutine, importul, hash-ul de publicat, jurnalul. |
 | `src/pages/commission/CommissionMembers.tsx` | Membrii comisiei: creare (token-ul afișat o singură dată), listă, revocare. |
-| `src/pages/commission/parts/` | Bucățile paginii de mai sus: `Steps` (configurare → vot → numărare → rezultat), `TrusteeTokens` (comenzile trustees, păstrate în tab până la „Am transmis token-urile”, descărcabile ca `.txt`), `EligibleImport` (CSV lipit sau din fișier, și cu votul deschis; modul „Adaugă” sau „Scoate”, scoaterea cu confirmare), `ElectronicVoters` (după închidere: lista de la secție, rândurile celor care au votat electronic, descărcarea lor ca CSV; 2.22), `BoardHead` (`poziție:hash` de publicat independent), `AuditLog` (jurnalul, cu acțiunile traduse, scoaterile din listă rezumate ca numere și înregistrările alegătorilor doar numărate), `DemoToolsPanel` (caseta de demonstrație: trustees își generează cheile, votează 10 alegători de test, trustees decriptează). |
+| `src/pages/commission/parts/` | Bucățile paginii de mai sus: `Steps` (configurare → vot → numărare → rezultat), `TrusteeTokens` (comenzile trustees, păstrate în tab până la „Am transmis token-urile”, descărcabile ca `.txt`), `KeyCeremony` („Mod rapid”: cheile tuturor trustees generate în browser, cu fișierul de chei criptat), `AutoDecrypt` (decriptarea automată din fișierul de chei, cu verificarea registrului înainte), `IdentityPurge` (ștergerea datelor personale după perioada de contestații, cu confirmare dublă), `EligibleImport` (CSV lipit sau din fișier, și cu votul deschis; modul „Adaugă” sau „Scoate”, scoaterea cu confirmare), `ElectronicVoters` (după închidere: lista de la secție, rândurile celor care au votat electronic, descărcarea lor ca CSV; 2.22), `BoardHead` (`poziție:hash` de publicat independent), `AuditLog` (jurnalul, cu acțiunile traduse, scoaterile din listă rezumate ca numere și înregistrările alegătorilor doar numărate), `DemoToolsPanel` (caseta de demonstrație: trustees își generează cheile, votează 10 alegători de test, trustees decriptează). |
 | `src/pages/election/ElectionPublic.tsx` | Pagina publică a unui scrutin: starea, ceasul, participarea (bara cu cvorumul), legătura spre procesul-verbal și cele cinci tab-uri, cu tab-ul ales în adresă (la un scrutin numărat, implicit rezultatul). |
 | `src/pages/election/ProcesVerbal.tsx` | **Procesul-verbal**: date generale (interval, anularea, înregistrarea, opțiunile pe scrutine, politica de vot, trustees și pragul, autoritatea de înregistrare, cheia publică), participarea (eligibili, înregistrați OCR/NFC, buletine, alegători, cvorumul), rezultatul pe scrutine, ultimul hash, verificarea publică rulată la cerere, semnăturile comisiei. |
 | `src/pages/election/tabs/BoardTab.tsx` | „Registrul public” (board-ul), câte 50 de intrări pe pagină (cele mai noi primele), și căutarea după codul de urmărire, verificată în browser față de codul căutat (nu față de ce scrie ulterior în câmp). La trecerea peste un rând, „hash-ul anterior” se aprinde împreună cu codul spre care arată. |
 | `src/pages/election/tabs/ResultTab.tsx` | Rezultatul, pe o foaie ca de proces-verbal, cu bare proporționale, pe scrutine; votul alb separat, la final. Până la numărare, „Urna e sigilată”; la scrutinul anulat, explicația. |
 | `src/pages/election/tabs/VerificationTab.tsx` | **Verificatorul public în browser**: descarcă pachetul de audit și rulează `verifyElection`, cu bară de progres și opțional hash-ul publicat independent; bifa „în paralel, pe N fire” (Web Workers, implicit pornită); timpul și numărul de fire în rezultat; descărcarea pachetului ca JSON. Când totul trece, apare ștampila „VERIFICAT”. |
-| `src/pages/election/tabs/BenalohTab.tsx` | Verificarea unui buletin auditat (provocarea Benaloh), cu datele copiate din aplicație. Trei rezultate distincte: verde (corect), roșu (aplicația a criptat altceva), galben (text incomplet, alt scrutin, JSON greșit: nu se poate verifica, dar nu e o acuzație). |
+| `src/pages/election/tabs/BenalohTab.tsx` | Verificarea unui buletin auditat (provocarea Benaloh): după codul scurt afișat de aplicație (buletinul luat de pe server) sau cu datele copiate din aplicație. Trei rezultate distincte: verde (corect), roșu (aplicația a criptat altceva), galben (text incomplet, alt scrutin, JSON greșit: nu se poate verifica, dar nu e o acuzație). |
 | `src/pages/election/tabs/ParametersTab.tsx` | Parametrii publici: cheia scrutinului și pragul, opțiunile pe scrutine, politica de vot, cheile trustees și (t-din-n) cheile de verificare Y′ⱼ, cheia autorității de înregistrare, felul înregistrării. |
 | `src/styles/` | CSS-ul, pe teme, importat în ordine de `index.css`: `tokens` (fontul, culorile pentru zi și noapte, mărimile), `base` (și focusul vizibil, „mai puține animații”), `layout`, `cards`, `home` (pagina de start), `forms`, `feedback`, `tables`, `results`, `verification` (și ștampila), `utilities`, `responsive` (tabletă și telefon), `print` (procesul-verbal și tipărirea: fără bara de sus și fără butoane, alb-negru). |
 | `src/assets/fonts/` | Atkinson Hyperlegible Next (400, 600, 700, 800) și Mono (400, 700), aceleași fișiere ca în aplicație, cu licența OFL. |
@@ -1164,26 +1179,28 @@ Fiecare problemă are un loc exact („buletinul #42: Hash-ul anterior nu coresp
 
 ---
 
-# Partea 6. Baza de date: cele treisprezece tabele
+# Partea 6. Baza de date: cele cincisprezece tabele
 
-Baza de date e **PostgreSQL** (local în Docker sau online pe Supabase). Tabelele se creează automat la pornirea serverului, din fișierele `apps/backend/migrations/*.sql` (de la `001_init.sql` la `011_rate_limits.sql`), aplicate în ordine și o singură dată (`src/db/migrate.ts` ține evidența în tabela tehnică `schema_migrations`). Aceeași schemă, într-un singur fișier de lipit în SQL Editor-ul din Supabase, e `apps/backend/sql/schema.sql` (generat din migrări, vezi 9.25). Pe toate tabelele e pornit **Row Level Security** fără reguli (migrările 002 și 003), ca pe Supabase datele să nu fie accesibile prin API-ul public al platformei.
+Baza de date e **PostgreSQL** (local în Docker sau online pe Supabase). Tabelele se creează automat la pornirea serverului, din fișierele `apps/backend/migrations/*.sql` (de la `001_init.sql` la `016_identity_purge.sql`), aplicate în ordine și o singură dată (`src/db/migrate.ts` ține evidența în tabela tehnică `schema_migrations`). Aceeași schemă, într-un singur fișier de lipit în SQL Editor-ul din Supabase, e `apps/backend/sql/schema.sql` (generat din migrări, vezi 9.25). Pe toate tabelele e pornit **Row Level Security** fără reguli (migrările 002 și 003), ca pe Supabase datele să nu fie accesibile prin API-ul public al platformei.
 
 Câteva cuvinte SQL folosite mai jos: **PK** (*primary key*, cheia primară: identifică unic un rând), **FK** (*foreign key*: valoarea trebuie să existe în altă tabelă), **UNIQUE** (nu pot exista două rânduri cu aceeași valoare), **CHECK** (o condiție pe care orice rând trebuie s-o respecte), **jsonb** (o coloană cu un obiect JSON).
 
 | Tabela | Ce ține | Reguli importante | Cine scrie |
 | --- | --- | --- | --- |
-| `elections` | ID, titlu, stare (`draft`, `open`, `closed`, `tallied`, `cancelled`), `opens_at`, `closes_at`, cheia publică Y, `require_nfc`, cvorumul (`quorum_numerator`/`quorum_denominator`), `allow_revote`, `threshold` (t, sau gol = toți), `registrar_pubkey`, anularea (`cancelled_at`, `cancel_reason`), agregatul, data creării | `CHECK (closes_at > opens_at)`; starea doar din cele cinci valori; cvorumul o fracție subunitară; anularea completă exact la scrutinele anulate; `tallied` și `cancelled` nu se mai schimbă (trigger) | comisia (creare, modificare, ștergere, deschidere, închidere, anulare), serverul (cheia, agregatul, închiderea automată) |
+| `elections` | ID, titlu, stare (`draft`, `open`, `closed`, `tallied`, `cancelled`), `opens_at`, `closes_at`, cheia publică Y, `require_nfc`, cvorumul (`quorum_numerator`/`quorum_denominator`), `allow_revote`, `threshold` (t, sau gol = toți), `registrar_pubkey`, anularea (`cancelled_at`, `cancel_reason`), agregatul, data creării, `protocol_version` (1 = scrutinele de dinainte de 1.0, 2 = cele noi), `purged_at` și `purged_eligible` (ștergerea datelor de identitate) | `CHECK (closes_at > opens_at)`; starea doar din cele cinci valori; cvorumul o fracție subunitară; anularea completă exact la scrutinele anulate; `tallied` și `cancelled` nu se mai schimbă (trigger); ștergerea datelor de identitate e definitivă (trigger) | comisia (creare, modificare, ștergere, deschidere, închidere, anulare), serverul (cheia, agregatul, închiderea automată) |
 | `contests` | scrutinele de pe buletin: ID, scrutinul, titlul, poziția (de obicei unul singur, cu titlul scrutinului) | `UNIQUE (election_id, position)` | comisia |
 | `candidates` | ID, scrutinul, nume, descriere, poziția pe buletin, `kind` (`candidate` sau `blank`), `contest` (scrutinul de pe buletin) | `UNIQUE (election_id, position)`; FK `(election_id, contest)` spre `contests` | comisia |
-| `trustees` | ID, scrutinul, nume, poziție (indicele j − 1), `token_hash`, Yᵢ, dovada Schnorr; la t-din-n: angajamentele, părțile criptate, confirmarea, cheia de verificare Y′ⱼ | **niciodată xᵢ și nicio parte în clar**; token-ul în clar nu se păstrează | comisia (creare), trustee-ul (Yᵢ, părțile, confirmarea), serverul (Y′ⱼ) |
-| `eligible_voters` | perechea (scrutin, `cnp_hmac`) | PK pe pereche: un CNP o singură dată per scrutin | comisia (importul) |
-| `registrations` | scrutinul, `cnp_hmac`, credentialul (cheia publică Ed25519), metoda (`ocr`/`nfc`), nivelul (`optic`/`criptografic`), `registrar_signature` (semnătura autorității de înregistrare), data | `UNIQUE (scrutin, cnp_hmac)`: o singură înregistrare activă per persoană; `UNIQUE (scrutin, credential)`; FK spre `eligible_voters` | autoritatea de înregistrare |
+| `trustees` | ID, scrutinul, nume, poziție (indicele j − 1), `token_hash`, `key_commitment` (angajamentul cheii, protocolul 2) și data lui, Yᵢ, dovada Schnorr; la t-din-n: angajamentele Feldman, părțile criptate, confirmarea, cheia de verificare Y′ⱼ | **niciodată xᵢ și nicio parte în clar**; token-ul în clar nu se păstrează | comisia (creare), trustee-ul (Yᵢ, părțile, confirmarea), serverul (Y′ⱼ) |
+| `eligible_voters` | perechea (scrutin, `cnp_hmac`); la protocolul 2, `cnp_hmac` e pseudonimul CNP-ului la acel scrutin | PK pe pereche: un CNP o singură dată per scrutin; după ștergerea datelor de identitate, nimic nu mai intră (trigger) | comisia (importul) |
+| `registrations` | scrutinul, `cnp_hmac` (gol după ștergerea datelor de identitate), credentialul (cheia publică Ed25519), metoda (`ocr`/`nfc`), nivelul (`optic`/`criptografic`), `registrar_signature` (semnătura autorității de înregistrare), data | `UNIQUE (scrutin, cnp_hmac)`: o singură înregistrare activă per persoană; `UNIQUE (scrutin, credential)`; FK spre `eligible_voters` | autoritatea de înregistrare |
 | `ballots` | **board-ul**: scrutinul, `seq` (poziția), credentialul, criptotextele, dovezile, semnătura, `ballot_hash`, `prev_hash`, `hash` (codul de urmărire), `received_at` (text ISO, exact cum intră în hash), `round` (al câtelea vot al credentialului) | PK `(scrutin, seq)`; `hash` unic; `UNIQUE (scrutin, credential, round)`, iar un trigger permite runda 2+ doar la scrutinele cu revot și doar în ordine; FK spre `registrations`; append-only (trigger-e: fără `UPDATE`, `DELETE`, `TRUNCATE`) | urna |
 | `partial_decryptions` | scrutinul, trustee-ul, Dᵢⱼ (`shares`), dovezile, data | PK `(scrutin, trustee)`: o decriptare per trustee; append-only (trigger-e, migrarea 005) | trustee-ul |
 | `results` | scrutinul, totalurile (jsonb), numărul de buletine, data publicării | un rând per scrutin; append-only (trigger-e, migrarea 005) | serverul, după ultima decriptare |
-| `audit_log` | ID, scrutinul (gol pentru acțiunile fără scrutin), actorul (`comisie:Maria Pop`, `trustee:…-t1`, `alegător`, `server`), acțiunea, detaliile (jsonb), ora | fără CNP-uri și fără HMAC-uri | toți |
+| `audit_log` | ID, scrutinul (gol pentru acțiunile fără scrutin), actorul (`comisie:Maria Pop`, `trustee:…-t1`, `alegător`, `server`), acțiunea, detaliile (jsonb), ora; **lanțul de hash-uri**: `seq`, `prev_hash`, `entry_hash`, `payload_text`, `created_text` | fără CNP-uri și fără HMAC-uri; append-only (fără `UPDATE`, `DELETE`, `TRUNCATE`); lanțul îl calculează un trigger la fiecare `INSERT`, deci nu poate fi ocolit (migrarea 013) | toți |
 | `commission_members` | ID, nume, rol (`comisie`/`observator`), `token_hash`, data creării, data revocării | `token_hash` unic; rândul nu se șterge la revocare | comisia |
 | `auth_challenges` | ID, scrutinul, credentialul, nonce-ul, expirarea | se șterg la folosire, la expirare și la ștergerea scrutinului (`ON DELETE CASCADE`) | serverul, la autentificare |
+| `board_timestamps` | marca de timp RFC 3161 a registrului de la închidere: intrarea marcată (`board_seq`, `board_head`), amprenta, autoritatea, răspunsul ei (`token`, base64) și ora semnată, încercările și ultima eroare | un rând per scrutin; marca primită nu se mai schimbă și nu se șterge (trigger, migrarea 014) | serverul, la închidere și la reîncercări |
+| `audited_ballots` | buletinele auditate (Benaloh): codul scurt, scrutinul, criptotextele și numerele aleatoare r | doar forma se verifică; fără credential și fără identitate (migrarea 015) | aplicația, prin ruta publică |
 | `rate_limits` | contoarele limitării stricte de rată: cheia (SHA-256 al rutei și al adresei IP, nu adresa), treapta, numărul de cereri, sfârșitul ferestrei, blocarea | PK `(key, throttler)`; o singură instrucțiune atomică pe cerere; cele expirate se șterg la 10 minute (migrarea 011) | serverul, pe rutele sensibile |
 
 Diagrama tabelelor și a legăturilor dintre ele e în `DIAGRAME.md` (6).
@@ -1192,7 +1209,7 @@ Diagrama tabelelor și a legăturilor dintre ele e în `DIAGRAME.md` (6).
 
 **Cine așteaptă pe cine:** fiecare acțiune care schimbă starea unui scrutin îi blochează întâi rândul din `elections` (`SELECT … FOR UPDATE`) până la sfârșitul tranzacției: deschiderea, închiderea, importul și scoaterea din listă, fiecare vot (așa primesc voturile simultane poziții și ore în ordine pe board). Înregistrarea îl blochează doar **partajat** (`FOR SHARE`): mai multe înregistrări merg deodată, dar niciuna în timpul unei închideri, al unei scoateri din listă sau al unui vot.
 
-**Unde e identitatea:** singura legătură cu persoana reală e `cnp_hmac`, iar cheia HMAC nu e în bază. Un test e2e caută fiecare CNP de test în toate tabelele, ca text, și nu-l găsește.
+**Unde e identitatea:** singura legătură cu persoana reală e `cnp_hmac`, iar cheia HMAC nu e în bază. La scrutinele noi (protocolul 2), `cnp_hmac` e un pseudonim diferit la fiecare scrutin, deci aceeași persoană nu se poate lega între scrutine. După perioada de contestații, comisia șterge definitiv aceste amprente (9.61). Un test e2e caută fiecare CNP de test în toate tabelele, ca text, și nu-l găsește.
 
 **Ce știe totuși cine administrează serverul:** cu cheia HMAC (din configurarea serverului) și cu lista de CNP-uri importată, operatorul poate afla **cine** s-a înregistrat și cine a votat (participarea), dar **nu și cum** a votat: conținutul votului e criptat cu cheia trustees. Așa e și la Helios și la votul pe hârtie (lista semnată arată cine a votat).
 
@@ -1200,7 +1217,7 @@ Diagrama tabelelor și a legăturilor dintre ele e în `DIAGRAME.md` (6).
 
 # Partea 7. API-ul: toate rutele serverului
 
-Serverul are **35 de rute**. Când urna și autoritatea de înregistrare rulează separat (`EVOTING_ROLE`), autoritatea servește doar cele două rute de înregistrare (și `/health`), iar urna pe toate celelalte. Toate cer și întorc JSON, cu o excepție: importul de eligibili primește `text/csv`.
+Serverul are **39 de rute**. Când urna și autoritatea de înregistrare rulează separat (`EVOTING_ROLE`), autoritatea servește doar cele două rute de înregistrare (și `/health`), iar urna pe toate celelalte. Toate cer și întorc JSON, cu o excepție: importul de eligibili primește `text/csv`.
 
 **Publice** (fără niciun token):
 
@@ -1218,6 +1235,7 @@ Serverul are **35 de rute**. Când urna și autoritatea de înregistrare ruleaz�
 | GET | `/elections/:id/result` | Rezultatul (404 până la publicare). |
 | GET | `/elections/:id/audit-bundle` | Tot ce trebuie verificatorului, dintr-un singur instantaneu. |
 | GET | `/elections/:id/audit-bundle/stream` | Același pachet, în flux (NDJSON): prima linie antetul (scrutinul, înregistrările, numărarea, rezultatul, ultimul hash), apoi câte o linie per buletin, citite din bază câte 1.000. Pentru board-uri mari; folosit de `evoting-verify`. |
+| GET | `/elections/:id/audited-ballots/:cod` | Un buletin auditat (Benaloh), după codul lui scurt (ABCD-EFGH): criptotextele și r-urile, pentru verificarea pe alt dispozitiv. |
 | GET | `/health` | `{ ok: true, database: true, latencyMs }` dacă și baza răspunde; **503** dacă nu răspunde în 5 s. Pentru Docker și monitorizare. |
 
 **Comisia** (`Authorization: Bearer <ADMIN_TOKEN sau token de membru>`; „orice rol” include observatorii, „comisie” doar rolul `comisie`):
@@ -1237,13 +1255,15 @@ Serverul are **35 de rute**. Când urna și autoritatea de înregistrare ruleaz�
 | POST | `/elections/:id/open` | comisie | Deschide votul. |
 | POST | `/elections/:id/close` | comisie | Închide votul și publică agregatul. |
 | POST | `/elections/:id/cancel` | comisie | Anulează scrutinul (`{ reason }`, cel puțin 5 caractere), cu votul deschis sau închis, înainte de rezultat. |
+| POST | `/elections/:id/purge` | comisie (doar rolul `comisie`) | GDPR: șterge definitiv lista de eligibili și legătura persoană–credential, după rezultat (sau anulare) și după perioada de contestații (`PURGE_AFTER_HOURS`). Cere `{ confirm: ID-ul scrutinului }`. Registrul rămâne verificabil. |
 | GET | `/elections/:id/audit-log` | orice rol | Jurnalul de audit al scrutinului. |
 
 **Trustees** (`Authorization: Bearer <token-trustee>`, limită strictă):
 
 | Metodă | Ruta | Ce face |
 | --- | --- | --- |
-| POST | `/elections/:id/trustees` | Trimite Yᵢ cu dovada Schnorr (doar în `draft`). |
+| POST | `/elections/:id/trustees/commit` | Protocolul 2: angajamentul cheii (`{ trusteeId, commitment }`, SHA-256 hex), înaintea cheii (doar în `draft`). |
+| POST | `/elections/:id/trustees` | Trimite Yᵢ cu dovada Schnorr (doar în `draft`; la protocolul 2, după toate angajamentele, iar cheia trebuie să corespundă angajamentului ei). |
 | POST | `/elections/:id/trustees/dealing` | t-din-n, runda a doua: angajamentele și părțile criptate (doar în `draft`, după toate cheile). |
 | POST | `/elections/:id/trustees/confirm` | t-din-n, runda a treia: `{ ok: true }` sau `{ complaint }` (contestația, verificată public). |
 | POST | `/elections/:id/tally/partial` | Trimite decriptarea parțială cu dovezile (doar în `closed`; la t-din-n ajung primele t). |
@@ -1257,6 +1277,7 @@ Serverul are **35 de rute**. Când urna și autoritatea de înregistrare ruleaz�
 | POST | `/auth/challenge` | limită strictă | Cere o provocare pentru un credential înregistrat. |
 | POST | `/auth/verify` | limită strictă | Trimite provocarea semnată; primește sesiunea de 10 minute. |
 | POST | `/elections/:id/ballots` | sesiunea | Trimite buletinul; primește chitanța cu codul de urmărire. Cu revot, un vot nou îl înlocuiește la numărare pe cel anterior. |
+| POST | `/elections/:id/audited-ballots` | limită strictă | Publică un buletin auditat (Benaloh), cu r-urile, doar cu votul deschis; întoarce codul lui scurt. Buletinul nu se mai trimite la vot. |
 
 **Limitarea de rată:** fiecare adresă IP are voie la 600 de cereri pe minut în general și la 30 pe minut pe rutele cu „limită strictă” (`SENSITIVE_RATE_LIMIT`). Peste limită, serverul răspunde `429`. În spatele lui Caddy, adresa IP reală vine din antetul `X-Forwarded-For` (`TRUST_PROXY=1`). Pentru simulări de încărcare, în care toți alegătorii vin de pe același calculator, se pornește serverul cu `RATE_LIMIT=off`.
 
@@ -1878,6 +1899,22 @@ Pregătirea primei versiuni stabile (1.0.0) s-a făcut pe faze, fiecare cu teste
 
 Testele: de la 242 la **247** (server 73: PKI-ul de test refuzat în producție, 2; site 28: antetele de securitate, 3).
 
+## 9.61 Versiunea 1.0, partea a doua: protocolul 2, cheile trustees fără comenzi, jurnalul cu lanț, marca de timp, datele personale
+
+Faza a doua a întărit criptografia și verificabilitatea. Fiecare scrutin își știe acum **versiunea protocolului** (`elections.protocol_version`): 1 pentru scrutinele create înainte, verificate în continuare după regulile lor, și 2 pentru cele noi, care primesc tot ce urmează.
+
+- **Angajamentele cheilor trustees (A4 din auditul criptografic).** Până acum, ultimul trustee vedea cheile celorlalți înainte s-o aleagă pe a lui și putea încerca multe chei, păstrând-o pe cea care dă o cheie comună Y „convenabilă”. Acum fiecare trustee publică întâi un **angajament**: amprenta SHA-256 a cheii lui și a dovezii (un fel de plic sigilat). Cheia o trimite abia după ce și-au publicat toți angajamentele, iar serverul o acceptă doar dacă se potrivește cu plicul. Verificatorul public reface fiecare angajament și se uită în jurnal că toate plicurile au sosit înaintea primei chei. Ruta nouă: `POST /elections/:id/trustees/commit`.
+- **Fișierul de cheie al trustee-ului, versiunea 3 (A5).** Cheia secretă era criptată, dar restul fișierului (scrutinul, trustee-ul, cheia publică) se putea schimba fără să se observe. Acum toate aceste date intră în criptare ca **date asociate autentificate** (AAD): AES-GCM le include în eticheta lui de autentificare, deci o schimbare oricât de mică face decriptarea să pice. Formatul e comun CLI-ului și panoului (`packages/api/src/trustee/keyfile.ts`); fișierele vechi se citesc în continuare.
+- **Cheile trustees fără comenzi.** În CLI, `keygen` publică angajamentul, așteaptă angajamentele celorlalți și trimite singur cheia; cu `--no-wait`, cheia se trimite mai târziu, cu `reveal`. În panoul comisiei, **„Mod rapid”** (în cardul cu token-urile) face totul dintr-un clic, în browser: generează cheile tuturor trustees, publică angajamentele, apoi cheile (și, la t-din-n, părțile și confirmările) și descarcă un singur fișier cu cheile și token-urile, criptat cu o parolă. La închidere, **„Decriptare automată”** primește fișierul și parola și, pentru fiecare trustee, verifică întâi tot registrul, apoi trimite decriptarea parțială. De ce în browser și nu pe server: un server care ar genera toate cheile ar putea decripta orice vot. Pagina spune deschis și limita modului rapid: cine are fișierul și parola are toate cheile, deci separarea dintre trustees dispare. Ceremonia distribuită, cu CLI-ul, rămâne pentru alegerile unde contează.
+- **Jurnalul de audit cu lanț de hash-uri** (migrarea 013). Jurnalul era singura tabelă importantă care se putea modifica. Acum e append-only, ca registrul, și fiecare intrare conține hash-ul celei dinainte. Hash-ul îl calculează chiar baza de date, într-un trigger, deci nici o comandă SQL directă nu-l poate ocoli. Codificarea e aceeași ca în restul protocolului: fiecare parte cu lungimea ei în față, ca „ab|c” și „a|bc” să nu dea același rezultat. Jurnalul e public în pachetul de audit, iar verificatorul are un pas nou pentru el.
+- **Marca de timp RFC 3161 pe registru** (migrarea 014). La închiderea votului, serverul trimite amprenta registrului de atunci unei **autorități de marcare a timpului** (implicit FreeTSA, `TSA_URL`; `off` o oprește). Autoritatea răspunde cu o semnătură: „am văzut această amprentă la ora X”. Dacă nu răspunde, închiderea merge oricum, iar marca se cere din nou la fiecare minut. Verificatorul (site, `evoting-verify`, `evoting-trustee`) reface amprenta din registrul publicat și verifică semnătura până la certificatul rădăcină al FreeTSA, inclus în proiect (`--tsa-ca` adaugă altele). Așa, nici administratorul serverului nu mai poate rescrie registrul de la închidere fără să se vadă. Testele folosesc o autoritate de test pornită local, plus un răspuns real al FreeTSA, păstrat ca fișier.
+- **Auditul Benaloh pe alt dispozitiv** (migrarea 015). Verificarea făcută chiar de telefonul auditat nu ajunge: un telefon compromis ar putea minți și acolo. Acum aplicația are „Verifică pe alt dispozitiv”: publică buletinul auditat (care oricum nu se mai trimite la vot) sub un cod scurt, de forma ABCD-EFGH. Pe un calculator, pagina „Audit buletin” a site-ului ia buletinul după cod și reface criptarea. Serverul verifică doar forma, ca un buletin criptat greșit să rămână vizibil. Rutele: `POST /elections/:id/audited-ballots` și `GET /elections/:id/audited-ballots/:cod`.
+- **Pseudonimul CNP diferit la fiecare scrutin.** Amprenta HMAC(k, CNP) era aceeași la toate scrutinele, deci cine vedea baza putea urmări o persoană de la un scrutin la altul. La protocolul 2, amprenta e HMAC(k, scrutin și CNP), diferită la fiecare scrutin.
+- **Ștergerea datelor de identitate (GDPR)** (migrarea 016). După rezultat (sau anulare) și după perioada de contestații (`PURGE_AFTER_HOURS`, implicit 72 de ore), comisia șterge definitiv lista de eligibili și legătura persoană–credential: din panou (cardul „Datele personale (GDPR)”, cu ID-ul scrutinului scris de mână și o bifă) sau cu `npm run purge -w @evoting/backend -- --election ID --confirm ID`. Registrul, dovezile, rezultatul, jurnalul și marca de timp rămân, deci verificarea publică dă același rezultat. Trigger-ele opresc orice amprentă pusă înapoi și orice anulare a ștergerii. După ștergere, „Cine a votat electronic” nu mai poate fi aflat.
+- **Verificatorul public are opt pași** (doi noi: marca de timp și jurnalul). Verdictul „rezultatul nu e publicat încă” se ia acum doar din pasul decriptării: o marcă de timp lipsă nu mai schimbă verdictul.
+
+Testele: de la 247 la **279** (criptografie 84, API 61, server 81, dintre care 57 pe PostgreSQL, site 30, aplicația mobilă 23). Noi: protocolul 2 în verificator (8), fișierul de cheie și ceremonia cap-coadă (5), marca de timp (5), buletinele auditate (2), datele personale (2 în API, 3 pe server), marca, jurnalul și buletinele auditate pe PostgreSQL (5), codul de audit și modul rapid din panou (2).
+
 ---
 
 # Partea 10. Cum pornești și folosești totul, pas cu pas
@@ -1925,7 +1962,7 @@ TEST_DATABASE_URL=postgres://evoting:evoting@localhost:5433/evoting_test npm tes
 $env:TEST_DATABASE_URL = "postgres://evoting:evoting@localhost:5433/evoting_test"; npm test
 ```
 
-Rezultatul așteptat: **76 + 47 + 73 = 196 de teste** (criptografie, API, server) **plus 28 de teste ale site-ului** (Vitest), deci **224**, toate trecute; cele 23 ale aplicației mobile se rulează separat (`cd apps/mobile && npm test`). Doar testele site-ului: `npm test -w @evoting/web` (după `npm run build:packages`). Atenție: testele **golesc** baza de test la fiecare rulare, deci nu folosi o bază cu date de păstrat (niciodată baza de pe Supabase).
+Rezultatul așteptat: **84 + 61 + 81 = 226 de teste** (criptografie, API, server) **plus 30 de teste ale site-ului** (Vitest), deci **256**, toate trecute; cele 23 ale aplicației mobile se rulează separat (`cd apps/mobile && npm test`). Doar testele site-ului: `npm test -w @evoting/web` (după `npm run build:packages`). Atenție: testele **golesc** baza de test la fiecare rulare, deci nu folosi o bază cu date de păstrat (niciodată baza de pe Supabase).
 
 ## 10.3 Demonstrație fără server (serverul integrat)
 
@@ -2011,7 +2048,7 @@ Așa a fost pusă baza proiectului pe 2 decembrie (9.25):
 
 1. **Proiectul:** pe supabase.com → **New project**, cu o regiune apropiată (de exemplu eu-west-1, Irlanda, sau eu-central-1, Frankfurt). Parola bazei o păstrezi doar tu.
 2. **Tabelele**, în una din două feluri:
-   - **cu scriptul SQL:** în panoul Supabase, **SQL Editor** → **New query**, lipești tot fișierul `apps/backend/sql/schema.sql` → **Run** („Success. No rows returned”). În **Table Editor** apar cele 13 tabele (12 + `schema_migrations`);
+   - **cu scriptul SQL:** în panoul Supabase, **SQL Editor** → **New query**, lipești tot fișierul `apps/backend/sql/schema.sql` → **Run** („Success. No rows returned”). În **Table Editor** apar cele 16 tabele (15 + `schema_migrations`);
    - **sau lași serverul să le creeze** la prima pornire (ori cu `npm run migrate -w @evoting/backend`).
 
    Rezultatul e identic (un test o dovedește), iar după script serverul nu mai aplică nimic („Schema e la zi”).
@@ -2039,12 +2076,16 @@ Așa a fost pusă baza proiectului pe 2 decembrie (9.25):
 Cu serverul pornit (10.4 sau 10.5):
 
 1. **Comisia**, pe site: **Comisie** → token → **Scrutin nou**. Copiază comenzile trustees afișate o singură dată. Opțional, **Membri** → creează membri cu rol.
-2. **Fiecare trustee**, pe calculatorul lui (după `npm install && npm run build` în proiect):
+2. **Cheile trustees**, în una din două feluri:
+   - **Mod rapid, fără nicio comandă** (o singură persoană ține toate cheile; potrivit pentru demonstrații): în cardul cu token-urile, **Mod rapid: generează automat cheile tuturor trustees** → o parolă de cel puțin 10 caractere, de două ori → **Generează cheile și descarcă fișierul**. Browserul generează cheile, publică angajamentele, apoi cheile, și descarcă `<ID>-chei-trustees.json`, criptat cu parola. Păstrează fișierul și parola până la numărare.
+   - **Ceremonia distribuită** (fiecare trustee pe calculatorul lui, după `npm install && npm run build` în proiect):
 
    ```bash
    npx evoting-trustee keygen --api http://localhost:3000 --election <ID> --trustee <ID>-t1 --token <TOKEN> --encrypt
    npx evoting-trustee status --api http://localhost:3000 --election <ID>
    ```
+
+   `keygen` publică întâi angajamentul cheii și așteaptă angajamentele celorlalți trustees (cel mult o oră, `--wait-minutes`), apoi trimite singur cheia. Cu `--no-wait` se oprește după angajament; cheia se trimite mai târziu cu `npx evoting-trustee reveal --key <ID>-t1.trustee-key.json --token <TOKEN>`.
 
    La un scrutin cu prag t-din-n, după ce toți au rulat `keygen`, fiecare rulează pe rând `share`, apoi, după ce toți au rulat `share`, `confirm`:
 
@@ -2056,13 +2097,13 @@ Cu serverul pornit (10.4 sau 10.5):
 3. **Comisia** importă CSV-ul cu CNP-uri și apasă **Deschide votul** (în intervalul stabilit).
 4. **Alegătorii** votează din aplicație (10.8). Pentru o încercare rapidă fără telefoane, simulatorul (10.9).
 5. **Comisia** publică periodic hash-ul board-ului afișat în panou. La ora închiderii, serverul închide singur votul (sau comisia apasă **Închide votul**).
-6. **Fiecare trustee**:
+6. **Decriptarea.** După modul rapid: în panou, **Decriptare automată** → fișierul de chei și parola → **Verifică registrul și decriptează** (sau, din terminal, `npx evoting-trustee decrypt --bundle <ID>-chei-trustees.json`). După ceremonia distribuită, fiecare trustee:
 
    ```bash
    npx evoting-trustee decrypt --key <ID>-t1.trustee-key.json --token <TOKEN>   # cere parola dacă e criptat
    ```
 
-   La t-din-n ajung primii t trustees care decriptează; ceilalți nu mai au nimic de făcut.
+   Înainte să decripteze, programul verifică tot registrul, inclusiv jurnalul și marca de timp de la închidere (`--tsa-ca <fișier.pem>` adaugă o autoritate de timp, pe lângă FreeTSA). La t-din-n ajung primii t trustees care decriptează; ceilalți nu mai au nimic de făcut.
 
 7. **Oricine**:
 
@@ -2074,6 +2115,7 @@ Cu serverul pornit (10.4 sau 10.5):
    ```
 
 8. **Comisia** deschide **Proces-verbal** (pe pagina publică a scrutinului sau în panou), apasă „Rulează verificarea publică”, apoi „Tipărește / salvează PDF”, și îl semnează.
+9. **După perioada de contestații** (`PURGE_AFTER_HOURS`, implicit 72 de ore după rezultat), comisia șterge datele personale: în panou, cardul **Datele personale (GDPR)** → ID-ul scrutinului și bifa → **Șterge definitiv datele personale** (sau `npm run purge -w @evoting/backend -- --election <ID> --confirm <ID>`). Verificarea publică trece la fel și după.
 
 La pasul 1, comisia mai poate alege: **mai multe scrutine pe același buletin**, **revotul** („ultimul vot contează”), **cvorumul** și **pragul** de decriptare („oricare 2 din 3”). Dacă scrutinul cere identificare sigură, bifează **„Doar cu cartea electronică (NFC)”**: alegătorii se pot înregistra atunci doar citind cipul CEI cu telefonul (9.21).
 
@@ -2164,19 +2206,21 @@ Ca să se vadă pe proiector cum votul de pe telefon ajunge în panoul comisiei,
 
 # Partea 11. Testele: ce verifică fiecare
 
-Un **test automat** e un mic program care folosește codul proiectului și verifică un rezultat așteptat („buletinul cu două voturi trebuie respins”). Dacă o modificare strică ceva, testul pică. Proiectul are **247 de teste** (196 pentru criptografie, API și server, 28 pentru site, 23 pentru aplicația mobilă), rulate cu `npm test` (aplicația mobilă separat, cu `cd apps/mobile && npm test`) și, la fiecare `git push`, de GitHub Actions.
+Un **test automat** e un mic program care folosește codul proiectului și verifică un rezultat așteptat („buletinul cu două voturi trebuie respins”). Dacă o modificare strică ceva, testul pică. Proiectul are **279 de teste** (226 pentru criptografie, API și server, 30 pentru site, 23 pentru aplicația mobilă), rulate cu `npm test` (aplicația mobilă separat, cu `cd apps/mobile && npm test`) și, la fiecare `git push`, de GitHub Actions.
 
 | Suită | Teste | Rulează pe |
 | --- | --- | --- |
-| `packages/crypto` | 76 | doar matematica, fără server (inclusiv t-din-n, scrutinele multiple, revotul și buletinul vechi pus din nou, autoritatea de înregistrare, semnăturile stricte și verificarea pe `worker_threads` reale) |
-| `packages/api` | 47 | parserele de identitate, rezultatul Chip Authentication și Active Authentication pe înțeles, formatările în română (și amprenta de culoare a hash-urilor), măsurătorile de pe telefon și serverul integrat (și datele păstrate între porniri, cine a votat electronic) |
-| `apps/backend` | 73 | serverul real, pornit pe un PostgreSQL real (49); testele CLI rulează programele ca procese separate; 24 de teste fără bază (opțiunile conexiunii, configurarea de producție și PKI-ul de test refuzat, Active Authentication, scriptul SQL, `/health`, copia de siguranță, lista CSCA) |
-| `apps/web` | 28 | site-ul întreg, cu rutele reale, într-un browser simulat (jsdom), pe serverul integrat; antetele de securitate din nginx și Caddy |
+| `packages/crypto` | 84 | doar matematica, fără server (inclusiv protocolul 2: angajamentele cheilor, jurnalul cu lanț, marca de timp în verificator, t-din-n, scrutinele multiple, revotul și buletinul vechi pus din nou, autoritatea de înregistrare, semnăturile stricte și verificarea pe `worker_threads` reale) |
+| `packages/api` | 61 | fișierul de cheie v3 (AAD) și ceremonia automată cap-coadă, marca de timp RFC 3161 (și un răspuns real al FreeTSA), buletinele auditate, ștergerea datelor de identitate, parserele de identitate, rezultatul Chip Authentication și Active Authentication pe înțeles, formatările în română (și amprenta de culoare a hash-urilor), măsurătorile de pe telefon și serverul integrat (și datele păstrate între porniri, cine a votat electronic) |
+| `apps/backend` | 81 | serverul real, pornit pe un PostgreSQL real (57); testele CLI rulează programele ca procese separate; 24 de teste fără bază (opțiunile conexiunii, configurarea de producție și PKI-ul de test refuzat, Active Authentication, scriptul SQL, `/health`, copia de siguranță, lista CSCA) |
+| `apps/web` | 30 | site-ul întreg, cu rutele reale, într-un browser simulat (jsdom), pe serverul integrat; antetele de securitate din nginx și Caddy |
 | `apps/mobile` | 23 | componentele și logica aplicației (jest-expo, React Native Testing Library), pe serverul integrat, plus accesibilitatea (textul mărit, TalkBack, ajutorul pentru cip) și ecranul de eroare |
 
 Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, îi trimit cereri HTTP adevărate și verifică inclusiv ce a ajuns în baza de date.
 
-## 11.1 `packages/crypto` (76)
+## 11.1 `packages/crypto` (84)
+
+**`protocol-v2.test.ts` (8):** codificarea cu lungimi (4 octeți big-endian, apoi UTF-8); pseudonimul CNP diferit la fiecare scrutin, refăcut cu HMAC-SHA256 obișnuit, și amprenta veche păstrată la protocolul 1; angajamentul cheii se potrivește doar cu cheia, trustee-ul și scrutinul angajate; lanțul jurnalului prinde o intrare modificată, scoasă sau copiată în alt scrutin; un scrutin în protocolul 2 trece toți cei opt pași (marca de timp verificată de funcția injectată, cu amprenta corectă); o cheie care nu corespunde angajamentului pică; o cheie dezvăluită înaintea ultimului angajament e prinsă în jurnal; jurnalul lipsă și o marcă de timp pe alt registru pică.
 
 **`encoding.test.ts` (6):** JSON-ul canonic nu depinde de ordinea cheilor; ignoră câmpurile `undefined` și respinge valorile instabile; HMAC-SHA256 respectă vectorul de test oficial RFC 4231; HMAC(CNP) diferă la chei diferite și e același la aceeași cheie; scalarii se codifică reversibil, iar valorile ≥ q sunt respinse; hex-ul de lungime greșită sau cu caractere invalide e respins.
 
@@ -2194,7 +2238,15 @@ Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, �
 
 **`contests.test.ts` (9):** buletinul cu două scrutine trece, cu câte o dovadă a sumei; alegerile lipsă sau în scrutinul greșit sunt refuzate; buletinul nu se poate muta pe altă împărțire, iar dovezile de sumă nu se pot omite sau schimba între ele; un singur scrutin păstrează formatul vechi; verificatorul: totalurile pe scrutine, opțiunile amestecate, revotul (și același board fără revot e o fraudă), o înregistrare nesemnată de autoritate, scrutinele vechi neschimbate.
 
-## 11.2 `packages/api` (47)
+## 11.2 `packages/api` (61)
+
+**`keyfile.test.ts` (5):** fișierul de cheie v3 se deschide doar cu parola și păstrează cheia, angajamentul și token-ul; orice schimbare în metadate (serverul, data, trustee-ul, scrutinul, Yᵢ, angajamentul, parametrii scrypt) face decriptarea să pice (A5); fără parolă, secretul stă în clar; un fișier al versiunii 2 (CLI-ul vechi) se citește; ceremonia automată, n-din-n și 2 din 3: angajamente, chei, pachetul criptat, decriptarea automată, verificatorul trece.
+
+**`timestamp.test.ts` (5):** rădăcina FreeTSA din cod e aceeași cu fișierul `.pem`; un răspuns real al FreeTSA trece verificarea până la rădăcină, iar pe altă declarație pică; autoritatea de test: cerere, răspuns, verificare, apoi eșec cu altă rădăcină sau cu un octet schimbat; un răspuns pentru altă amprentă e refuzat la primire; ora publicată trebuie să fie cea semnată.
+
+**`audited-ballot.test.ts` (2):** buletinul auditat, publicat sub un cod scurt, găsit după cod (și cu cratimă sau litere mici), verificat; unul mincinos rămâne vizibil și pică la verificare; codurile nu folosesc caractere care se confundă.
+
+**`privacy.test.ts` (2):** ștergerea datelor de identitate pe serverul integrat (confirmată cu ID-ul, definitivă, participarea păstrată, verificarea trece); pseudonimul depinde de scrutin.
 
 **`cnp.test.ts` (5):** cifra de control și data; data nașterii din CNP (secolul din prima cifră); formatul, prima cifră și județul greșite; generatorul produce doar CNP-uri valide; lista CSV (antet, coloane separate prin `;` sau `,`, ghilimele, CRLF, liniile invalide cu numărul lor).
 
@@ -2208,7 +2260,7 @@ Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, �
 
 **`format.test.ts` (6):** acordul numeralelor („1 cheie”, „2 chei”, „20 de chei”, „105 voturi”, „120 de voturi”); duratele („45 de minute”, „21 de ore”, „2 zile și 3 ore”); procentele și zecimalele cu virgulă („58,2%”, „60%”); data completă, cu anul, pentru procesul-verbal; faza intervalului, cu marginile incluse.
 
-## 11.3 `apps/backend` (73, dintre care 49 pe PostgreSQL)
+## 11.3 `apps/backend` (81, dintre care 57 pe PostgreSQL)
 
 **`election-flow.e2e.test.ts` (17), un scrutin cap-coadă:**
 
@@ -2236,6 +2288,10 @@ Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, �
 
 **`rate-limit.e2e.test.ts` (5):** ghicirea token-ului comisiei e oprită după câteva încercări (429); rutele publice nu sunt afectate; `/health` răspunde fără token și verifică și baza; blocarea e în bază (rămâne după repornire, o vede altă instanță, cheia e un hash); două instanțe împart aceeași limită.
 
+**`timestamps.e2e.test.ts` (5):** la închidere, registrul primește marca autorității de test, verificată până la rădăcina ei (și refuzată fără ea); cu autoritatea indisponibilă, închiderea merge, iar marca se obține la reîncercare; marca primită și jurnalul nu se pot schimba sau șterge nici direct în bază, iar o intrare scrisă direct în jurnal primește și ea hash-ul ei; cu `TSA_URL=off`, pasul e sărit; buletinele auditate: doar cu votul deschis, găsite după cod, fără identitate în bază, o minciună rămâne vizibilă.
+
+**`privacy.e2e.test.ts` (3):** același CNP are pseudonime diferite la două scrutine, iar un scrutin vechi își păstrează amprenta; ștergerea datelor de identitate: confirmată cu ID-ul, doar rolul `comisie`, registrul identic și verificarea trece după ea, nimic nu se mai poate pune înapoi; înainte de rezultat sau de perioada de contestații e refuzată, cu data de la care se poate.
+
 **`config.test.ts` (5, fără bază):** în dezvoltare, `SESSION_SECRET` și `CORS_ORIGINS` au valori implicite; în producție, lipsa lor oprește pornirea, cu numele variabilelor; autoritatea de înregistrare nu are nevoie de `SESSION_SECRET`; în producție, PKI-ul de test cere `ALLOW_TEST_PKI=true` pus explicit; CSCA-ul de test rămas în `CSCA_DIR` (un volum vechi) oprește pornirea în producție.
 
 **`chip-auth.test.ts` (4, fără bază):** Active Authentication cu ECDSA (altă provocare, altă cheie și o provocare scurtă pică); RSA cu ISO 9796-2, cu SHA-1 și SHA-256 (o semnătură modificată pică); o cheie pe care serverul n-o poate citi nu e luată drept clonare; DG14.
@@ -2252,7 +2308,7 @@ Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, �
 
 **Noi în runda din 3 decembrie:** `advanced.e2e.test.ts` (6: scrutinele multiple, revotul cu trigger-ul bazei, t-din-n cu o contestație și decriptarea de 2 din 3, autoritatea de înregistrare, urna și autoritatea rulate separat, validarea pe fire și pachetul în flux), un test nou în `commission.e2e.test.ts` (cvorumul și anularea), unul în `cli.e2e.test.ts` (t-din-n prin CLI), `backup.test.ts` (2) și `master-list.test.ts` (2), plus un test nou în `pg-options.test.ts` (certificatul Supabase). În `packages/api`: `benchmark.test.ts` (3) și patru teste noi în `mock.test.ts`.
 
-## 11.4 `apps/web` (28, Vitest și jsdom)
+## 11.4 `apps/web` (30, Vitest și jsdom)
 
 **`security-headers.test.ts` (3):** nginx trimite toate antetele de securitate, cu directivele care contează (`frame-ancestors 'none'`, `script-src 'self'`, fără `unsafe-inline` sau `unsafe-eval`); Caddy trimite exact aceleași valori; `index.html` nu are niciun script scris direct în pagină.
 
@@ -2457,7 +2513,7 @@ Serverul refuză orice vot după `closesAt`, închide singur scrutinul (verific�
 Criptarea unui buletin durează ~20 ms; serverul validează ~40 de buletine pe secundă pe un fir, iar cu `BALLOT_WORKERS` pe toate nucleele (pe 16 nuclee, votul dus-întors scade de la 487 la 98 ms la 16 voturi simultane); verificarea publică ia ~24 ms per buletin pe un fir (4 minute la 10.000), dar se împarte pe toate nucleele: ~6 s în loc de ~30 s la 1.000 de buletine, pe un PC cu 8 nuclee. Pentru o facultate (10.000 de voturi într-o zi, sub 0,2 pe secundă în medie) e suficient. Cu baza pe Supabase, departe de server, limita o dă latența rețelei: ~2,7 voturi pe secundă per scrutin după optimizare (Partea 12).
 
 **22. Cum ați testat?**
-247 de teste automate, dintre care 49 pornesc serverul real pe PostgreSQL (inclusiv conexiuni tăiate intenționat din bază și trustees t-din-n prin CLI-ul real), 10 verifică lucrul în paralel pe fire reale, 25 folosesc site-ul ca un om, într-un browser simulat, iar 23 testează aplicația mobilă; cinci demonstrații de atac; simulări cu 100, 1.000 și 10.000 de alegători, în care rezultatul publicat a fost egal cu voturile simulate și verificatorul a trecut; GitHub Actions rulează totul la fiecare modificare; tot sistemul pornit în Docker, prin HTTPS.
+279 de teste automate, dintre care 57 pornesc serverul real pe PostgreSQL (inclusiv conexiuni tăiate intenționat din bază și trustees t-din-n prin CLI-ul real), 10 verifică lucrul în paralel pe fire reale, 25 folosesc site-ul ca un om, într-un browser simulat, iar 23 testează aplicația mobilă; cinci demonstrații de atac; simulări cu 100, 1.000 și 10.000 de alegători, în care rezultatul publicat a fost egal cu voturile simulate și verificatorul a trecut; GitHub Actions rulează totul la fiecare modificare; tot sistemul pornit în Docker, prin HTTPS.
 
 **23. De ce TypeScript peste tot?**
 Ca o dovadă generată pe telefon să fie verificată de exact același cod pe server și la audit. Două implementări ale aceleiași matematici, în limbaje diferite, ar putea diferi într-un detaliu.

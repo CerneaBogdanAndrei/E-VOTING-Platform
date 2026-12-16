@@ -7,14 +7,16 @@ Toate se construiesc cu `npm run build` de la rădăcină și se rulează cu `np
 Programul trustee-ului. Cheia secretă xᵢ rămâne pe calculatorul lui, într-un fișier cu permisiuni 600, opțional criptat cu o parolă (`--encrypt` sau `--password`; scrypt + AES-256-GCM).
 
 ```bash
-npx evoting-trustee keygen  --api http://localhost:3000 --election <ID> --trustee <ID>-t1 --token <TOKEN> [--encrypt]
+npx evoting-trustee keygen  --api http://localhost:3000 --election <ID> --trustee <ID>-t1 --token <TOKEN> [--encrypt] [--no-wait]
+npx evoting-trustee reveal  --key <ID>-t1.trustee-key.json --token <TOKEN>   # după keygen --no-wait, când toți și-au publicat angajamentul
 npx evoting-trustee share   --key <ID>-t1.trustee-key.json --token <TOKEN>   # doar t-din-n, după ce toți au rulat keygen
 npx evoting-trustee confirm --key <ID>-t1.trustee-key.json --token <TOKEN>   # doar t-din-n, după ce toți au rulat share
 npx evoting-trustee decrypt --key <ID>-t1.trustee-key.json --token <TOKEN> [--password <PAROLA>]   # sau TRUSTEE_KEY_PASSWORD
+npx evoting-trustee decrypt --bundle <ID>-chei-trustees.json                    # toți trustees din fișierul modului rapid (panoul)
 npx evoting-trustee status  --api http://localhost:3000 --election <ID>
 ```
 
-`src/cli.ts` citește argumentele; comenzile sunt în `src/commands/` (`keygen.ts`, `dkg.ts` cu `share` și `confirm`, `decrypt.ts`, `status.ts`); `src/key-file.ts` scrie și citește fișierul de cheie (și îl criptează); `src/password.ts` cere parola. `decrypt` verifică singur board-ul și agregatul înainte să trimită decriptarea parțială.
+`src/cli.ts` citește argumentele; comenzile sunt în `src/commands/` (`keygen.ts`, care publică întâi angajamentul cheii și așteaptă angajamentele celorlalți, `reveal.ts`, `dkg.ts` cu `share` și `confirm`, `decrypt.ts`, `status.ts`); `src/key-file.ts` scrie și citește fișierul de cheie (formatul v3, cu metadatele ca AAD, e în `@evoting/api`); `src/password.ts` cere parola. `decrypt` verifică singur registrul, cheile, jurnalul și marca de timp înainte să trimită decriptarea parțială (`--tsa-ca` adaugă o autoritate de timp).
 
 ## `verifier/` – `evoting-verify`
 

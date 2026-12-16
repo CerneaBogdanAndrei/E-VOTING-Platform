@@ -12,6 +12,26 @@ Pregătirea versiunii 1.0.0: prima versiune stabilă, după dezvoltarea din 16 n
 - Site-ul trimite antetele de securitate, din nginx și din Caddy: Content-Security-Policy strictă (doar scripturi și stiluri de pe același server, `frame-ancestors 'none'`), X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, Cross-Origin-Opener-Policy și HSTS. Scriptul temei, singurul scris direct în pagină, e acum un fișier (`public/tema.js`).
 - Docker Compose e configurat ca în producție: doar Caddy are porturi publice (urna, autoritatea de înregistrare și site-ul se văd numai în rețeaua internă), iar PKI-ul de test e oprit. În producție, serverul refuză să pornească dacă i se cere PKI-ul de test sau dacă găsește CSCA-ul de test în `CSCA_DIR`, fără `ALLOW_TEST_PKI=true` pus explicit. Pentru dezvoltare și demo: `docker-compose.dev.yml`.
 
+### Criptografie și verificabilitate (protocolul 2)
+
+- Fiecare scrutin își știe versiunea protocolului: 1 pentru cele de dinainte (verificate în continuare după regulile lor), 2 pentru cele noi.
+- Cheile trustees cu angajament publicat înainte (constatarea A4 din auditul criptografic): fiecare trustee publică întâi H(cheie, dovadă), apoi, după ce le-au publicat toți, cheia. Serverul, serverul integrat și verificatorul public o cer.
+- Fișierul de cheie al trustee-ului, versiunea 3 (A5): metadatele intră în criptare ca date asociate autentificate (AES-256-GCM), deci orice schimbare în fișier e prinsă; fișierele vechi se citesc în continuare.
+- Jurnalul de audit e append-only și are lanț de hash-uri, calculat de baza de date (un trigger); e public în pachetul de audit și verificat de verificator.
+- Marca de timp RFC 3161 pe registru la închiderea votului (implicit FreeTSA, `TSA_URL`), reîncercată dacă autoritatea nu răspunde, verificată de site și de CLI-uri până la rădăcina autorității (`--tsa-ca` pentru altele).
+- Auditul Benaloh pe alt dispozitiv, ca în Helios: aplicația publică buletinul auditat sub un cod scurt (ABCD-EFGH), iar site-ul reface criptarea după cod.
+- Verificatorul public are doi pași noi („Marca de timp de la închidere”, „Jurnalul de audit”); verdictul „rezultat nepublicat” depinde doar de pasul decriptării.
+
+### Trustees
+
+- Panoul comisiei generează, la cerere, cheile tuturor trustees dintr-un clic („Mod rapid”): angajamentele, cheile și, la t-din-n, părțile, cu un fișier de chei criptat descărcat; decriptarea se face tot din panou („Decriptare automată”), cu verificarea registrului înainte. Cheile secrete nu ajung pe server. Pagina spune deschis că modul rapid renunță la separarea dintre trustees.
+- CLI-ul: `keygen` publică angajamentul și așteaptă angajamentele celorlalți (`--no-wait` și `reveal` pentru trimiterea separată), `decrypt --bundle` pentru fișierul din panou.
+
+### Date personale
+
+- Amprenta CNP e un pseudonim diferit la fiecare scrutin: aceeași persoană nu mai poate fi urmărită de la un scrutin la altul.
+- Ștergerea datelor de identitate după perioada de contestații (`PURGE_AFTER_HOURS`, implicit 72 de ore): din panou (confirmare dublă) sau cu `npm run purge -w @evoting/backend`. Registrul, rezultatul, jurnalul și marca de timp rămân verificabile; baza refuză orice amprentă pusă înapoi.
+
 ### Lansare
 
 - Workflow-ul „Android APK” face, la push pe orice branch, doar un build de verificare, semnat cu o cheie temporară, păstrat ca artifact; nu mai schimbă niciun Release public. Release-ul de test „apk” (link-ul fix) se publică doar la cerere, semnat cu cheia proiectului.
