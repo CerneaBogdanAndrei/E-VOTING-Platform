@@ -8,6 +8,10 @@ version = '1.0.0'
 
 android {
   namespace 'ro.udjg.evoting.nfc'
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
   packaging {
     resources {
       // BouncyCastle și JMRTD aduc fișiere META-INF duplicate
