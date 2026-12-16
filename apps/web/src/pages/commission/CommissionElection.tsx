@@ -18,6 +18,7 @@ import { ElectronicVoters } from './parts/ElectronicVoters'
 import { IdentityPurge } from './parts/IdentityPurge'
 import { DemoToolsPanel } from './parts/DemoToolsPanel'
 import { Steps } from './parts/Steps'
+import { AutoDecrypt } from './parts/AutoDecrypt'
 import { TrusteeTokens } from './parts/TrusteeTokens'
 
 export function CommissionElection() {
@@ -228,7 +229,7 @@ export function CommissionElection() {
 
       <Steps election={e} />
 
-      {trusteeTokens && <TrusteeTokens election={e} tokens={trusteeTokens} onDone={forgetTokens} />}
+      {trusteeTokens && <TrusteeTokens election={e} tokens={trusteeTokens} onDone={forgetTokens} onKeysReady={election.reload} />}
 
       <div className="stats">
         <Stat label="Eligibili" value={e.stats.eligible} />
@@ -251,7 +252,7 @@ export function CommissionElection() {
           <p className="hint">
             Decriptarea cere {thresholdLabel(e.threshold, e.trustees.length)}.{' '}
             {keysMissing > 0
-              ? `${keysMissing === 1 ? 'Lipsește o cheie' : `Lipsesc ${plural(keysMissing, 'cheie', 'chei')}`}. Fiecare trustee rulează CLI-ul și trimite doar Yᵢ; cheia secretă rămâne la el.`
+              ? `${keysMissing === 1 ? 'Lipsește o cheie' : `Lipsesc ${plural(keysMissing, 'cheie', 'chei')}`}. Fiecare trustee rulează CLI-ul: publică întâi angajamentul cheii, apoi, după ce le au toți, trimite doar Yᵢ; cheia secretă rămâne la el. Sau, în modul rapid, panoul generează toate cheile deodată.`
               : dealingsMissing > 0
                 ? `Cheile au sosit; urmează părțile criptate (evoting-trustee share): mai lipsesc de la ${plural(dealingsMissing, 'trustee', 'trustees')}.`
                 : confirmationsMissing > 0
@@ -263,7 +264,13 @@ export function CommissionElection() {
               <li key={t.id} className="trustee">
                 <span>{t.name}</span>
                 <span className="row gap-s">
-                  {t.publicKeyShare ? <Hash value={t.publicKeyShare} /> : <span className="badge badge-warn">așteaptă cheia</span>}
+                  {t.publicKeyShare ? (
+                    <Hash value={t.publicKeyShare} />
+                  ) : e.protocolVersion >= 2 && !t.keyCommitment ? (
+                    <span className="badge badge-warn">așteaptă angajamentul</span>
+                  ) : (
+                    <span className="badge badge-warn">{e.protocolVersion >= 2 ? 'angajament publicat, așteaptă cheia' : 'așteaptă cheia'}</span>
+                  )}
                   {e.threshold !== null &&
                     t.publicKeyShare &&
                     e.status === 'draft' &&
@@ -305,6 +312,8 @@ export function CommissionElection() {
       </div>
 
       {(e.status === 'draft' || e.status === 'open') && editable && <EligibleImport election={e} onImported={election.reload} />}
+
+      {e.status === 'closed' && editable && <AutoDecrypt election={e} onDone={election.reload} />}
 
       {(e.status === 'closed' || e.status === 'tallied') && editable && !e.purgedAt && <ElectronicVoters election={e} />}
 
