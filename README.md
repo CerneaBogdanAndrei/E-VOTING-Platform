@@ -18,6 +18,8 @@ Toată documentația e în [docs/](docs/):
 | [docs/ANALIZA.md](docs/ANALIZA.md) | Ce e bun, ce lipsește, ce s-a rezolvat și planul de dezvoltare. |
 | [docs/AUDIT-CRIPTOGRAFIC.md](docs/AUDIT-CRIPTOGRAFIC.md) | Auditul codului criptografic: ce s-a verificat, ce s-a găsit, ce s-a reparat. |
 | [docs/evaluare/](docs/evaluare/) | Măsurătorile brute (JSON): simulările cu 100–10.000 de alegători, verificarea în paralel, Supabase, telefonul. |
+| [CHANGELOG.md](CHANGELOG.md) | Ce s-a schimbat în fiecare versiune. |
+| [LICENSE](LICENSE), [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) | Licența proiectului (MIT) și licențele componentelor terțe (JMRTD și SCUBA sub LGPL-2.1, fonturile sub OFL-1.1, pachetele npm). |
 
 Fiecare pachet și aplicație are un `README.md` cu harta fișierelor lui.
 
@@ -37,8 +39,9 @@ tools/simulator/    alegeri simulate cu alegători sintetici și metrici
 demos/attacks/      cele cinci demonstrații de atac
 demos/macheta/      macheta inițială (MODP-2048), păstrată pentru istoric
 docs/               documentația și măsurătorile (evaluare/)
-infra/              Caddyfile: HTTPS pentru Docker Compose
-scripts/            audit-check.mjs: npm audit pe proiect și pe aplicația mobilă (în CI)
+infra/              Caddyfile: HTTPS și antetele de securitate pentru Docker Compose
+scripts/            versiunea (version.mjs), CHANGELOG-ul, licențele terților, cheia de semnare Android,
+                    npm audit pe proiect și pe aplicația mobilă (toate verificate în CI)
 ```
 
 ## Pornire rapidă
@@ -46,15 +49,18 @@ scripts/            audit-check.mjs: npm audit pe proiect și pe aplicația mobi
 ```bash
 npm install && npm run build
 npm run lint && npm run format:check
-npm test                                   # 76 + 47 de teste unitare, 71 pentru server (49 end-to-end pe PostgreSQL), 25 pentru site
+npm test                                   # 76 + 47 de teste unitare, 73 pentru server (49 end-to-end pe PostgreSQL), 28 pentru site
 
 npm run dev -w @evoting/web                # site-ul, cu serverul integrat: http://localhost:5173
 cd apps/mobile && npm ci && npm test             # aplicația mobilă: 23 de teste (pe telefon, APK-ul de mai jos)
 
-cp .env.example .env && docker compose up --build # tot sistemul: https://localhost (API la /api); direct web :8080, API :3000
+cp .env.example .env && docker compose up --build # tot sistemul, ca în producție: https://localhost (API la /api)
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build   # demo: și web :8080, API :3000, cipuri de test
 ```
 
-**Aplicația pe telefon (Android cu NFC):** GitHub construiește APK-ul la fiecare schimbare a aplicației și îl publică în Release-ul `apk`. De pe telefon: [`releases/download/apk/vot-verificabil.apk`](https://github.com/CerneaBogdanAndrei/E-VOTING-Platform/releases/download/apk/vot-verificabil.apk).
+**Aplicația pe telefon (Android cu NFC):** ultima versiune stabilă, semnată cu cheia proiectului, de pe telefon: [`releases/latest/download/vot-verificabil.apk`](https://github.com/CerneaBogdanAndrei/E-VOTING-Platform/releases/latest/download/vot-verificabil.apk). Un APK de test din orice commit se publică la cerere (Actions → Android APK → Run workflow → „publicare: test”) la [`releases/download/apk/vot-verificabil.apk`](https://github.com/CerneaBogdanAndrei/E-VOTING-Platform/releases/download/apk/vot-verificabil.apk).
+
+**O versiune nouă:** `node scripts/version.mjs set X.Y.Z`, intrarea în `CHANGELOG.md`, commit, apoi `git tag vX.Y.Z && git push origin vX.Y.Z`: workflow-ul „Lansare” publică Release-ul cu APK-ul semnat. Cheia de semnare se generează o singură dată, cu `node scripts/generate-release-keystore.mjs`, și se pune în GitHub Secrets (scriptul afișează pașii).
 
 La `https://localhost`, browserul cere o confirmare: certificatul e unul local, emis de Caddy pentru demo. Pașii pe larg, inclusiv pe Windows, sunt în [docs/GHID-COMPLET.md, Partea 10](docs/GHID-COMPLET.md#partea-10-cum-pornești-și-folosești-totul-pas-cu-pas).
 

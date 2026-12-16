@@ -2,7 +2,7 @@
 
 Acest fișier explică **tot** proiectul, pas cu pas, pentru cineva care n-a mai văzut codul și nu știe nici criptografie, nici programare web. Explică ce face sistemul, ideile matematice din spate, fiecare tehnologie și de ce a fost aleasă, fiecare folder și fiecare fișier, drumul unui vot prin cod, baza de date, securitatea, testele, cum pornești totul și ce te pot întreba la susținere.
 
-> Starea descrisă: **15 decembrie 2026**, după reorganizarea codului (16 nov.), etapele de dezvoltare din noiembrie, mutarea bazei pe Supabase (2 dec.), runda din 3 decembrie (mai multe scrutine pe același buletin, revotul, trustees t-din-n, autoritatea de înregistrare separată, cvorumul, anularea, certificatele CSCA ale României, scalarea, notificările și testele aplicației; Partea 9, de la 9.29), aplicația refăcută ca produs (3 dec. seara, 9.41), aspectul ei nou (4 dec., 9.47) tema întunecată, cu ștampila „VOTAT” și fontul Atkinson Hyperlegible (4 dec. seara, 9.49) și site-ul refăcut, cu varianta de telefon, tema întunecată și bug-urile reparate (6 dec., 9.52), apoi tema întunecată după Material Design și amprenta de culoare a hash-urilor (6 dec. seara, 9.55) panoul comisiei mai sigur, cu revocarea confirmată și „Copiază” (7 dec., 9.56), și paginile publice verificate pe ecran, cu verdictul corect pe un scrutin încă deschis (7 dec., 9.57), apoi votul electronic ca un canal în plus pe lângă votul la secție, cu lista celor care au votat electronic, și accesibilitatea aplicației (12 dec., 2.22 și 9.58), iar pe 15 decembrie limitarea de rată comună instanțelor, protecția anti-clonare a cipului (Chip Authentication și Active Authentication, ICAO 9303), auditul criptografic, APK-ul publicat ca Release și curățenia documentației (9.59). Toate cifrele de aici (teste, tabele, rute) sunt numărate pe codul de acum. Diagramele sunt în `DIAGRAME.md`.
+> Starea descrisă: **16 decembrie 2026**, după reorganizarea codului (16 nov.), etapele de dezvoltare din noiembrie, mutarea bazei pe Supabase (2 dec.), runda din 3 decembrie (mai multe scrutine pe același buletin, revotul, trustees t-din-n, autoritatea de înregistrare separată, cvorumul, anularea, certificatele CSCA ale României, scalarea, notificările și testele aplicației; Partea 9, de la 9.29), aplicația refăcută ca produs (3 dec. seara, 9.41), aspectul ei nou (4 dec., 9.47) tema întunecată, cu ștampila „VOTAT” și fontul Atkinson Hyperlegible (4 dec. seara, 9.49) și site-ul refăcut, cu varianta de telefon, tema întunecată și bug-urile reparate (6 dec., 9.52), apoi tema întunecată după Material Design și amprenta de culoare a hash-urilor (6 dec. seara, 9.55) panoul comisiei mai sigur, cu revocarea confirmată și „Copiază” (7 dec., 9.56), și paginile publice verificate pe ecran, cu verdictul corect pe un scrutin încă deschis (7 dec., 9.57), apoi votul electronic ca un canal în plus pe lângă votul la secție, cu lista celor care au votat electronic, și accesibilitatea aplicației (12 dec., 2.22 și 9.58), iar pe 15 decembrie limitarea de rată comună instanțelor, protecția anti-clonare a cipului (Chip Authentication și Active Authentication, ICAO 9303), auditul criptografic, APK-ul publicat ca Release și curățenia documentației (9.59), iar pe 16 decembrie pregătirea versiunii 1.0 (9.60 și următoarele). Toate cifrele de aici (teste, tabele, rute) sunt numărate pe codul de acum. Diagramele sunt în `DIAGRAME.md`.
 
 ## Cum să folosești ghidul
 
@@ -28,7 +28,7 @@ Celelalte documente din `docs/` intră mai adânc în anumite teme: `DIAGRAME.md
 6. [Baza de date: cele treisprezece tabele](#partea-6-baza-de-date-cele-treisprezece-tabele)
 7. [API-ul: toate rutele serverului](#partea-7-api-ul-toate-rutele-serverului)
 8. [Securitatea: cine ar putea trișa și ce îl oprește](#partea-8-securitatea-cine-ar-putea-trișa-și-ce-îl-oprește)
-9. [Ce s-a schimbat în ultima etapă (16 nov. – 12 dec. 2026)](#partea-9-ce-s-a-schimbat-în-ultima-etapă-16-nov--12-dec-2026)
+9. [Ce s-a schimbat în ultima etapă (16 nov. – 16 dec. 2026)](#partea-9-ce-s-a-schimbat-în-ultima-etapă-16-nov--16-dec-2026)
 10. [Cum pornești și folosești totul, pas cu pas](#partea-10-cum-pornești-și-folosești-totul-pas-cu-pas)
 11. [Testele: ce verifică fiecare](#partea-11-testele-ce-verifică-fiecare)
 12. [Performanța, pe înțeles](#partea-12-performanța-pe-înțeles)
@@ -623,13 +623,24 @@ Pentru că toate pachetele se compilează din `src/` în `dist/`, importurile di
 | `.gitattributes` | Scripturile `.sh` și Dockerfile-urile rămân cu sfârșit de rând LF și pe Windows, altfel nu rulează în containerele Linux. |
 | `.dockerignore` | Ce nu se trimite la construirea imaginilor Docker (`node_modules`, `.env`, aplicația mobilă, PKI-ul de test). |
 | `.env.example` | Șablonul fișierului `.env` pentru Docker Compose: cheia HMAC, token-ul comisiei, cheia sesiunilor, adresa Supabase, adresa site-ului pentru Caddy, originile CORS. Se copiază în `.env` și se completează. |
-| `docker-compose.yml` | Cele patru containere ale demo-ului: `db` (PostgreSQL 16), `backend`, `web` (nginx cu site-ul) și `proxy` (Caddy, HTTPS). Partea 10.5. |
+| `docker-compose.yml` | Tot sistemul, configurat ca în producție: `db` (PostgreSQL 16), `backend` (urna), `registrar` (autoritatea de înregistrare), `web` (nginx cu site-ul) și `proxy` (Caddy, HTTPS). Doar Caddy are porturi publice; PKI-ul de test e oprit. Partea 10.5. |
+| `docker-compose.dev.yml` | Se pune peste `docker-compose.yml`, pentru dezvoltare și demo: porturile directe (site :8080, API :3000) și PKI-ul de test pentru cipurile simulate (`GENERATE_TEST_PKI` și `ALLOW_TEST_PKI`). |
+| `LICENSE` | Licența proiectului: MIT. |
+| `THIRD_PARTY_LICENSES.md` | Licențele componentelor terțe: bibliotecile native ale aplicației (JMRTD și SCUBA, LGPL-2.1; Bouncy Castle; ML Kit), fonturile (OFL-1.1) și pachetele npm, cu notele de copyright și textele integrale. Generat de `scripts/third-party-licenses.mjs`. |
+| `licenses/` | Textele licențelor care nu vin din `node_modules`: LGPL-2.1 (JMRTD, SCUBA) și licența Bouncy Castle. |
+| `CHANGELOG.md` | Jurnalul schimbărilor, pe versiuni (formatul Keep a Changelog); Release-ul unei versiuni își ia notele de aici. |
 | `README.md` | Prezentarea proiectului, structura, pornirea rapidă, Supabase. |
-| `infra/Caddyfile` | Configurarea lui Caddy: certificat local pentru `localhost`, `/api/*` trimis la server (fără prefix), restul la site. Pentru un domeniu real se schimbă adresa și se scoate `tls internal`. |
+| `infra/Caddyfile` | Configurarea lui Caddy: certificat local pentru `localhost`, `/api/*` trimis la server (fără prefix; înregistrarea la autoritate), restul la site, plus antetele de securitate (Content-Security-Policy, HSTS, X-Frame-Options și celelalte, aceleași ca în `apps/web/nginx.conf`). Pentru un domeniu real se schimbă adresa și se scoate `tls internal`. |
 | `.github/workflows/ci.yml` | La fiecare `git push`: instalare, lint, verificarea formatării, toate testele (cu un PostgreSQL pornit ca serviciu), build; separat, `npm run audit:check` (pică la orice problemă gravă nemotivată în dependențe, și la aplicația mobilă), separat, tipurile aplicației mobile și împachetarea ei pentru Android. |
-| `.github/workflows/android-apk.yml` | Construiește APK-ul Android pe serverele GitHub (care au Android SDK) la fiecare push care schimbă aplicația sau pachetele comune (și la cerere) și îl publică în Release-ul `apk`: link-ul fix `…/releases/download/apk/vot-verificabil.apk` se deschide direct de pe telefon. APK-ul nu mai stă în repo (fiecare versiune adăuga ~67 MB în istoricul Git). |
+| `.github/workflows/android-apk.yml` | La fiecare push care schimbă aplicația sau pachetele comune: un build de **verificare** al APK-ului, semnat cu o cheie temporară, păstrat doar ca artifact (nu atinge niciun Release public). La cerere (Actions → Android APK → Run workflow): APK-ul semnat cu cheia proiectului, ca artifact sau, cu „publicare: test”, în Release-ul de test `apk` (link-ul fix `…/releases/download/apk/vot-verificabil.apk`). |
+| `.github/workflows/release.yml` | „Lansare”: la un tag `vX.Y.Z`, verifică versiunea și CHANGELOG-ul, construiește APK-ul semnat cu cheia proiectului și publică Release-ul stabil, cu suma SHA-256. Ultima versiune stabilă: `…/releases/latest/download/vot-verificabil.apk`. |
+| `.github/scripts/android-keystore.sh` | Cheia de semnare din CI: a proiectului, decodată din secretele `ANDROID_*` (pică dacă lipsesc sau parola e greșită), sau una temporară pentru build-urile de verificare. |
 | `.github/workflows/android-emulator.yml` | Construiește aplicația ca release (pentru x86_64), o pornește pe un emulator Android și păstrează jurnalul (logcat), jurnalul închiderilor și o captură de ecran (artifactul `emulator`). Rulează singur la fiecare schimbare din `apps/mobile` sau `packages`, și la cerere; pică dacă aplicația nu mai rulează după 30 de secunde. |
 | `scripts/audit-check.mjs` | `npm audit` pe proiect și pe aplicația mobilă; pică la orice problemă gravă (high, critical) din dependențele de producție, în afară de excepțiile scrise în el, fiecare cu motivul și o dată-limită (`npm run audit:check`). |
+| `scripts/version.mjs` | Versiunea proiectului, aceeași în toate `package.json`-urile, în aplicație și în lockfile-uri: `check` (în CI; cu `--tag` și față de tag) și `set X.Y.Z`. |
+| `scripts/changelog.mjs` | Notele unei versiuni din `CHANGELOG.md` (pentru Release) și verificarea formatului. |
+| `scripts/generate-release-keystore.mjs` | Generează, o singură dată, cheia de semnare a aplicației Android (PKCS12, RSA 4096), în afara proiectului, cu o parolă aleatoare, și afișează cele patru secrete de pus în GitHub. Folosește `keytool` sau, fără JDK, Docker. |
+| `scripts/third-party-licenses.mjs` | Generează `THIRD_PARTY_LICENSES.md` și listele de licențe din aplicație și site; cu `--check` (în CI), pică dacă nu mai sunt la zi. La aplicație ia exact pachetele din bundle, din harta sursă. |
 
 ## 4.3 `packages/crypto`: matematica
 
@@ -789,7 +800,7 @@ NestJS + PostgreSQL. Un folder per modul (o „responsabilitate”). Fiecare mod
 | `src/nfc/chip-auth.ts` | Protecția anti-clonare: citirea DG14 și DG15 și verificarea **Active Authentication** (semnătura cipului peste provocare: ECDSA „plain” sau RSA cu ISO/IEC 9796-2). |
 | `src/system/system.controller.ts` | `/health` (pentru Docker și monitorizare): verifică și baza de date (`SELECT 1`); 503 dacă nu răspunde în 5 s. |
 
-**Testele serverului** (71: 49 pe PostgreSQL real, 22 fără bază)
+**Testele serverului** (73: 49 pe PostgreSQL real, 24 fără bază)
 
 | Fișier | Ce face |
 | --- | --- |
@@ -818,7 +829,8 @@ Panoul comisiei și pagina publică a fiecărui scrutin. React + Vite + React Ro
 | Fișier | Ce face |
 | --- | --- |
 | `package.json` | `@evoting/web`, dependențele, scripturile `dev`, `build`, `lint`, `typecheck`. |
-| `index.html` | Pagina în care React își „montează” aplicația (`<div id="root">`). |
+| `index.html` | Pagina în care React își „montează” aplicația (`<div id="root">`). Nu conține niciun script scris direct în ea (politica CSP le-ar bloca): tema se pune din `public/tema.js`. |
+| `public/tema.js` | Tema aleasă (luminoasă sau întunecată), pusă înainte de prima afișare, ca pagina să nu clipească. |
 | `vite.config.ts` | Configurarea Vite: pluginul React și `worker.format: 'es'` (Web Workers-ii verificatorului, ca module ES). |
 | `vitest.config.ts` | Configurarea testelor: aceeași configurare Vite, plus mediul `jsdom`, fișierele `test/**/*.test.tsx`, pregătirea din `test/setup.ts` și `VITE_API_URL` gol (testele merg mereu pe serverul integrat). |
 | `tsconfig.test.json` | Verificarea tipurilor pentru teste (`src` plus `test`), inclusă în `npm run typecheck` și în build. |
@@ -826,7 +838,7 @@ Panoul comisiei și pagina publică a fiecărui scrutin. React + Vite + React Ro
 | `.oxlintrc.json` | Reguli de lint specifice site-ului (componentele React). |
 | `.env.example` | `VITE_API_URL`: adresa serverului. Necompletat = serverul integrat. |
 | `.gitignore` | Fișierele generate de Vite. |
-| `Dockerfile`, `nginx.conf` | Imaginea site-ului: build cu Vite, apoi nginx livrează fișierele; orice rută necunoscută primește `index.html` (React Router o tratează). |
+| `Dockerfile`, `nginx.conf` | Imaginea site-ului: build cu Vite, apoi nginx livrează fișierele; orice rută necunoscută primește `index.html` (React Router o tratează). `nginx.conf` e un șablon (`CSP_CONNECT_SRC` din mediu) și trimite antetele de securitate: Content-Security-Policy strictă (doar resurse de pe același server, nicio încadrare a site-ului), X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, Cross-Origin-Opener-Policy, HSTS. |
 | `public/favicon.svg` | Iconița din tab-ul browserului. |
 | `README.md` | Comenzile și structura. |
 
@@ -852,7 +864,8 @@ Panoul comisiei și pagina publică a fiecărui scrutin. React + Vite + React Ro
 | `src/components/layout/AdminGate.tsx` | Login-ul comisiei: cere token-ul, îl verifică (o dată) la `/admin/check` și pune identitatea (nume, rol) în context; token-ul se uită doar la 401, iar la o eroare de rețea apar „Încearcă din nou” și „Intră cu alt token”. Același formular și pe serverul integrat, unde token-ul administratorului (`demonstratie`) e deja completat, iar serverul integrat verifică token-ul ca cel real (membrii adăugați din panou intră cu token-ul lor). |
 | `src/components/ui/` | Componente mici: `StatusBadge` (eticheta stării), `Hash` (hash scurtat, copiat la click), `Stat` (o cifră cu etichetă), `Countdown` („se închide peste 2 zile”, reîmprospătat la fiecare minut), `ContestList` (opțiunile grupate pe scrutine), `Feedback` (`Loading`, `ErrorBox`, `Message`), `Icon` (bifa, săgețile, lacătul, copierea, desenate), `BackLink` (legătura „înapoi”), `Turnout` (participarea ca bară, cu semnul cvorumului), `Stamp` (ștampila „VERIFICAT”), `Tabs` (tab-urile WAI-ARIA, cu săgețile), `Fingerprint` (amprenta de culoare a unui hash), `CopyButton` („Copiază”, apoi „Copiat”, anunțat și cititoarelor de ecran), `index.ts` (exporturile). `Hash` și `CopyButton` copiază și pe o adresă fără HTTPS (`src/lib/clipboard.ts`). |
 | `src/pages/Home.tsx` | Pagina de start: ideea într-o frază, ultimele buletine de pe registru (lanțul de hash-uri) și scrutinele pe etape (cel deschis mare, cu participarea; „Urmează”; „Încheiate”, cu cel mai votat). |
-| `src/pages/About.tsx` | „Cum funcționează”: explicația publică, pentru alegători și observatori; la final, „Modul demonstrativ” și butonul „Reîncepe demonstrația”. |
+| `src/pages/About.tsx` | „Cum funcționează”: explicația publică, pentru alegători și observatori; la final, „Modul demonstrativ” cu butonul „Reîncepe demonstrația” și „Licențe” (MIT, fonturile, pachetele, textele integrale). |
+| `src/lib/licente.generated.ts` | Licențele componentelor site-ului, generate de `scripts/third-party-licenses.mjs`. |
 | `src/pages/commission/CommissionList.tsx` | Panoul comisiei: cine e autentificat și cu ce rol, tabelul scrutinelor, butoanele „Membri”, „Scrutin nou”, „Ieșire”. |
 | `src/pages/commission/CommissionNew.tsx` | Crearea unui scrutin (folosește `ElectionForm`); după creare, deschide pagina scrutinului cu token-urile trustees. |
 | `src/pages/commission/CommissionEdit.tsx` | Modificarea unui scrutin în configurare (același formular, fără trustees și prag): titlul, intervalul, scrutinele și candidații, votul alb, „doar NFC”, revotul, cvorumul. |
@@ -895,6 +908,8 @@ Expo SDK 57 + React Native + Expo Router, plus două module native Kotlin.
 | `.env.example` | `EXPO_PUBLIC_API_URL`: serverul implicit (pe telefon, IP-ul calculatorului, nu `localhost`). Necompletat = serverul integrat. Se poate schimba și din aplicație (Profil → Server). |
 | `plugins/with-packaging-excludes.js` | Plugin Expo: la generarea proiectului Android, adaugă excluderea fișierelor `META-INF` duplicate aduse de BouncyCastle (altfel build-ul Android pică). |
 | `plugins/with-cleartext-lan.js` | Plugin Expo: permite HTTP necriptat în build-ul release (Android îl blochează implicit), pentru un server pe calculatorul din aceeași rețea Wi-Fi; aplicația îl acceptă doar pe adrese locale (`checkServerUrl`). |
+| `plugins/with-release-signing.js` | Plugin Expo: build-ul release se semnează doar cu cheia proprie, din variabilele `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`; fără ele, se oprește cu o eroare explicită, în loc să folosească `debug.keystore` (aceeași cheie pentru toate proiectele React Native). |
+| `app.config.js`, `scripts/version-code.js` | Configurația Expo calculată peste `app.json`: `versionCode` (Android) din versiunea semantică, MAJOR·1.000.000 + MINOR·1.000 + PATCH, deci crește la fiecare versiune. |
 | `assets/` | Iconița (urna cu buletinul bifat), iconița adaptivă Android (fundal, desen, varianta monocromă), `logo.png` (în aplicație), `splash-icon.png`, favicon-ul pentru web; `fonts/`: Atkinson Hyperlegible Next (cinci greutăți) și Mono (două), cu licența OFL. |
 | `scripts/iconite.py` | Desenează toate imaginile din `assets/` (Python cu Pillow: `python scripts/iconite.py`), de patru ori mai mari, micșorate apoi, ca marginile să fie netede. |
 | `README.md` | Comenzile și structura. |
@@ -925,6 +940,7 @@ Expo SDK 57 + React Native + Expo Router, plus două module native Kotlin.
 | `src/app/setari/server.tsx` | **Serverul**: cel integrat sau cel al instituției (adresa verificată: HTTPS, sau HTTP doar în rețeaua locală; „Testează conexiunea” cheamă `/health`); salvarea repornește aplicația; pe serverul integrat, „Reîncepe demonstrația”. |
 | `src/app/despre.tsx` | „Cum funcționează”: cinci idei pe înțeles, fiecare cu detaliile tehnice la cerere. |
 | `src/app/masuratori.tsx` | **Măsurătorile pe telefon**: criptarea, verificarea și auditul unui buletin, de 10/20/50 de ori, pe o cheie de test locală; mediana, p95, maximul; rezultatul copiat ca JSON. |
+| `src/app/licente.tsx`, `src/lib/licente.generated.ts` | „Licențe” (din Profil): licența aplicației, bibliotecile pentru cip (JMRTD și SCUBA, LGPL-2.1, cu textul integral), Bouncy Castle, ML Kit, fonturile (OFL-1.1) și pachetele din bundle; datele sunt generate de `scripts/third-party-licenses.mjs`. |
 | `src/components/ui/` | `Screen` (derulabil, cu butoanele principale fixate jos), `Card`, `Button` și `LinkButton`, `Tag` și `StatusTag` (starea ca punct colorat), `Notice`, `Field`, `Typography` (scara tipografică: `Display`, `H1`, `H2`, `P`), `Text` și `TextInput` (fontul aplicației, cu fișierul potrivit greutății), `CheckMark` (bifa desenată), `Segmented` (alegerea aspectului), `Loading`, `Icon` (iconițele filelor, desenate din forme simple), `Layout.tsx` (`Section`, `Row`, `SwitchRow`, `Details` pentru „Detalii tehnice”, `Footer`, `Step`, `Chevron`), `Motion.tsx` (mișcarea: `FadeIn`, apăsarea butoanelor și a cardurilor, `Meter` pentru bare, `PulseDot`; toate se opresc la „mai puține animații”), `tones.ts`, `index.ts`. |
 | `src/components/election/` | `ElectionCard` și `VoteNowCard` (scrutinul în listă; cel de votat acum, evidențiat), `ProgressSteps` (înscriere → vot → verificare), `PrimaryAction` (`actionPlan`: ce poate face alegătorul acum, ca funcție testabilă), `CandidateList`, `ResultCard` (barele se umplu pe rând), `Turnout` (participarea ca bară, cu linia cvorumului), `Reminders`. |
 | `src/components/identity/` | `IdentityCard` (buletinul desenat ca un card, cu CNP-ul ascuns), `ChipStatus` (cipul original sau nu, cu detaliile tehnice: grupurile de date, PACE, Chip Authentication, Active Authentication), `MrzSummary` (datele citite și fiecare cifră de control), `KeyValueRow`. |
@@ -1338,7 +1354,7 @@ Constrângerea și cumpărarea voturilor (revotul, 2.19, le îngreunează, dar n
 
 ---
 
-# Partea 9. Ce s-a schimbat în ultima etapă (16 nov. – 15 dec. 2026)
+# Partea 9. Ce s-a schimbat în ultima etapă (16 nov. – 16 dec. 2026)
 
 Pe 16 noiembrie codul a fost **reorganizat** fără să i se schimbe comportamentul (fișiere mari împărțite pe module, documentația mutată în `docs/`, analiza scrisă în `ANALIZA.md`). Analiza a găsit 30 de puncte slabe. Etapa următoare a rezolvat o mare parte din ele. Pentru fiecare: problema, soluția, unde e în cod și testul care o dovedește.
 
@@ -1841,6 +1857,27 @@ Testele: de la 225 la **242**.
 - **API 47:** rezultatul Chip Authentication și Active Authentication pe înțeles, serverul integrat.
 - **Server 71:** limitarea comună (2), configurarea de producție (3), Active Authentication (4), cipul original pe PostgreSQL (1).
 
+
+## 9.60 Versiunea 1.0, partea întâi: semnarea aplicației, lansările, antetele de securitate, licențele
+
+Pregătirea primei versiuni stabile (1.0.0) s-a făcut pe faze, fiecare cu testele ei și un PR separat. Prima fază a reparat ce bloca o lansare reală.
+
+- **APK-ul semnat cu cheia proiectului.** Până acum, workflow-ul nu avea cheie de semnare, iar șablonul Expo semnează build-ul release cu `debug.keystore`: aceeași cheie pentru toate proiectele React Native, publică. Oricine putea construi un APK cu aceeași semnătură, pe care Android l-ar fi instalat ca „actualizare” peste aplicație, cu acces la datele ei (profilul cu CNP-ul și cheile de vot). Acum:
+  - pluginul `plugins/with-release-signing.js` schimbă `app/build.gradle` la fiecare prebuild: release-ul se semnează doar cu cheia din variabilele `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` și `ANDROID_KEY_PASSWORD`, iar fără ele build-ul se oprește cu o eroare explicită;
+  - cheia se generează o singură dată, cu `node scripts/generate-release-keystore.mjs`: PKCS12, RSA 4096, valabilă ~27 de ani, în afara proiectului, cu o parolă aleatoare. Scriptul folosește `keytool` sau, pe un calculator fără JDK, Docker, și afișează cele patru secrete de pus în GitHub (`ANDROID_KEYSTORE_BASE64` și celelalte trei);
+  - în CI, `.github/scripts/android-keystore.sh` decodează cheia din secrete și verifică parola înainte de build, sau generează una temporară pentru build-urile de verificare.
+- **Lansările.** Push-ul pe un branch nu mai schimbă aplicația pe care o descarcă alții: face doar un build de verificare, semnat cu o cheie temporară, păstrat ca artifact. Release-ul de test `apk` (link-ul fix) se publică doar la cerere. Versiunile stabile le publică workflow-ul nou „Lansare” (`release.yml`), la un tag `vX.Y.Z`: verifică versiunea și CHANGELOG-ul, construiește APK-ul semnat și publică Release-ul, cu suma SHA-256. Ultima versiune stabilă are mereu același link: `…/releases/latest/download/vot-verificabil.apk`.
+- **Versiunea.** E una singură pentru tot proiectul, verificată în CI (`scripts/version.mjs`); `set X.Y.Z` o schimbă peste tot. `versionCode` (numărul după care Android decide dacă un APK e o actualizare) se calculează din ea: MAJOR·1.000.000 + MINOR·1.000 + PATCH (`app.config.js`). Înainte era mereu 1.
+- **Antetele de securitate ale site-ului.** Le trimit nginx (`apps/web/nginx.conf`) și Caddy (`infra/Caddyfile`), cu aceleași valori (verificat de un test):
+  - **Content-Security-Policy**: browserul încarcă doar scripturi, stiluri, fonturi și imagini de pe același server și refuză orice script scris direct în pagină. Așa, chiar dacă cineva ar reuși să strecoare text în pagină, nu l-ar putea rula. Singurul script din `index.html` (tema) a devenit fișierul `public/tema.js`;
+  - **`frame-ancestors 'none'`** și **X-Frame-Options: DENY**: nicio altă pagină nu poate încadra site-ul. Altfel, un site rău-intenționat l-ar putea pune într-un cadru invizibil și păcăli un membru al comisiei să apese „Închide votul” (clickjacking);
+  - **HSTS** (browserul ține minte să folosească doar HTTPS), X-Content-Type-Options, Referrer-Policy, Permissions-Policy (fără cameră, microfon, locație) și Cross-Origin-Opener-Policy. Verificat în Chrome: pagina principală, verificarea publică pe 16 Web Workers și panoul comisiei merg fără nicio încălcare a politicii.
+- **Docker Compose ca în producție.** Doar Caddy are porturi publice (80 și 443); urna, autoritatea de înregistrare și site-ul se văd doar în rețeaua internă, deci HTTPS-ul nu se mai poate ocoli prin portul 3000 sau 8080. PKI-ul de test e oprit. În producție, serverul refuză să pornească dacă i se cere PKI-ul de test sau dacă găsește CSCA-ul de test în `CSCA_DIR` (de exemplu într-un volum rămas de la un demo), fără `ALLOW_TEST_PKI=true` pus explicit. Pentru dezvoltare și demo: `docker-compose.dev.yml`, cu porturile directe și cipurile de test (10.5). Verificat cu tot sistemul pornit în Docker: antetele apar pe site și pe API, portul 3000 e închis, se încarcă doar cele 7 certificate CSCA ale României, iar ambele refuzuri opresc serverul cu mesajul lor.
+- **Licențele.** Proiectul e sub licența MIT (`LICENSE`). `THIRD_PARTY_LICENSES.md` listează componentele altor autori, cu notele de copyright și textele integrale: JMRTD și SCUBA (GNU LGPL 2.1 sau ulterioară, verificat în sursele lor), Bouncy Castle (licența lui, de tip MIT), ML Kit (termenii Google), fonturile Atkinson Hyperlegible (SIL OFL 1.1) și pachetele npm. Fișierul e generat de `scripts/third-party-licenses.mjs`, iar CI-ul verifică să fie la zi. La aplicația mobilă, lista conține exact pachetele din bundle (68), citite din harta sursă a unui `expo export`, nu și uneltele de build care nu ajung pe telefon. Licențele se văd și în aplicație (Profil → Licențe) și pe site (Despre → Licențe).
+- **`CHANGELOG.md`**, în formatul Keep a Changelog: Release-ul unei versiuni își ia notele din el.
+
+Testele: de la 242 la **247** (server 73: PKI-ul de test refuzat în producție, 2; site 28: antetele de securitate, 3).
+
 ---
 
 # Partea 10. Cum pornești și folosești totul, pas cu pas
@@ -1888,7 +1925,7 @@ TEST_DATABASE_URL=postgres://evoting:evoting@localhost:5433/evoting_test npm tes
 $env:TEST_DATABASE_URL = "postgres://evoting:evoting@localhost:5433/evoting_test"; npm test
 ```
 
-Rezultatul așteptat: **73 + 43 + 61 = 177 de teste** (criptografie, API, server) **plus 25 de teste ale site-ului** (Vitest), deci **202**, toate trecute; cele 23 ale aplicației mobile se rulează separat (`cd apps/mobile && npm test`). Doar testele site-ului: `npm test -w @evoting/web` (după `npm run build:packages`). Atenție: testele **golesc** baza de test la fiecare rulare, deci nu folosi o bază cu date de păstrat (niciodată baza de pe Supabase).
+Rezultatul așteptat: **76 + 47 + 73 = 196 de teste** (criptografie, API, server) **plus 28 de teste ale site-ului** (Vitest), deci **224**, toate trecute; cele 23 ale aplicației mobile se rulează separat (`cd apps/mobile && npm test`). Doar testele site-ului: `npm test -w @evoting/web` (după `npm run build:packages`). Atenție: testele **golesc** baza de test la fiecare rulare, deci nu folosi o bază cu date de păstrat (niciodată baza de pe Supabase).
 
 ## 10.3 Demonstrație fără server (serverul integrat)
 
@@ -1952,12 +1989,21 @@ docker compose up --build
 
 Pornesc cinci containere: `db` (PostgreSQL), `backend` (urna, cu `BALLOT_WORKERS=auto`), `registrar` (autoritatea de înregistrare, cu cheia ei), `web` (nginx cu site-ul) și `proxy` (Caddy, care trimite rutele de înregistrare la `registrar` și restul la `backend`). Prima construire durează câteva minute.
 
+`docker-compose.yml` e configurat **ca în producție**: doar Caddy are porturi publice (80 și 443), deci HTTPS-ul nu se poate ocoli, iar PKI-ul de test e oprit (cipurile simulate sunt refuzate). Pentru dezvoltare și demo se adaugă `docker-compose.dev.yml`:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+```
+
+Acesta deschide porturile directe și pornește PKI-ul de test. În producție (`NODE_ENV=production`), serverul refuză să pornească dacă i se cere PKI-ul de test sau dacă găsește CSCA-ul de test în `CSCA_DIR` (de exemplu într-un volum rămas de la un demo), fără `ALLOW_TEST_PKI=true` pus explicit, cum face fișierul de dezvoltare.
+
 - Deschide **https://localhost**. Browserul va spune că certificatul nu e de încredere: e normal, Caddy a emis un certificat local doar pentru acest calculator. Alegi „Avansat” → „Continuă”. Site-ul e la `/`, API-ul la `/api`.
-- Direct, fără Caddy: site-ul pe `http://localhost:8080`, API-ul pe `http://localhost:3000`. Site-ul cheamă totuși API-ul prin `https://localhost/api`, deci acceptă întâi certificatul pe `https://localhost`.
+- Doar cu `docker-compose.dev.yml`, direct, fără Caddy: site-ul pe `http://localhost:8080`, API-ul pe `http://localhost:3000`. Site-ul cheamă totuși API-ul prin `https://localhost/api`, deci acceptă întâi certificatul pe `https://localhost`.
+- Antetele de securitate (Content-Security-Policy, HSTS, X-Frame-Options și celelalte) le trimit Caddy și nginx; le vezi cu `curl -kI https://localhost`.
 - Ca browserul să aibă încredere permanent în certificat (opțional): `docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt caddy-root.crt`, apoi, pe Windows, dublu-click pe fișier → „Install Certificate” → „Local Machine” → „Trusted Root Certification Authorities”.
 - Pentru un domeniu real: în `.env`, `SITE_ADDRESS=vot.exemplu.ro`, `PUBLIC_API_URL=https://vot.exemplu.ro/api`, `CORS_ORIGINS=https://vot.exemplu.ro`; în `infra/Caddyfile` scoți rândul `tls internal`. Caddy obține singur certificatul Let's Encrypt.
 - Oprirea: `docker compose down` (datele rămân) sau `docker compose down -v` (șterge și datele).
-- Comisia intră cu `ADMIN_TOKEN` din `.env`. Pentru demo, serverul generează singur un PKI de test pentru cipuri simulate (`GENERATE_TEST_PKI=true`).
+- Comisia intră cu `ADMIN_TOKEN` din `.env`. Cu `docker-compose.dev.yml`, serverul generează singur un PKI de test pentru cipuri simulate.
 
 ## 10.6 Baza de date în Supabase
 
@@ -2047,9 +2093,12 @@ Variabile noi în `apps/backend/.env`: `REGISTRAR_SECRET_KEY` (cheia autorităț
 
 | Variantă | Ce merge | Cum |
 | --- | --- | --- |
-| **APK-ul de pe GitHub** (singura variantă, din 15 decembrie) | tot: profilul cu cipul sau camera, Chip Authentication și Active Authentication, amprenta/fața, votul, verificarea, iconița aplicației | GitHub îl construiește singur la fiecare push care schimbă aplicația sau pachetele comune (~15 minute; și manual: Actions → Android APK → Run workflow). Pe telefon deschizi `https://github.com/CerneaBogdanAndrei/E-VOTING-Platform/releases/download/apk/vot-verificabil.apk` și îl instalezi („surse necunoscute” permise pentru browser), peste versiunea veche. Pornește cu serverul integrat; serverul real se alege din Profil → Server. |
+| **APK-ul stabil** (Release `vX.Y.Z`) | tot: profilul cu cipul sau camera, Chip Authentication și Active Authentication, amprenta/fața, votul, verificarea | Publicat de workflow-ul „Lansare” la un tag de versiune, semnat cu cheia proiectului. Pe telefon: `https://github.com/CerneaBogdanAndrei/E-VOTING-Platform/releases/latest/download/vot-verificabil.apk` („surse necunoscute” permise pentru browser). Pornește cu serverul integrat; serverul real se alege din Profil → Server. |
+| **APK-ul de test** (Release `apk`) | la fel, din orice commit | Doar la cerere: Actions → Android APK → Run workflow → „publicare: test” (~15 minute). Același link fix ca înainte, `…/releases/download/apk/vot-verificabil.apk`, semnat cu aceeași cheie, deci se instalează peste versiunea stabilă și invers. La push, GitHub face doar un build de verificare (artifact), fără să schimbe link-ul. |
 | **Emulatorul de pe GitHub** | pornirea aplicației, fără NFC | `android-emulator.yml`: jurnalul (logcat) și o captură de ecran, ca artifact; pică dacă aplicația se închide la pornire. |
 | **Development build** | ca APK-ul, cu reîncărcarea codului de pe calculator | `cd apps/mobile && npx expo run:android` (cere Android Studio și telefonul conectat cu USB, cu „USB debugging”). |
+
+**Cheia de semnare.** Android instalează o actualizare doar dacă e semnată cu aceeași cheie. Până la 1.0, APK-ul era semnat cu cheia de test din șablonul Expo (publică), deci primul APK semnat cu cheia proiectului nu se instalează peste unul vechi: o singură dată, dezinstalezi aplicația veche și refaci profilul. Cheia se generează o singură dată (`node scripts/generate-release-keystore.mjs`) și se păstrează: pierdută, aplicația instalată nu mai poate fi actualizată.
 
 **Prima pornire:** „Începe” → cum îți citim buletinul (cartea electronică prin NFC e recomandată: CAN-ul de pe fața buletinului, apoi telefonul așezat pe buletin) → confirmi datele → activezi blocarea cu amprentă, față sau PIN. Apoi, la un scrutin deschis, **Votează**: înscrierea se face singură.
 
@@ -2115,14 +2164,14 @@ Ca să se vadă pe proiector cum votul de pe telefon ajunge în panoul comisiei,
 
 # Partea 11. Testele: ce verifică fiecare
 
-Un **test automat** e un mic program care folosește codul proiectului și verifică un rezultat așteptat („buletinul cu două voturi trebuie respins”). Dacă o modificare strică ceva, testul pică. Proiectul are **242 de teste** (194 pentru criptografie, API și server, 25 pentru site, 23 pentru aplicația mobilă), rulate cu `npm test` (aplicația mobilă separat, cu `cd apps/mobile && npm test`) și, la fiecare `git push`, de GitHub Actions.
+Un **test automat** e un mic program care folosește codul proiectului și verifică un rezultat așteptat („buletinul cu două voturi trebuie respins”). Dacă o modificare strică ceva, testul pică. Proiectul are **247 de teste** (196 pentru criptografie, API și server, 28 pentru site, 23 pentru aplicația mobilă), rulate cu `npm test` (aplicația mobilă separat, cu `cd apps/mobile && npm test`) și, la fiecare `git push`, de GitHub Actions.
 
 | Suită | Teste | Rulează pe |
 | --- | --- | --- |
 | `packages/crypto` | 76 | doar matematica, fără server (inclusiv t-din-n, scrutinele multiple, revotul și buletinul vechi pus din nou, autoritatea de înregistrare, semnăturile stricte și verificarea pe `worker_threads` reale) |
 | `packages/api` | 47 | parserele de identitate, rezultatul Chip Authentication și Active Authentication pe înțeles, formatările în română (și amprenta de culoare a hash-urilor), măsurătorile de pe telefon și serverul integrat (și datele păstrate între porniri, cine a votat electronic) |
-| `apps/backend` | 71 | serverul real, pornit pe un PostgreSQL real (49); testele CLI rulează programele ca procese separate; 22 de teste fără bază (opțiunile conexiunii, configurarea de producție, Active Authentication, scriptul SQL, `/health`, copia de siguranță, lista CSCA) |
-| `apps/web` | 25 | site-ul întreg, cu rutele reale, într-un browser simulat (jsdom), pe serverul integrat |
+| `apps/backend` | 73 | serverul real, pornit pe un PostgreSQL real (49); testele CLI rulează programele ca procese separate; 24 de teste fără bază (opțiunile conexiunii, configurarea de producție și PKI-ul de test refuzat, Active Authentication, scriptul SQL, `/health`, copia de siguranță, lista CSCA) |
+| `apps/web` | 28 | site-ul întreg, cu rutele reale, într-un browser simulat (jsdom), pe serverul integrat; antetele de securitate din nginx și Caddy |
 | `apps/mobile` | 23 | componentele și logica aplicației (jest-expo, React Native Testing Library), pe serverul integrat, plus accesibilitatea (textul mărit, TalkBack, ajutorul pentru cip) și ecranul de eroare |
 
 Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, îi trimit cereri HTTP adevărate și verifică inclusiv ce a ajuns în baza de date.
@@ -2159,7 +2208,7 @@ Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, �
 
 **`format.test.ts` (6):** acordul numeralelor („1 cheie”, „2 chei”, „20 de chei”, „105 voturi”, „120 de voturi”); duratele („45 de minute”, „21 de ore”, „2 zile și 3 ore”); procentele și zecimalele cu virgulă („58,2%”, „60%”); data completă, cu anul, pentru procesul-verbal; faza intervalului, cu marginile incluse.
 
-## 11.3 `apps/backend` (71, dintre care 49 pe PostgreSQL)
+## 11.3 `apps/backend` (73, dintre care 49 pe PostgreSQL)
 
 **`election-flow.e2e.test.ts` (17), un scrutin cap-coadă:**
 
@@ -2187,7 +2236,7 @@ Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, �
 
 **`rate-limit.e2e.test.ts` (5):** ghicirea token-ului comisiei e oprită după câteva încercări (429); rutele publice nu sunt afectate; `/health` răspunde fără token și verifică și baza; blocarea e în bază (rămâne după repornire, o vede altă instanță, cheia e un hash); două instanțe împart aceeași limită.
 
-**`config.test.ts` (3, fără bază):** în dezvoltare, `SESSION_SECRET` și `CORS_ORIGINS` au valori implicite; în producție, lipsa lor oprește pornirea, cu numele variabilelor; autoritatea de înregistrare nu are nevoie de `SESSION_SECRET`.
+**`config.test.ts` (5, fără bază):** în dezvoltare, `SESSION_SECRET` și `CORS_ORIGINS` au valori implicite; în producție, lipsa lor oprește pornirea, cu numele variabilelor; autoritatea de înregistrare nu are nevoie de `SESSION_SECRET`; în producție, PKI-ul de test cere `ALLOW_TEST_PKI=true` pus explicit; CSCA-ul de test rămas în `CSCA_DIR` (un volum vechi) oprește pornirea în producție.
 
 **`chip-auth.test.ts` (4, fără bază):** Active Authentication cu ECDSA (altă provocare, altă cheie și o provocare scurtă pică); RSA cu ISO 9796-2, cu SHA-1 și SHA-256 (o semnătură modificată pică); o cheie pe care serverul n-o poate citi nu e luată drept clonare; DG14.
 
@@ -2203,7 +2252,9 @@ Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, �
 
 **Noi în runda din 3 decembrie:** `advanced.e2e.test.ts` (6: scrutinele multiple, revotul cu trigger-ul bazei, t-din-n cu o contestație și decriptarea de 2 din 3, autoritatea de înregistrare, urna și autoritatea rulate separat, validarea pe fire și pachetul în flux), un test nou în `commission.e2e.test.ts` (cvorumul și anularea), unul în `cli.e2e.test.ts` (t-din-n prin CLI), `backup.test.ts` (2) și `master-list.test.ts` (2), plus un test nou în `pg-options.test.ts` (certificatul Supabase). În `packages/api`: `benchmark.test.ts` (3) și patru teste noi în `mock.test.ts`.
 
-## 11.4 `apps/web` (25, Vitest și jsdom)
+## 11.4 `apps/web` (28, Vitest și jsdom)
+
+**`security-headers.test.ts` (3):** nginx trimite toate antetele de securitate, cu directivele care contează (`frame-ancestors 'none'`, `script-src 'self'`, fără `unsafe-inline` sau `unsafe-eval`); Caddy trimite exact aceleași valori; `index.html` nu are niciun script scris direct în pagină.
 
 **`public.test.tsx` (9):** pagina de start arată cele trei scrutine de demonstrație, pe etape, ultimele buletine de pe registru și eticheta „Mod demonstrativ”, cu legătura spre explicație; scrutinul numărat se deschide pe rezultat, tab-urile merg cu săgețile (un singur tab în ordinea Tab) și rămân în adresă; scrutinul deschis arată „Urna e sigilată” și bara participării, cu cvorumul; după o căutare reușită pe board, editarea câmpului nu mai produce alarma falsă; un cod inexistent e raportat ca negăsit; auditul Benaloh: date corecte → verde, opțiune declarată greșit → roșu, date incomplete sau JSON greșit → galben, fără acuzație; verificatorul public trece toți cei șase pași pe scrutinul numărat și pune ștampila „VERIFICAT”; un hash publicat independent greșit face lanțul să pice, fără ștampilă; procesul-verbal arată participarea, rezultatul și hash-ul board-ului, datele au anul, iar verificarea rulată din pagină trece.
 
@@ -2406,7 +2457,7 @@ Serverul refuză orice vot după `closesAt`, închide singur scrutinul (verific�
 Criptarea unui buletin durează ~20 ms; serverul validează ~40 de buletine pe secundă pe un fir, iar cu `BALLOT_WORKERS` pe toate nucleele (pe 16 nuclee, votul dus-întors scade de la 487 la 98 ms la 16 voturi simultane); verificarea publică ia ~24 ms per buletin pe un fir (4 minute la 10.000), dar se împarte pe toate nucleele: ~6 s în loc de ~30 s la 1.000 de buletine, pe un PC cu 8 nuclee. Pentru o facultate (10.000 de voturi într-o zi, sub 0,2 pe secundă în medie) e suficient. Cu baza pe Supabase, departe de server, limita o dă latența rețelei: ~2,7 voturi pe secundă per scrutin după optimizare (Partea 12).
 
 **22. Cum ați testat?**
-242 de teste automate, dintre care 49 pornesc serverul real pe PostgreSQL (inclusiv conexiuni tăiate intenționat din bază și trustees t-din-n prin CLI-ul real), 10 verifică lucrul în paralel pe fire reale, 24 folosesc site-ul ca un om, într-un browser simulat, iar 15 testează aplicația mobilă; cinci demonstrații de atac; simulări cu 100, 1.000 și 10.000 de alegători, în care rezultatul publicat a fost egal cu voturile simulate și verificatorul a trecut; GitHub Actions rulează totul la fiecare modificare; tot sistemul pornit în Docker, prin HTTPS.
+247 de teste automate, dintre care 49 pornesc serverul real pe PostgreSQL (inclusiv conexiuni tăiate intenționat din bază și trustees t-din-n prin CLI-ul real), 10 verifică lucrul în paralel pe fire reale, 25 folosesc site-ul ca un om, într-un browser simulat, iar 23 testează aplicația mobilă; cinci demonstrații de atac; simulări cu 100, 1.000 și 10.000 de alegători, în care rezultatul publicat a fost egal cu voturile simulate și verificatorul a trecut; GitHub Actions rulează totul la fiecare modificare; tot sistemul pornit în Docker, prin HTTPS.
 
 **23. De ce TypeScript peste tot?**
 Ca o dovadă generată pe telefon să fie verificată de exact același cod pe server și la audit. Două implementări ale aceleiași matematici, în limbaje diferite, ar putea diferi într-un detaliu.

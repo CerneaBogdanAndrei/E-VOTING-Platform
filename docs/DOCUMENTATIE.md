@@ -107,7 +107,7 @@ Tehnologiile, conform planului:
 npm install                 # instalează toate pachetele monorepo-ului (fără aplicația mobilă)
 npm run build               # construiește pachetele, backend-ul, CLI-urile și site-ul
 npm run lint && npm run format:check
-npm test                    # 76 + 47 de teste unitare, 71 pentru server (49 end-to-end pe PostgreSQL), 25 pentru site (Vitest)
+npm test                    # 76 + 47 de teste unitare, 73 pentru server (49 end-to-end pe PostgreSQL), 28 pentru site (Vitest)
 (cd apps/mobile && npm ci && npm test)  # 23 pentru aplicația mobilă (jest-expo)
 ```
 
@@ -626,9 +626,9 @@ Rezultate obținute la rulare:
 | --- | --- | --- |
 | `packages/crypto` | 76 | `encoding`, `elgamal`, `ballot` (15, și semnăturile stricte, cheile cu componentă de ordin mic), `trustee`, `verifier` (19, și buletinul vechi pus din nou la revot), `parallel` (10, și `checkBallot`), `dkg` (7: părți, contestații, oricare t din n, Lagrange), `contests` (9: scrutine multiple, revot, autoritatea de înregistrare) |
 | `packages/api` | 47 | `format` (și amprenta de culoare), `mock` (19: și cine a votat electronic, cvorumul, anularea, scrutinele multiple, revotul, t-din-n, autoritatea, datele păstrate între porniri, înscrierea deschisă, votul numărat la cerere), `chip` (4: rezultatul Chip Authentication și Active Authentication), `benchmark` (3), `cnp` (5), `mrz`, `dg1` |
-| `apps/backend` | 71 | Fără bază (22): `pg-options` (7, și certificatul Supabase), `chip-auth` (4: Active Authentication, ECDSA și RSA ISO 9796-2), `config` (3: setările obligatorii în producție), `schema-sql`, `health`, `backup` (2), `master-list` (2). Pe PostgreSQL real (49): fluxul complet, intervalul, comisia (și cvorumul, anularea, cine a votat electronic), baza „ca în producție”, limitarea de rată (și contoarele comune instanțelor), CLI-urile (și t-din-n), `advanced` (6: scrutine multiple, revot, t-din-n cu contestație, autoritatea de înregistrare, roluri separate, fire și flux NDJSON) |
+| `apps/backend` | 73 | Fără bază (24): `pg-options` (7, și certificatul Supabase), `chip-auth` (4: Active Authentication, ECDSA și RSA ISO 9796-2), `config` (5: setările obligatorii în producție, PKI-ul de test refuzat în producție), `schema-sql`, `health`, `backup` (2), `master-list` (2). Pe PostgreSQL real (49): fluxul complet, intervalul, comisia (și cvorumul, anularea, cine a votat electronic), baza „ca în producție”, limitarea de rată (și contoarele comune instanțelor), CLI-urile (și t-din-n), `advanced` (6: scrutine multiple, revot, t-din-n cu contestație, autoritatea de înregistrare, roluri separate, fire și flux NDJSON) |
 
-| `apps/web` | 25 | Vitest + jsdom + Testing Library: `public` (11, și pagina de start pe etape, tab-urile WAI-ARIA în adresă, urna sigilată, ștampila „VERIFICAT”, verdictul pe un scrutin încă deschis), `commission` (13, și intrarea în panou, formularul cu scrutine multiple, revot și prag, modificarea care le păstrează, anularea, membrii cu revocarea confirmată) |
+| `apps/web` | 28 | Vitest + jsdom + Testing Library: `security-headers` (3: antetele de securitate, aceleași în nginx și Caddy, pagina fără scripturi scrise în ea), `public` (11, și pagina de start pe etape, tab-urile WAI-ARIA în adresă, urna sigilată, ștampila „VERIFICAT”, verdictul pe un scrutin încă deschis), `commission` (13, și intrarea în panou, formularul cu scrutine multiple, revot și prag, modificarea care le păstrează, anularea, membrii cu revocarea confirmată) |
 | `apps/mobile` | 23 | jest-expo + React Native Testing Library: acțiunea următoare după stare, profilul din buletin și înscrierea dintr-o atingere, adresa serverului, gruparea scrutinelor, erorile pe înțeles, scrutinele multiple, ștampila pe buletin, aspectul (zi și noapte), verificarea alegerii, „Ce primește serverul” și „Ai votat!”, participarea cu cvorumul, rezultatul, `useAsync`, amintirile |
 
 Pe lângă acestea, verificări manuale:
