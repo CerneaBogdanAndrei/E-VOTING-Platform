@@ -2,6 +2,7 @@
   "name": "@evoting/web",
   "private": true,
   "version": "1.0.0",
+  "license": "MIT",
   "description": "Panoul comisiei și pagina publică (React + Vite)",
   "type": "module",
   "scripts": {

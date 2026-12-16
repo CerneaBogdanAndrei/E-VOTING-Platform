@@ -8,9 +8,13 @@ apk
 apps/mobile/android
 apps/mobile/ios
 apps/mobile/.expo
+apps/mobile/expo-env.d.ts
 apps/backend/pki
 demos/macheta
 # documentația se scrie de mână; tabelele Markdown nu se reformatează
 *.md
+# generate de scripts/third-party-licenses.mjs (verificate cu --check)
+apps/mobile/src/lib/licente.generated.ts
+apps/web/src/lib/licente.generated.ts
 *.apk
 *.png

@@ -1,20 +1,44 @@
 # Reverse proxy cu HTTPS pentru Docker Compose: site-ul la https://localhost, API-ul la https://localhost/api.
 # `tls internal` emite un certificat local (self-signed) pentru demo; pentru un domeniu real,
 # înlocuiește `localhost` cu domeniul și scoate `tls internal`: Caddy obține singur certificatul Let's Encrypt.
+#
+# Antetele de securitate se pun aici pentru tot ce trece prin proxy (`defer`: înlocuiesc ce trimite serverul
+# din spate). Pentru site, aceleași valori ca în apps/web/nginx.conf (testul
+# apps/web/test/security-headers.test.ts le compară); pentru API, o politică ce nu permite nimic, fiindcă
+# răspunsurile lui sunt doar JSON.
 {$SITE_ADDRESS:localhost} {
 	tls internal
 	encode gzip
 
+	header {
+		defer
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), display-capture=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		-Server
+	}
+
 	# API-ul: /api/... fără prefixul /api. Înregistrarea merge la autoritatea de înregistrare (registrar),
 	# restul la urnă (backend); fiecare refuză rutele celeilalte.
 	handle_path /api/* {
+		header {
+			defer
+			Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+		}
 		@register path_regexp ^/elections/[^/]+/register/(ocr|nfc)/?$
 		reverse_proxy @register registrar:3000
 		reverse_proxy backend:3000
 	}
 
-	# site-ul static (React), servit de nginx în containerul web
+	# site-ul static (React), servit de nginx în containerul web; API-ul e pe același server (/api)
 	handle {
+		header {
+			defer
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		}
 		reverse_proxy web:80
 	}
 }

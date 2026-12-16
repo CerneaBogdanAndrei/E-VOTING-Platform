@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { resetDemo, server } from '../api'
+import { LICENSES } from '../lib/licente.generated'
 import { usePageTitle } from '../lib/usePageTitle'
 
 /** Explicația publică a sistemului, pentru alegători și observatori. */
@@ -93,6 +94,43 @@ export function About() {
           browser.
         </p>
       )}
+
+      <h2 id="licente">Licențe</h2>
+      <p>
+        Proiectul e software liber, sub licența MIT. Site-ul conține componente ale altor autori: fonturile {LICENSES.fonts.name} (SIL Open Font License 1.1) și{' '}
+        {LICENSES.packages.length} pachete npm, cu licențele de mai jos. Lista completă, cu serverul și aplicația mobilă (inclusiv bibliotecile pentru cip, sub
+        LGPL), e în fișierul THIRD_PARTY_LICENSES.md din proiect.
+      </p>
+      <div className="licenses">
+        <details>
+          <summary>Vot verificabil: licența MIT</summary>
+          <pre>{LICENSES.project}</pre>
+        </details>
+        <details>
+          <summary>Fonturile: SIL Open Font License 1.1</summary>
+          <pre>{LICENSES.fonts.text}</pre>
+        </details>
+        <details>
+          <summary>Pachetele ({LICENSES.packages.length})</summary>
+          <ul>
+            {LICENSES.packages.map((p) => (
+              <li key={`${p.name}@${p.version}`}>
+                <strong>
+                  {p.name} {p.version}
+                </strong>
+                , {p.license}
+                {p.copyright.length > 0 && <span className="muted">. {p.copyright.join(' ')}</span>}
+              </li>
+            ))}
+          </ul>
+        </details>
+        {Object.entries(LICENSES.texts).map(([license, text]) => (
+          <details key={license}>
+            <summary>Textul licenței {license}</summary>
+            <pre>{text}</pre>
+          </details>
+        ))}
+      </div>
     </article>
   )
 }

@@ -1,6 +1,7 @@
 {
   "name": "@evoting/simulator",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "description": "Alegeri simulate cap-coadă cu alegători sintetici, contra backend-ului real, cu metrici de performanță",
   "type": "module",

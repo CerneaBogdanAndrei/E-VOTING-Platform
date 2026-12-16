@@ -104,7 +104,8 @@ export default function ProfileScreen() {
 
       <Section title="Despre">
         <Row title="Cum funcționează și de ce e sigur" onPress={() => router.push('/despre')} />
-        <Row title="Măsurători pe acest telefon" subtitle="Cât durează criptarea și verificarea unui vot" onPress={() => router.push('/masuratori')} last />
+        <Row title="Măsurători pe acest telefon" subtitle="Cât durează criptarea și verificarea unui vot" onPress={() => router.push('/masuratori')} />
+        <Row title="Licențe" subtitle="Aplicația (MIT) și componentele pe care le conține" onPress={() => router.push('/licente')} last />
       </Section>
 
       <Section>

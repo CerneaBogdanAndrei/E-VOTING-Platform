@@ -8,6 +8,8 @@ RUN npm ci -w @evoting/crypto -w @evoting/api -w @evoting/web --include-workspac
  && npm run build -w @evoting/crypto -w @evoting/api -w @evoting/web
 
 FROM nginx:1.27-alpine
-COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+# nginx.conf e un șablon: la pornire, ${CSP_CONNECT_SRC} se înlocuiește din mediu (gol = API-ul pe același server)
+ENV CSP_CONNECT_SRC=""
+COPY apps/web/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
 EXPOSE 80

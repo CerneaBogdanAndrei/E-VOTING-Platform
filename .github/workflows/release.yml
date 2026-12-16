@@ -1,0 +1,110 @@
+name: Lansare
+
+# O versiune stabilă: la push-ul unui tag vX.Y.Z (de exemplu `git tag v1.0.0 && git push origin v1.0.0`).
+#   1. verifică că tag-ul e exact versiunea proiectului (scripts/version.mjs) și că CHANGELOG.md are intrarea ei;
+#   2. construiește APK-ul release, semnat cu cheia proiectului (secretele ANDROID_*; fără ele, pică);
+#   3. publică Release-ul „Vot verificabil X.Y.Z” (nu prerelease), cu APK-ul, suma lui SHA-256 și notele din
+#      CHANGELOG.md. Ultima versiune stabilă se descarcă mereu de la același link:
+#      https://github.com/CerneaBogdanAndrei/E-VOTING-Platform/releases/latest/download/vot-verificabil.apk
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GRADLE_OPTS: -Xmx4g -Dorg.gradle.jvmargs=-Xmx4g
+      CI: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Tag-ul, versiunea și CHANGELOG.md
+        run: |
+          node scripts/version.mjs check --tag "$GITHUB_REF_NAME"
+          node scripts/changelog.mjs section "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/note.md"
+
+      - name: Cheia de semnare a proiectului
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: bash .github/scripts/android-keystore.sh release
+
+      - name: Pachetele comune (crypto, api)
+        run: npm ci && npm run build:packages
+
+      - name: Dependențele aplicației mobile
+        working-directory: apps/mobile
+        run: npm ci
+
+      - name: Proiectul Android (expo prebuild)
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build APK (release, arm64)
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --stacktrace
+
+      - name: APK-ul, semnătura și suma SHA-256
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/release/vot-verificabil.apk"
+          cp "$RUNNER_TEMP/note.md" "$RUNNER_TEMP/release/note.md"
+          cd "$RUNNER_TEMP/release"
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --print-certs vot-verificabil.apk | tee semnatura.txt | head -4
+          sha256sum vot-verificabil.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lansare
+          path: ${{ runner.temp }}/release/
+
+  release:
+    needs: apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: lansare
+          path: release
+      - name: Release-ul stabil
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          {
+            cat release/note.md
+            echo
+            echo "**Instalare pe telefon (Android, cu NFC):** https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/vot-verificabil.apk"
+            echo
+            echo "SHA-256: \`$(cut -d' ' -f1 release/SHA256SUMS.txt)\`"
+          } > release/body.md
+          gh release create "$GITHUB_REF_NAME" release/vot-verificabil.apk release/SHA256SUMS.txt \
+            --verify-tag \
+            --title "Vot verificabil $version" \
+            --notes-file release/body.md

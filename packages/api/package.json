@@ -1,6 +1,7 @@
 {
   "name": "@evoting/api",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "description": "Contractul HTTP, clientul API, backend-ul simulat, CNP și MRZ, comune pentru web și mobil",
   "type": "module",

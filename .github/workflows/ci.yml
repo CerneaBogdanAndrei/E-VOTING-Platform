@@ -31,6 +31,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # aceeași versiune în toate package.json-urile și în aplicație; CHANGELOG.md în formatul așteptat
+      - run: node scripts/version.mjs check
+      - run: node scripts/changelog.mjs check
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
@@ -55,8 +58,12 @@ jobs:
       # componentele aplicației, cu React Native Testing Library pe serverul integrat (jest-expo)
       - run: npm test
         working-directory: apps/mobile
-      - run: npx expo export --platform android --output-dir /tmp/export
+      - run: npx expo export --platform android --dump-sourcemap --output-dir /tmp/export
         working-directory: apps/mobile
         env:
           EXPO_OFFLINE: '1'
           CI: '1'
+      # licențele componentelor terțe (THIRD_PARTY_LICENSES.md și listele din aplicație și site) sunt la zi;
+      # la aplicație contează exact pachetele din bundle, citite din harta sursă de mai sus
+      - name: Licențele componentelor terțe
+        run: MOBILE_SOURCEMAP="$(ls /tmp/export/_expo/static/js/android/*.map)" node scripts/third-party-licenses.mjs --check

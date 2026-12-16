@@ -23,6 +23,9 @@ export interface TestPki {
   dscPrivateKey: CryptoKey
 }
 
+/** Organizația din certificatele PKI-ului de test: după ea le recunoaște serverul (și le refuză în producție). */
+export const TEST_PKI_ORGANIZATION = 'Laborator e-vot (TEST)'
+
 /** Nume X.500 cu câte un RDN pe atribut (C, O, CN), ca la certificatele reale. */
 function name(cn: string) {
   const rdn = (type: string, value: asn1js.BaseBlock) =>
@@ -30,7 +33,7 @@ function name(cn: string) {
   const seq = new asn1js.Sequence({
     value: [
       rdn('2.5.4.6', new asn1js.PrintableString({ value: 'RO' })),
-      rdn('2.5.4.10', new asn1js.Utf8String({ value: 'Laborator e-vot (TEST)' })),
+      rdn('2.5.4.10', new asn1js.Utf8String({ value: TEST_PKI_ORGANIZATION })),
       rdn('2.5.4.3', new asn1js.Utf8String({ value: cn })),
     ],
   })

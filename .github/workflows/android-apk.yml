@@ -1,37 +1,46 @@
 name: Android APK
 
-# Construiește aplicația mobilă (cu modulele native NFC și OCR) pe serverele GitHub, care au Android SDK,
-# și o publică în Release-ul „apk” al proiectului. Link-ul de descărcare rămâne mereu același:
-#   https://github.com/CerneaBogdanAndrei/E-VOTING-Platform/releases/download/apk/vot-verificabil.apk
-# (se deschide direct de pe telefon; Android cere o dată permisiunea de instalare din browser).
+# Construiește aplicația mobilă (cu modulele native NFC și OCR) pe serverele GitHub, care au Android SDK.
 #
-# Rulează singur la fiecare push care schimbă aplicația sau pachetele comune, pe orice branch (APK-ul din
-# Release e cel mai nou construit; notele lui spun din ce commit și de pe ce branch), și la cerere:
-# Actions → Android APK → Run workflow. APK-ul nu se mai pune în repo: fiecare versiune adăuga ~67 MB în istoric.
+# 1. Push pe orice branch care schimbă aplicația sau pachetele comune: build de VERIFICARE, semnat cu o cheie
+#    temporară, aruncată după job. APK-ul rămâne doar ca artifact al rulării („vot-verificabil-verificare”) și
+#    nu atinge niciun Release public: un commit de lucru nu mai poate schimba aplicația pe care o descarcă alții.
+# 2. La cerere (Actions → Android APK → Run workflow), cu „publicare”:
+#      artefact   la fel ca mai sus, dar cu cheia proiectului (implicit)
+#      test       APK-ul semnat cu cheia proiectului, publicat în Release-ul de test „apk” (prerelease), la
+#                 link-ul fix https://github.com/CerneaBogdanAndrei/E-VOTING-Platform/releases/download/apk/vot-verificabil.apk
+#    și, opțional, „api_url”: serverul implicit al aplicației (gol = serverul integrat, pe telefon).
+# Versiunile stabile (tag-urile vX.Y.Z) le publică workflow-ul „Lansare” (release.yml).
 #
-# Fără EXPO_PUBLIC_API_URL, aplicația pornește cu serverul integrat (totul pe telefon, mod demonstrativ).
-# Serverul se poate schimba oricând din aplicație (Profil → Server); api_url doar alege serverul implicit:
-# Actions → Android APK → Run workflow → api_url.
+# Cheia proiectului stă în secretele ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS și
+# ANDROID_KEY_PASSWORD; se generează o singură dată cu `node scripts/generate-release-keystore.mjs`. Build-ul
+# release nu se mai semnează niciodată cu debug.keystore (apps/mobile/plugins/with-release-signing.js).
 
 on:
   workflow_dispatch:
     inputs:
+      publicare:
+        description: 'artefact = doar artifact; test = Release-ul de test „apk” (link fix), semnat cu cheia proiectului'
+        type: choice
+        options: [artefact, test]
+        default: artefact
       api_url:
         description: 'Serverul implicit al aplicației (gol = serverul integrat, pe telefon)'
         required: false
         default: ''
   push:
+    branches: ['**']
     paths:
       - apps/mobile/**
       - packages/**
       - .github/workflows/android-apk.yml
+      - .github/scripts/android-keystore.sh
 
 permissions:
-  contents: write
+  contents: read
 
-# un singur Release pentru toate branch-urile: construcțiile se fac pe rând, ultima câștigă
 concurrency:
-  group: android-apk
+  group: android-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -55,6 +64,17 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Versiunea, aceeași peste tot
+        run: node scripts/version.mjs check
+
+      - name: Cheia de semnare (proiectul, la cerere; temporară, la push)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: bash .github/scripts/android-keystore.sh ${{ github.event_name == 'workflow_dispatch' && 'release' || 'temporara' }}
+
       - name: Pachetele comune (crypto, api)
         run: npm ci && npm run build:packages
 
@@ -70,25 +90,42 @@ jobs:
         working-directory: apps/mobile/android
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --stacktrace
 
-      - name: Copiază APK-ul
+      - name: Copiază APK-ul și semnătura lui
         run: |
           mkdir -p "$RUNNER_TEMP/apk"
           cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apk/vot-verificabil.apk"
-          ls -la "$RUNNER_TEMP/apk"
+          cd "$RUNNER_TEMP/apk"
+          sha256sum vot-verificabil.apk > vot-verificabil.apk.sha256
+          ls -la
+          # certificatul cu care e semnat APK-ul (cheia proiectului sau cea temporară), nu debug.keystore
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --print-certs vot-verificabil.apk | head -4
 
       - uses: actions/upload-artifact@v4
         with:
-          name: vot-verificabil-apk
-          path: ${{ runner.temp }}/apk/vot-verificabil.apk
+          name: vot-verificabil-${{ github.event_name == 'workflow_dispatch' && 'semnat' || 'verificare' }}
+          path: ${{ runner.temp }}/apk/
 
-      - name: Publică APK-ul în Release-ul „apk”
+  # doar la cerere, cu „publicare: test”: Release-ul de test „apk”, refăcut la fiecare publicare
+  test-release:
+    needs: apk
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.publicare == 'test'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vot-verificabil-semnat
+          path: apk
+      - name: Publică în Release-ul de test „apk”
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          API_URL: ${{ github.event.inputs.api_url }}
         run: |
-          # Release-ul se reface la fiecare construcție, legat de commit-ul din care e făcut APK-ul
           gh release delete apk --cleanup-tag --yes || true
-          gh release create apk "$RUNNER_TEMP/apk/vot-verificabil.apk" \
+          gh release create apk apk/vot-verificabil.apk apk/vot-verificabil.apk.sha256 \
             --target "$GITHUB_SHA" \
             --prerelease \
-            --title "APK (ultima construcție)" \
-            --notes "Construit din ${GITHUB_SHA::7}, branch ${GITHUB_REF_NAME}, la $(date -u '+%Y-%m-%d %H:%M') UTC. Server implicit: ${EXPO_PUBLIC_API_URL:-integrat (mod demonstrativ)}. Instalare: deschide pe telefon https://github.com/${GITHUB_REPOSITORY}/releases/download/apk/vot-verificabil.apk"
+            --title "APK de test (nu e o versiune stabilă)" \
+            --notes "Construit din ${GITHUB_SHA::7}, branch ${GITHUB_REF_NAME}, la $(date -u '+%Y-%m-%d %H:%M') UTC, semnat cu cheia proiectului. Server implicit: ${API_URL:-integrat (mod demonstrativ)}. Versiunile stabile sunt Release-urile vX.Y.Z."

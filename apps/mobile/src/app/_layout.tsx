@@ -86,6 +86,7 @@ function App() {
               <Stack.Screen name="setari/server" options={{ title: 'Server' }} />
               <Stack.Screen name="despre" options={{ title: 'Cum funcționează' }} />
               <Stack.Screen name="masuratori" options={{ title: 'Măsurători' }} />
+              <Stack.Screen name="licente" options={{ title: 'Licențe' }} />
             </Stack>
           </LockGate>
         </SessionProvider>

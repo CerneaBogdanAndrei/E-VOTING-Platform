@@ -1,6 +1,8 @@
-# Pornirea întregului sistem pentru demo: docker compose up --build
-# Apoi: https://localhost (site + API la /api, prin Caddy, certificat local)
-#       sau direct: web pe http://localhost:8080, API pe http://localhost:3000 (fără înregistrare: e la autoritate).
+# Tot sistemul, configurat ca în producție: docker compose up --build
+# Apoi: https://localhost (site + API la /api, prin Caddy). Doar Caddy are porturi publice (80 și 443): site-ul,
+# urna și autoritatea de înregistrare se văd numai în rețeaua internă a Compose, deci HTTPS-ul nu se poate ocoli.
+# Pentru dezvoltare și demo, cu porturile directe (web :8080, API :3000) și cipurile de test acceptate:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 # Secretele vin din fișierul .env de lângă acest fișier (vezi .env.example).
 # Urna (backend) și autoritatea de înregistrare (registrar) rulează separat: doar autoritatea are cheia ei
 # secretă, iar urna acceptă numai credentiale semnate de ea. Caddy trimite /api/elections/*/register/* la autoritate.
@@ -41,12 +43,13 @@ services:
       ADMIN_TOKEN: ${ADMIN_TOKEN:?setează ADMIN_TOKEN în .env}
       # obligatoriu în producție: sesiunile alegătorilor se semnează cu el (openssl rand -hex 32)
       SESSION_SECRET: ${SESSION_SECRET:?setează SESSION_SECRET în .env (openssl rand -hex 32)}
-      CSCA_DIR: /pki/csca
-      PKI_DIR: /pki
-      GENERATE_TEST_PKI: ${GENERATE_TEST_PKI:-true}
+      # CSCA-urile României sunt incluse în imagine; un director cu altele (CSCA_DIR) și PKI-ul de test (cipuri
+      # simulate) doar în docker-compose.dev.yml. În producție serverul refuză să pornească dacă i se cere PKI-ul
+      # de test sau dacă îl găsește în CSCA_DIR, fără ALLOW_TEST_PKI=true pus explicit
+      GENERATE_TEST_PKI: 'false'
       RATE_LIMIT: ${RATE_LIMIT:-on}
-      # originile din care browserul poate chema API-ul: site-ul prin Caddy și direct
-      CORS_ORIGINS: ${CORS_ORIGINS:-https://localhost,http://localhost:8080}
+      # originile din care browserul poate chema API-ul: site-ul, prin Caddy
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://localhost}
       # în spatele lui Caddy, adresa IP a clientului vine din X-Forwarded-For
       TRUST_PROXY: '1'
       # urna: tot în afară de înregistrare; are doar cheia publică a autorității
@@ -54,10 +57,9 @@ services:
       # semnătura și dovezile fiecărui vot se verifică pe toate nucleele, nu doar pe firul principal
       BALLOT_WORKERS: ${BALLOT_WORKERS:-auto}
       REGISTRAR_PUBLIC_KEY: ${REGISTRAR_PUBLIC_KEY:?setează REGISTRAR_PUBLIC_KEY în .env (npm run registrar-key -w @evoting/backend)}
-    volumes:
-      - pki:/pki
-    ports:
-      - '3000:3000'
+    # doar în rețeaua internă: Caddy e singura intrare (porturile directe sunt în docker-compose.dev.yml)
+    expose:
+      - '3000'
     healthcheck:
       # 127.0.0.1, nu localhost: în container localhost e ::1 (IPv6), iar serverul ascultă pe IPv4
       test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/health || exit 1']
@@ -84,13 +86,9 @@ services:
       DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-}
       DATABASE_CA: ${DATABASE_CA:-}
       CNP_HMAC_KEY: ${CNP_HMAC_KEY:?setează CNP_HMAC_KEY în .env (openssl rand -hex 32)}
-      # certificatele CSCA (Passive Authentication) din volumul generat de urnă
-      CSCA_DIR: /pki/csca
       RATE_LIMIT: ${RATE_LIMIT:-on}
-      CORS_ORIGINS: ${CORS_ORIGINS:-https://localhost,http://localhost:8080}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://localhost}
       TRUST_PROXY: '1'
-    volumes:
-      - pki:/pki:ro
     healthcheck:
       test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/health || exit 1']
       interval: 5s
@@ -106,8 +104,8 @@ services:
         VITE_API_URL: ${PUBLIC_API_URL:-https://localhost/api}
     depends_on:
       - backend
-    ports:
-      - '8080:80'
+    expose:
+      - '80'
 
   proxy:
     image: caddy:2-alpine
@@ -126,5 +124,4 @@ services:
 
 volumes:
   pgdata:
-  pki:
   caddy_data:
