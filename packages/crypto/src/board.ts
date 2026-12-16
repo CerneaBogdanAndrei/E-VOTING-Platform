@@ -3,7 +3,7 @@
 // intrării lui, deci depinde de tot istoricul de până la el.
 
 import { ballotHash } from './ballot.js'
-import { hashObject, hashParts } from './hash.js'
+import { hashObject, lengthPrefixed, sha256Hex } from './hash.js'
 import type { Ballot, BoardEntry } from './types.js'
 
 export const GENESIS_HASH = '0'.repeat(64)
@@ -62,12 +62,15 @@ export function countedEntries<T extends { credentialPubkey: string }>(entries: 
 export const BOARD_TIMESTAMP_DOMAIN = 'evoting/v2/board-timestamp'
 
 /**
- * Ce se marchează în timp la închidere (RFC 3161): SHA-256(LP("evoting/v2/board-timestamp", scrutin, seq, head)),
- * cu `head` hash-ul ultimei intrări (sau al genezei, la un registru gol) și `seq` numărul ei. Autoritatea de
- * marcare a timpului semnează acest hash, deci registrul de la închidere nu mai poate fi rescris fără să se vadă.
+ * Ce se marchează în timp la închidere (RFC 3161): declarația LP("evoting/v2/board-timestamp", scrutin, seq, head),
+ * cu `head` hash-ul ultimei intrări (sau al genezei, la un registru gol) și `seq` numărul ei. Autoritatea de marcare a
+ * timpului semnează SHA-256 al declarației (amprenta), deci registrul de la închidere nu mai poate fi rescris fără să se vadă.
  */
-export const boardTimestampImprint = (electionId: string, seq: number, head: string): string =>
-  hashParts([BOARD_TIMESTAMP_DOMAIN, electionId, String(seq), head])
+export const boardTimestampStatement = (electionId: string, seq: number, head: string): Uint8Array =>
+  lengthPrefixed([BOARD_TIMESTAMP_DOMAIN, electionId, String(seq), head])
+
+/** Amprenta trimisă autorității de timp: SHA-256(declarație), hex. */
+export const boardTimestampImprint = (electionId: string, seq: number, head: string): string => sha256Hex(boardTimestampStatement(electionId, seq, head))
 
 export const normalizeTrackingCode = (code: string) => code.toLowerCase().replace(/[^0-9a-f]/g, '')
 

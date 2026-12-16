@@ -9,6 +9,7 @@
 //   tally/         decriptările parțiale și rezultatul
 //   nfc/           Passive Authentication și PKI-ul de test
 //   audit/         jurnalul de audit
+//   timestamps/    marca de timp RFC 3161 pe registru, la închidere
 //   system/        /health
 
 import { Module, type DynamicModule } from '@nestjs/common'
@@ -32,6 +33,7 @@ import { PassiveAuthService } from './nfc/passive-auth.service.js'
 import { RegistrationService } from './registration/registration.service.js'
 import { SystemController } from './system/system.controller.js'
 import { TallyService } from './tally/tally.service.js'
+import { TimestampsService } from './timestamps/timestamps.service.js'
 import { TrusteesService } from './trustees/trustees.service.js'
 
 @Module({})
@@ -65,6 +67,7 @@ export class AppModule {
         MembersService,
         PassiveAuthService,
         ElectionsRepository,
+        TimestampsService,
         ElectionsService,
         AutoCloseService,
         TrusteesService,

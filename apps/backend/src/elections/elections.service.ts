@@ -33,6 +33,7 @@ import { randomToken, sha256 } from '../common/security.js'
 import { arr, bad, isoDate, obj, str } from '../common/validate.js'
 import { CONFIG, type AppConfig } from '../config.js'
 import { Database, type Queryable } from '../db/database.service.js'
+import { TimestampsService } from '../timestamps/timestamps.service.js'
 import { slug } from './election.rows.js'
 import { ElectionsRepository } from './elections.repository.js'
 
@@ -90,6 +91,7 @@ export class ElectionsService {
     private readonly db: Database,
     private readonly elections: ElectionsRepository,
     private readonly audit: AuditService,
+    private readonly timestamps: TimestampsService,
     @Inject(CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -367,7 +369,10 @@ export class ElectionsService {
     return this.elections.get(id)
   }
 
-  /** La închidere, serverul calculează și publică criptotextele agregate per candidat. */
+  /**
+   * La închidere, serverul calculează și publică criptotextele agregate per candidat. La protocolul 2, amprenta
+   * registrului de atunci primește, după COMMIT, marca de timp a autorității (TimestampsService).
+   */
   async close(id: string, actor: string, extra: Record<string, unknown> = {}): Promise<Election> {
     await this.db.transaction(async (client) => {
       const e = await this.elections.lock(client, id)
@@ -385,7 +390,9 @@ export class ElectionsService {
       await client.query("UPDATE elections SET status = 'closed', aggregate = $2 WHERE id = $1", [id, JSON.stringify(aggregate)])
       const head = await this.elections.head(id, client)
       await this.audit.log(actor, 'election.close', id, { ballots: head.seq, counted: ballots.rowCount, head: head.seq ? head : null, ...extra }, client)
+      await this.timestamps.prepare(client, id, head, e.protocol_version)
     })
+    await this.timestamps.stamp(id)
     return this.elections.get(id)
   }
 

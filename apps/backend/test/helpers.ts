@@ -85,6 +85,8 @@ export async function startServer(overrides: Partial<AppConfig> = {}): Promise<T
     registrarSecretKey: REGISTRAR_SECRET,
     registrarPublicKey: REGISTRAR_PUBLIC,
     ballotWorkers: 0,
+    // fără autoritate de timp, ca testele să nu depindă de internet; testele mărcii pornesc una de test
+    tsaUrl: null,
     ...overrides,
   }
   const app = await createApp(config, { logger: false })

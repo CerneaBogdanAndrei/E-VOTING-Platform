@@ -65,6 +65,7 @@ export {
   countedEntries,
   normalizeTrackingCode,
   boardTimestampImprint,
+  boardTimestampStatement,
   BOARD_TIMESTAMP_DOMAIN,
   type EntryCheck,
 } from './board.js'

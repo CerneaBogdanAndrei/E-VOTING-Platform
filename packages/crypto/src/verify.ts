@@ -4,7 +4,7 @@
 
 import { checkAuditChain, type AuditChainEntry } from './audit-chain.js'
 import { ballotHash, contestRanges } from './ballot.js'
-import { boardTimestampImprint, computeEntryHash, countedEntries, entryToBallot, genesisHash } from './board.js'
+import { boardTimestampStatement, computeEntryHash, countedEntries, entryToBallot, genesisHash } from './board.js'
 import { verifyRegistration } from './credential.js'
 import { checkDealing, lagrangeCoefficients, verificationKey, type DkgDealing, type DkgParticipant } from './dkg.js'
 import { sequentialWork, type BallotWork } from './parallel.js'
@@ -32,11 +32,11 @@ export interface TimestampCheck {
 }
 
 /**
- * Verifică semnătura autorității de marcare a timpului și că ea a semnat exact `imprint` (hex). E injectată,
- * pentru că cere ASN.1 și CMS (pe site și în CLI vine din `@evoting/api/timestamp`); fără ea, pasul verifică doar
- * că marca se referă la registrul publicat.
+ * Verifică semnătura autorității de marcare a timpului și că ea a semnat exact SHA-256(`statement`), declarația
+ * registrului (`boardTimestampStatement`). E injectată, pentru că cere ASN.1 și CMS (pe site și în CLI vine din
+ * `@evoting/api/timestamp`); fără ea, pasul verifică doar că marca se referă la registrul publicat.
  */
-export type TimestampVerifier = (timestamp: BoardTimestamp, imprint: string) => Promise<TimestampCheck>
+export type TimestampVerifier = (timestamp: BoardTimestamp, statement: Uint8Array) => Promise<TimestampCheck>
 
 export interface AuditBundle {
   election: {
@@ -326,9 +326,9 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
         }
       }
       if (stamp.status === 'ok') {
-        const imprint = boardTimestampImprint(election.id, ts.boardSeq, ts.boardHead)
+        const statement = boardTimestampStatement(election.id, ts.boardSeq, ts.boardHead)
         if (options.timestamp) {
-          const check = await options.timestamp(ts, imprint)
+          const check = await options.timestamp(ts, statement)
           for (const p of check.problems) fail(stamp, where, p)
           stamp.details.push(...check.details)
         } else {

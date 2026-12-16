@@ -32,7 +32,10 @@ export function VerificationTab({ election }: { election: Election }) {
     try {
       const b = await api.getAuditBundle(election.id)
       setUsedThreads(work?.threads ?? 1)
+      // verificarea mărcii de timp (pkijs) se încarcă doar când e nevoie de ea
+      const timestamp = b.timestamp ? (await import('@evoting/api/timestamp')).createTimestampVerifier() : undefined
       const r = await verifyElection(b, {
+        timestamp,
         publishedHead: m ? { seq: Number(m[1]), hash: m[2] } : undefined,
         onProgress: (step, done, total) => setProgress({ step, done, total }),
         yieldEvery: 4,

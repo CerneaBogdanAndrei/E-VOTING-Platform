@@ -33,6 +33,7 @@ const { positionals, values } = parseArgs({
     out: { type: 'string' },
     'no-wait': { type: 'boolean' },
     'wait-minutes': { type: 'string' },
+    'tsa-ca': { type: 'string', multiple: true },
     encrypt: { type: 'boolean' },
     password: { type: 'string' },
     help: { type: 'boolean', short: 'h' },
@@ -58,6 +59,7 @@ const HELP = `CLI trustee – vot electronic verificabil
   decrypt  După închiderea votului: verifică registrul, cheile, jurnalul și agregatul, apoi trimite decriptarea parțială.
            --key FIȘIER --token TOKEN [--api URL] [--password PAROLA]
            --bundle PACHET [--password PAROLA]   pentru toți trustees din pachetul ceremoniei automate (panoul comisiei)
+           --tsa-ca FIȘIER      încă o rădăcină de încredere pentru marca de timp a registrului (PEM)
   status   Arată starea scrutinului și a trustees.
            --api URL --election ID
 
@@ -81,7 +83,7 @@ try {
       api: process.argv.includes('--api') ? api : undefined,
       waitMinutes: values['wait-minutes'] ? Number(values['wait-minutes']) : undefined,
     })
-  else if (command === 'decrypt') await decrypt({ ...values, api: process.argv.includes('--api') ? api : undefined })
+  else if (command === 'decrypt') await decrypt({ ...values, api: process.argv.includes('--api') ? api : undefined, tsaCa: values['tsa-ca'] })
   else if (command === 'share') await share({ ...values, api: process.argv.includes('--api') ? api : undefined })
   else if (command === 'confirm') await confirm({ ...values, api: process.argv.includes('--api') ? api : undefined })
   else if (command === 'status') await status(createHttpClient(api), values.election)

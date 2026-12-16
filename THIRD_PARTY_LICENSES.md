@@ -2,7 +2,7 @@
 
 Fișier generat de `node scripts/third-party-licenses.mjs`; nu se editează de mână (CI verifică să fie la zi). Proiectul însuși e sub licența MIT ([LICENSE](LICENSE)).
 
-Conține: bibliotecile native ale aplicației Android, fonturile și 185 pachete npm folosite în producție (site 8, server 113, aplicația mobilă 68, unelte CLI 2). La aplicația mobilă sunt exact pachetele din bundle-ul ei (după harta sursă); la celelalte, dependențele de producție declarate.
+Conține: bibliotecile native ale aplicației Android, fonturile și 185 pachete npm folosite în producție (site 12, server 113, aplicația mobilă 68, unelte CLI 6). La aplicația mobilă sunt exact pachetele din bundle-ul ei (după harta sursă); la celelalte, dependențele de producție declarate.
 
 ## 1. Bibliotecile native ale aplicației Android
 
@@ -38,7 +38,7 @@ Conține: bibliotecile native ale aplicației Android, fonturile și 185 pachete
 | @nestjs/throttler | 6.7.1 | MIT | server |
 | @noble/curves | 2.4.0 | MIT | aplicația, CLI, server, site |
 | @noble/hashes | 2.4.0 | MIT | aplicația, CLI, server, site |
-| @peculiar/utils | 4.1.0 | MIT | server |
+| @peculiar/utils | 4.1.0 | MIT | CLI, server, site |
 | @radix-ui/react-compose-refs | 1.1.5 | MIT | aplicația |
 | @radix-ui/react-slot | 1.5.0 | MIT | aplicația |
 | @react-native-masked-view/masked-view | 0.3.2 | MIT | aplicația |
@@ -54,12 +54,12 @@ Conține: bibliotecile native ale aplicației Android, fonturile și 185 pachete
 | abort-controller | 3.0.0 | MIT | aplicația |
 | accepts | 2.0.0 | MIT | server |
 | append-field | 1.0.0 | MIT | server |
-| asn1js | 4.0.0 | BSD-3-Clause | server |
+| asn1js | 4.0.0 | BSD-3-Clause | CLI, server, site |
 | base64-js | 1.5.1 | MIT | aplicația |
 | body-parser | 2.4.0 | MIT | server |
 | busboy | 1.6.0 | MIT | server |
 | bytes | 3.1.2 | MIT | server |
-| bytestreamjs | 3.0.0 | BSD-3-Clause | server |
+| bytestreamjs | 3.0.0 | BSD-3-Clause | CLI, server, site |
 | call-bind-apply-helpers | 1.0.2 | MIT | server |
 | call-bound | 1.0.4 | MIT | server |
 | color | 4.2.3 | MIT | aplicația |
@@ -153,7 +153,7 @@ Conține: bibliotecile native ale aplicației Android, fonturile și 185 pachete
 | pg-protocol | 1.16.1 | MIT | server |
 | pg-types | 2.2.0 | MIT | server |
 | pgpass | 1.0.5 | MIT | server |
-| pkijs | 4.0.0 | BSD-3-Clause | server |
+| pkijs | 4.0.0 | BSD-3-Clause | CLI, server, site |
 | postgres-array | 2.0.0 | MIT | server |
 | postgres-bytea | 1.0.1 | MIT | server |
 | postgres-date | 1.0.7 | MIT | server |

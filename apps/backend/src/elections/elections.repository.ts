@@ -5,6 +5,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import type { AuditBundleResponse, BoardEntry, BoardHead, BoardPage, Contest, Election, ElectionResult, PublicRegistration, TallyInfo } from '@evoting/api'
 import { genesisHash, normalizeTrackingCode, type ElectionParams } from '@evoting/crypto'
 import { Database, type Queryable } from '../db/database.service.js'
+import { readTimestamp } from '../timestamps/timestamps.service.js'
 import {
   AUDIT_CHAIN_SQL,
   ELECTION_SELECT,
@@ -316,8 +317,8 @@ export class ElectionsRepository {
   }
 
   /** Marca de timp de la închidere (migrarea 014); null până există. */
-  async timestamp(_id: string, _client: Queryable = this.db): Promise<AuditBundleResponse['timestamp']> {
-    return null
+  async timestamp(id: string, client: Queryable = this.db): Promise<AuditBundleResponse['timestamp']> {
+    return readTimestamp(client, id)
   }
 
   /** Tot ce are nevoie verificatorul, dintr-un singur instantaneu consistent al bazei. */

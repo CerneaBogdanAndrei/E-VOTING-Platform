@@ -112,8 +112,8 @@ describe('protocolul 2', () => {
     const bundle = v2Bundle()
     let seen: { ts: BoardTimestamp; imprint: string } | null = null
     const report = await verifyElection(bundle, {
-      timestamp: async (ts, imprint) => {
-        seen = { ts, imprint }
+      timestamp: async (ts, statement) => {
+        seen = { ts, imprint: sha256Hex(statement) }
         return { ok: true, details: ['semnătura autorității e validă'], problems: [] }
       },
     })

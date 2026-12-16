@@ -58,7 +58,8 @@ export function ProcesVerbal() {
     const started = performance.now()
     try {
       const b = await api.getAuditBundle(id)
-      const report = await verifyElection(b, { work, yieldEvery: 8 })
+      const timestamp = b.timestamp ? (await import('@evoting/api/timestamp')).createTimestampVerifier() : undefined
+      const report = await verifyElection(b, { work, yieldEvery: 8, timestamp })
       setVerification({ report, at: new Date().toISOString(), seconds: (performance.now() - started) / 1000, threads: work?.threads ?? 1 })
     } catch (err) {
       setVerifyError(err instanceof Error ? err.message : String(err))

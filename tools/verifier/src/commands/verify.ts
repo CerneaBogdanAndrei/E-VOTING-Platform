@@ -3,6 +3,7 @@
 
 import { readFile, writeFile } from 'node:fs/promises'
 import { ApiError, createHttpClient, decimal, fetchAuditBundleStream, type AuditBundleResponse } from '@evoting/api'
+import { createTimestampVerifier, FREETSA_ROOT_PEM } from '@evoting/api/timestamp'
 import { sequentialWork, verifyElection, type BallotWork, type StepId } from '@evoting/crypto'
 import { createNodeWork, defaultThreads } from '@evoting/crypto/node'
 import { CliExit, die, GREEN, RED, statusIcon } from '../output.js'
@@ -15,6 +16,16 @@ export interface VerifyOptions {
   save?: string
   json?: boolean
   workers?: string
+  /** Alte certificate rădăcină de încredere pentru marca de timp (PEM), pe lângă FreeTSA. */
+  tsaCa?: string[]
+  /** Un scrutin închis fără marcă de timp pică. */
+  requireTimestamp?: boolean
+}
+
+/** Rădăcinile de încredere pentru marca de timp: FreeTSA și cele date cu --tsa-ca. */
+export async function tsaRoots(files: string[] | undefined): Promise<string[]> {
+  const extra = await Promise.all((files ?? []).map((f) => readFile(f, 'utf8')))
+  return [FREETSA_ROOT_PEM, ...extra]
 }
 
 /**
@@ -74,6 +85,8 @@ export async function verify(options: VerifyOptions) {
     {
       publishedHead,
       work,
+      timestamp: createTimestampVerifier(await tsaRoots(options.tsaCa)),
+      requireTimestamp: options.requireTimestamp,
       onProgress: (step, done, total) => {
         const now = performance.now()
         if (step !== current) {

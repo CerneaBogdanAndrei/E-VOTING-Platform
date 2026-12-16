@@ -11,6 +11,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./timestamp": {
+      "types": "./dist/timestamp/index.d.ts",
+      "default": "./dist/timestamp/index.js"
+    },
+    "./timestamp/test-tsa": {
+      "types": "./dist/timestamp/test-tsa.d.ts",
+      "default": "./dist/timestamp/test-tsa.js"
     }
   },
   "files": [
@@ -23,7 +31,9 @@
   },
   "dependencies": {
     "@evoting/crypto": "1.0.0",
-    "@noble/hashes": "2.4.0"
+    "@noble/hashes": "2.4.0",
+    "asn1js": "^4.0.0",
+    "pkijs": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "^24.13.3",
