@@ -6,6 +6,7 @@
 //   registration/  înregistrarea prin OCR sau NFC (și re-înregistrarea)
 //   auth/          provocarea semnată (în bază) și sesiunea alegătorului
 //   ballots/       primirea buletinului pe board, în intervalul scrutinului
+//   audited/       buletinele auditate (Benaloh), verificate pe alt dispozitiv după un cod scurt
 //   tally/         decriptările parțiale și rezultatul
 //   nfc/           Passive Authentication și PKI-ul de test
 //   audit/         jurnalul de audit
@@ -19,6 +20,7 @@ import { AdminController } from './admin/admin.controller.js'
 import { AdminGuard, CommissionGuard } from './admin/admin.guard.js'
 import { MembersService } from './admin/members.service.js'
 import { AuditService } from './audit/audit.service.js'
+import { AuditedBallotsService } from './audited/audited.service.js'
 import { AuthController } from './auth/auth.controller.js'
 import { AuthService } from './auth/auth.service.js'
 import { BallotsService } from './ballots/ballots.service.js'
@@ -74,6 +76,7 @@ export class AppModule {
         RegistrationService,
         AuthService,
         BallotsService,
+        AuditedBallotsService,
         TallyService,
       ],
     }

@@ -34,6 +34,16 @@ export { parseThreshold, thresholdLabel } from './threshold.js'
 export { runBallotBenchmark, timingStats, type BenchmarkOptions, type BenchmarkResult, type TimingStats } from './benchmark.js'
 export { createUseAsync, type AsyncState, type ReactHooks } from './use-async.js'
 export { electronicVotersRefusal } from './electronic-voters.js'
+export {
+  AUDIT_CODE_ALPHABET,
+  AUDIT_CODE_LENGTH,
+  newAuditCode,
+  normalizeAuditCode,
+  formatAuditCode,
+  parseAuditedBallot,
+  type AuditedBallot,
+  type AuditedBallotInput,
+} from './audited-ballot.js'
 export { DEFAULT_QUORUM, QUORUM_PRESETS, parseQuorum, quorumLabel, quorumRequired, quorumState, sameQuorum } from './quorum.js'
 export {
   KEY_FILE_FORMAT,

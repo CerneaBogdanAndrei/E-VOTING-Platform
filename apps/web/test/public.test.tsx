@@ -1,7 +1,7 @@
 // Paginile publice, pe serverul integrat: lista scrutinelor, căutarea pe board, auditul Benaloh,
 // verificatorul public și procesul-verbal.
 
-import { cleanup, screen, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { encryptBallot, generateCredential } from '@evoting/crypto'
 import { api, electionParams } from '../src/api'
@@ -111,6 +111,25 @@ describe('auditul Benaloh', () => {
       expect(partial.className).toContain('alert-warn')
       expect(partial.textContent).not.toContain('NU a criptat')
     }
+  })
+
+  it('cu codul afișat de aplicație: buletinul publicat se ia de pe server și se verifică; un cod necunoscut e raportat', async () => {
+    const e = await demoElection('open')
+    const cred = generateCredential()
+    const { ballot, secrets } = encryptBallot(electionParams(e), 2, cred.secretKey, cred.publicKey)
+    const published = await api.publishAuditedBallot(e.id, { ciphertexts: ballot.ciphertexts, secrets })
+    const { user } = renderAt(`/scrutin/${e.id}?tab=audit`)
+    const field = await screen.findByLabelText('Codul de audit afișat de aplicație')
+    await user.type(field, `${published.code.slice(0, 4).toLowerCase()}-${published.code.slice(4)}`)
+    await user.click(screen.getByRole('button', { name: 'Caută și verifică' }))
+    const ok = await screen.findByRole('alert')
+    expect(ok.className).toContain('alert-ok')
+    expect(ok.textContent).toContain(`${published.code.slice(0, 4)}-${published.code.slice(4)}`)
+
+    await user.clear(field)
+    await user.type(field, 'ZZZZ-ZZZZ')
+    await user.click(screen.getByRole('button', { name: 'Caută și verifică' }))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Nu există un buletin auditat'))
   })
 })
 

@@ -5,6 +5,8 @@ import { authMessage, genesisHash, normalizeTrackingCode, verifySignature } from
 import { ApiError, type ApiClient, type CommissionMember } from '../contract/index.js'
 import { base64ToBytes, mrzFromDg1 } from '../identity/dg1.js'
 import { parseMrz } from '../identity/mrz.js'
+import { newAuditCode, normalizeAuditCode, parseAuditedBallot } from '../audited-ballot.js'
+import { contestSizes } from '../contests.js'
 import { DEMO_ADMIN_TOKEN, ROOT_ADMIN } from './contract-helpers.js'
 import { clone, randomToken } from './random.js'
 import {
@@ -102,6 +104,14 @@ export function createMockClient(ctx: MockContext, run: Run, { openEnrollment = 
         const s = ctx.get(id)
         if (!s.result) throw new ApiError(404, 'Rezultatul nu a fost publicat încă')
         return clone(s.result)
+      }),
+    getAuditedBallot: (id, code) =>
+      run(() => {
+        const s = ctx.get(id)
+        const normalized = normalizeAuditCode(code)
+        const found = normalized ? s.audited.find((a) => a.code === normalized) : undefined
+        if (!found) throw new ApiError(404, 'Nu există un buletin auditat cu acest cod')
+        return clone(found)
       }),
     getAuditBundle: (id) =>
       run(() => {
@@ -275,6 +285,17 @@ export function createMockClient(ctx: MockContext, run: Run, { openEnrollment = 
         const entry = cast(ctx, ctx.get(id), ballot)
         ctx.sessions.delete(sessionToken)
         return { seq: entry.seq, trackingCode: entry.hash, ballotHash: entry.ballotHash, receivedAt: entry.receivedAt }
+      }),
+    publishAuditedBallot: (id, input) =>
+      run(() => {
+        const s = ctx.get(id)
+        if (s.data.status !== 'open' || !s.data.publicKey) throw new ApiError(409, 'Buletinele se auditează doar cât votul e deschis')
+        const parsed = parseAuditedBallot(input, s.data.candidates.length, contestSizes(s.data).length)
+        let code = newAuditCode()
+        while (s.audited.some((a) => a.code === code)) code = newAuditCode()
+        const audited = { ...parsed, code, electionId: id, createdAt: new Date().toISOString() }
+        s.audited.push(audited)
+        return clone(audited)
       }),
   }
 }

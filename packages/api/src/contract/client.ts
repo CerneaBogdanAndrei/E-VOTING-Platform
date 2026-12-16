@@ -3,6 +3,7 @@
 
 import type { Ballot, BoardEntry, DkgComplaint, DkgDealing, PartialDecryption, TrusteePublicKey } from '@evoting/crypto'
 import type { AdminIdentity, CommissionMember, CreateMemberInput, CreatedMember } from './admin.js'
+import type { AuditedBallot, AuditedBallotInput } from '../audited-ballot.js'
 import type { AuditBundleResponse, AuditLogEntry, BoardHead, BoardPage, ElectionResult, TallyInfo } from './board.js'
 import type {
   CreateElectionInput,
@@ -33,6 +34,8 @@ export interface ApiClient {
   /** 404 până la publicarea rezultatului. */
   getResult(id: string): Promise<ElectionResult>
   getAuditBundle(id: string): Promise<AuditBundleResponse>
+  /** Un buletin auditat (Benaloh), după codul lui scurt; 404 dacă nu există. */
+  getAuditedBallot(id: string, code: string): Promise<AuditedBallot>
 
   // comisia (cer token de comisie; rolul `observator` doar citește)
   createElection(input: CreateElectionInput): Promise<CreatedElection>
@@ -76,4 +79,6 @@ export interface ApiClient {
   authChallenge(id: string, credentialPubkey: string): Promise<AuthChallenge>
   authVerify(challengeId: string, signature: string): Promise<AuthSession>
   castBallot(id: string, ballot: Ballot, sessionToken: string): Promise<BallotReceipt>
+  /** Publică un buletin auditat (cu r-urile), ca să fie verificat pe alt dispozitiv; întoarce codul lui scurt. */
+  publishAuditedBallot(id: string, input: AuditedBallotInput): Promise<AuditedBallot>
 }

@@ -5,6 +5,7 @@ import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Q
 import type { AdminIdentity } from '@evoting/api'
 import { Admin, AdminGuard, CommissionGuard, adminActor } from '../admin/admin.guard.js'
 import { AuditService } from '../audit/audit.service.js'
+import { AuditedBallotsService } from '../audited/audited.service.js'
 import { BallotsService } from '../ballots/ballots.service.js'
 import { bearer } from '../common/security.js'
 import { Sensitive } from '../common/throttle.js'
@@ -35,6 +36,7 @@ export class ElectionsController {
     private readonly ballots: BallotsService,
     private readonly tally: TallyService,
     private readonly audit: AuditService,
+    private readonly audited: AuditedBallotsService,
   ) {}
 
   // ───────────── public ─────────────
@@ -240,6 +242,18 @@ export class ElectionsController {
   @Sensitive()
   registerNfc(@Param('id') id: string, @Body() body: unknown) {
     return this.registration.registerNfc(id, body)
+  }
+
+  /** Benaloh: buletinul auditat, cu r-urile, publicat sub un cod scurt (pentru verificarea pe alt dispozitiv). */
+  @Post(':id/audited-ballots')
+  @Sensitive()
+  publishAuditedBallot(@Param('id') id: string, @Body() body: unknown) {
+    return this.audited.publish(id, body)
+  }
+
+  @Get(':id/audited-ballots/:code')
+  auditedBallot(@Param('id') id: string, @Param('code') code: string) {
+    return this.audited.get(id, code)
   }
 
   @Post(':id/ballots')

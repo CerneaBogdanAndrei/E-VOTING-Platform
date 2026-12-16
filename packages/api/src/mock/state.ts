@@ -23,6 +23,7 @@ import {
   type Registration,
   type TrusteeToken,
 } from './contract-helpers.js'
+import type { AuditedBallot } from '../audited-ballot.js'
 import { buildBallot, contestsInput } from '../contests.js'
 import { DEFAULT_QUORUM, parseQuorum } from '../quorum.js'
 import { parseThreshold } from '../threshold.js'
@@ -46,6 +47,8 @@ export interface ElectionState {
   audit: AuditLogEntry[]
   /** Lanțul jurnalului (protocolul 2), calculat ca trigger-ul din baza serverului real. */
   auditChain: AuditChainEntry[]
+  /** Buletinele auditate (Benaloh), publicate pentru verificarea pe alt dispozitiv. */
+  audited: AuditedBallot[]
   /** Doar în mock: CNP-uri eligibile în clar, pentru uneltele de test. */
   testCnps: string[]
 }
@@ -256,6 +259,7 @@ export function createMockContext(): MockContext {
         result: null,
         audit: [],
         auditChain: [],
+        audited: [],
         testCnps: [],
       }
       const tokens = state.data.trustees.map((t) => {

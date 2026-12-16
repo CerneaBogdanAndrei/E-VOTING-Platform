@@ -58,6 +58,7 @@ export function createHttpClient(baseUrl: string, options: HttpClientOptions = {
     getTally: (id) => request('GET', `${e(id)}/tally`),
     getResult: (id) => request('GET', `${e(id)}/result`),
     getAuditBundle: (id) => request('GET', `${e(id)}/audit-bundle`),
+    getAuditedBallot: (id, code) => request('GET', `${e(id)}/audited-ballots/${encodeURIComponent(code)}`),
 
     createElection: (input) => request('POST', '/elections', { body: input, token: admin() }),
     updateElection: (id, input) => request('PATCH', e(id), { body: input, token: admin() }),
@@ -85,5 +86,6 @@ export function createHttpClient(baseUrl: string, options: HttpClientOptions = {
     authChallenge: (id, credentialPubkey) => request('POST', '/auth/challenge', { body: { electionId: id, credentialPubkey } }),
     authVerify: (challengeId, signature) => request('POST', '/auth/verify', { body: { challengeId, signature } }),
     castBallot: (id, ballot, sessionToken) => request('POST', `${e(id)}/ballots`, { body: ballot, token: sessionToken }),
+    publishAuditedBallot: (id, input) => request('POST', `${e(id)}/audited-ballots`, { body: input }),
   }
 }

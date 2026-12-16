@@ -1,16 +1,16 @@
-// Integritatea de la închidere, pe PostgreSQL real: marca de timp RFC 3161 pe registru (cu o autoritate de timp de
-// test, pornită aici), reîncercată când autoritatea nu răspunde, și jurnalul de audit append-only, cu lanț de hash-uri
-// calculat de baza de date.
+// Integritatea și verificabilitatea, pe PostgreSQL real: marca de timp RFC 3161 pe registru (cu o autoritate de timp
+// de test, pornită aici), reîncercată când autoritatea nu răspunde, jurnalul de audit append-only, cu lanț de hash-uri
+// calculat de baza de date, și buletinele auditate (Benaloh) verificate după cod pe alt dispozitiv.
 
 import assert from 'node:assert/strict'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { after, before, describe, it } from 'node:test'
-import { generateCnp, prepareBallot, submitAllTrusteeKeys, submitBallot, type ApiClient } from '@evoting/api'
+import { electionParams, generateCnp, prepareBallot, submitAllTrusteeKeys, submitBallot, type ApiClient } from '@evoting/api'
 import { createTimestampVerifier } from '@evoting/api/timestamp'
 import { createTestTsa, type TestTsa } from '@evoting/api/timestamp/test-tsa'
-import { checkAuditChain, generateCredential, verifyElection } from '@evoting/crypto'
-import { databaseAvailable, electionInput, resetDatabase, sql, startServer, type TestServer } from './helpers.js'
+import { auditBallot, checkAuditChain, encryptBallot, generateCredential, verifyElection } from '@evoting/crypto'
+import { databaseAvailable, electionInput, rejects, resetDatabase, sql, startServer, type TestServer } from './helpers.js'
 
 const available = await databaseAvailable()
 
@@ -134,5 +134,34 @@ describe('backend: marca de timp pe registru și jurnalul cu lanț', { skip: !av
     } finally {
       await off.close()
     }
+  })
+
+  it('buletinele auditate: publicate doar cu votul deschis, găsite după cod (fără identitate), verificate; o minciună rămâne vizibilă', async () => {
+    const { election, trusteeTokens } = await s.api.createElection(electionInput({ title: 'Audit Benaloh' }))
+    await submitAllTrusteeKeys(s.api, election.id, trusteeTokens)
+    const cnp = generateCnp(Math.random)
+    await s.api.importEligible(election.id, cnp)
+    const audit = (e: typeof election) => encryptBallot(electionParams(e), 1, generateCredential().secretKey, generateCredential().publicKey)
+    const opened = await s.api.openElection(election.id)
+    const honest = audit(opened)
+    const published = await s.anonymous.publishAuditedBallot(election.id, { ciphertexts: honest.ballot.ciphertexts, secrets: honest.secrets })
+    assert.match(published.code, /^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{8}$/)
+    const found = await s.anonymous.getAuditedBallot(election.id, `${published.code.slice(0, 4)}-${published.code.slice(4).toLowerCase()}`)
+    assert.equal(auditBallot(electionParams(opened), found.ciphertexts, found.secrets).ok, true)
+    // în bază: doar criptotextele și r-urile, fără credential sau identitate
+    const row = await sql('SELECT * FROM audited_ballots WHERE code = $1', [published.code])
+    assert.deepEqual(Object.keys(row.rows[0]).sort(), ['ciphertexts', 'code', 'created_at', 'election_id', 'secrets'])
+    // aplicația declară altă opțiune decât a criptat: serverul nu o corectează, verificarea o prinde
+    const lie = await s.anonymous.publishAuditedBallot(election.id, { ciphertexts: honest.ballot.ciphertexts, secrets: { ...honest.secrets, choice: 0 } })
+    const fetched = await s.anonymous.getAuditedBallot(election.id, lie.code)
+    assert.equal(auditBallot(electionParams(opened), fetched.ciphertexts, fetched.secrets).ok, false)
+    await assert.rejects(s.anonymous.getAuditedBallot(election.id, 'ZZZZZZZZ'), rejects(404))
+    await assert.rejects(s.anonymous.getAuditedBallot(election.id, 'scurt'), rejects(400))
+    await assert.rejects(s.anonymous.publishAuditedBallot(election.id, { ciphertexts: [], secrets: { choice: 0, randomness: [] } }), rejects(400))
+    await s.api.closeElection(election.id)
+    await assert.rejects(
+      s.anonymous.publishAuditedBallot(election.id, { ciphertexts: honest.ballot.ciphertexts, secrets: honest.secrets }),
+      rejects(409, /deschis/),
+    )
   })
 })
