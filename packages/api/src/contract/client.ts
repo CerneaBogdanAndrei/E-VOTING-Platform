@@ -56,6 +56,11 @@ export interface ApiClient {
   closeElection(id: string): Promise<Election>
   /** Scrutin deschis sau închis (înainte de rezultat): devine `cancelled`, cu motivul dat; nu se mai votează și nu se numără. */
   cancelElection(id: string, reason: string): Promise<Election>
+  /**
+   * GDPR: după rezultat (sau anulare) și perioada de contestații, șterge definitiv lista de eligibili și legătura
+   * persoană–credential; registrul rămâne verificabil. `confirm` repetă ID-ul scrutinului. Doar rolul `comisie`.
+   */
+  purgeIdentityData(id: string, confirm: string): Promise<Election>
   getAuditLog(id: string): Promise<AuditLogEntry[]>
   /** Cine e autentificat; 401 dacă token-ul e greșit. */
   checkAdmin(): Promise<AdminIdentity>

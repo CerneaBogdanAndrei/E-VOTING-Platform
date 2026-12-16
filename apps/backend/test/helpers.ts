@@ -87,6 +87,8 @@ export async function startServer(overrides: Partial<AppConfig> = {}): Promise<T
     ballotWorkers: 0,
     // fără autoritate de timp, ca testele să nu depindă de internet; testele mărcii pornesc una de test
     tsaUrl: null,
+    // testele șterg datele de identitate imediat după rezultat
+    purgeAfterHours: 0,
     ...overrides,
   }
   const app = await createApp(config, { logger: false })

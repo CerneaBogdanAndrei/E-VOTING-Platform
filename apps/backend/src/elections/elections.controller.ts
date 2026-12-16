@@ -176,6 +176,14 @@ export class ElectionsController {
     return this.commission.close(id, adminActor(admin))
   }
 
+  /** GDPR: ștergerea datelor de identitate după perioada de contestații; corpul { confirm: ID-ul scrutinului }. */
+  @Post(':id/purge')
+  @HttpCode(200)
+  @UseGuards(CommissionGuard)
+  purge(@Param('id') id: string, @Body() body: unknown, @Admin() admin: AdminIdentity) {
+    return this.commission.purge(id, body, admin)
+  }
+
   /** Anularea, cu motivul în corp: { reason }. */
   @Post(':id/cancel')
   @HttpCode(200)

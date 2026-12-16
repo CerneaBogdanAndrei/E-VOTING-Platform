@@ -19,6 +19,8 @@ export interface ElectionRow {
   threshold: number | null
   registrar_pubkey: string | null
   protocol_version: number
+  purged_at: Date | null
+  published_at: Date | null
   aggregate: TallyInfo['aggregate']
   eligible: string
   registered: string
@@ -95,8 +97,10 @@ export interface ResultRow {
 /** Scrutinul cu statisticile lui, calculate în aceeași interogare. */
 export const ELECTION_SELECT = `
   SELECT e.id, e.title, e.status, e.opens_at, e.closes_at, e.public_key, e.require_nfc, e.aggregate,
-    e.quorum_numerator, e.quorum_denominator, e.cancelled_at, e.cancel_reason, e.allow_revote, e.threshold, e.registrar_pubkey, e.protocol_version,
-    (SELECT count(*) FROM eligible_voters v WHERE v.election_id = e.id) AS eligible,
+    e.quorum_numerator, e.quorum_denominator, e.cancelled_at, e.cancel_reason, e.allow_revote, e.threshold, e.registrar_pubkey, e.protocol_version, e.purged_at,
+    (SELECT published_at FROM results r WHERE r.election_id = e.id) AS published_at,
+    -- după ștergerea datelor de identitate, numărul eligibililor de dinainte (participarea și cvorumul rămân)
+    coalesce(e.purged_eligible, (SELECT count(*) FROM eligible_voters v WHERE v.election_id = e.id)) AS eligible,
     (SELECT count(*) FROM registrations r WHERE r.election_id = e.id) AS registered,
     (SELECT count(*) FROM ballots b WHERE b.election_id = e.id) AS ballots,
     (SELECT count(DISTINCT b.credential_pubkey) FROM ballots b WHERE b.election_id = e.id) AS voters

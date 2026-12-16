@@ -290,7 +290,7 @@ export function trusteeForToken(s: ElectionState, token: string) {
 
 export function addEligible(ctx: MockContext, s: ElectionState, cnps: string[]) {
   for (const cnp of cnps) {
-    const h = ctx.hmac(cnp)
+    const h = ctx.hmac(s, cnp)
     if (!s.eligible.has(h)) {
       s.eligible.add(h)
       s.testCnps.push(cnp)
@@ -304,7 +304,7 @@ export function importCsv(ctx: MockContext, s: ElectionState, csv: string): Elig
   const { valid, invalid } = parseCnpList(csv)
   const result: EligibleImportResult = { imported: 0, duplicates: 0, invalid }
   for (const value of valid) {
-    const h = ctx.hmac(value)
+    const h = ctx.hmac(s, value)
     if (s.eligible.has(h)) {
       result.duplicates++
       continue
@@ -323,7 +323,7 @@ export function removeCsv(ctx: MockContext, s: ElectionState, csv: string): Elig
   const { valid, invalid } = parseCnpList(csv)
   const result: EligibleRemoveResult = { removed: 0, registrationsRemoved: 0, notFound: 0, voted: 0, invalid }
   for (const cnp of new Set(valid)) {
-    const h = ctx.hmac(cnp)
+    const h = ctx.hmac(s, cnp)
     const credential = s.registeredHmacs.get(h)
     if (credential && s.board.some((e) => e.credentialPubkey === credential)) {
       result.voted++
@@ -345,17 +345,36 @@ export function removeCsv(ctx: MockContext, s: ElectionState, csv: string): Elig
   return result
 }
 
+/**
+ * GDPR, ca la serverul real: după rezultat sau anulare, lista de eligibili și legătura persoană–credential se șterg
+ * definitiv; registrul și tot ce se verifică public rămân. Serverul integrat nu are perioadă de contestații.
+ */
+export function purgeIdentity(ctx: MockContext, s: ElectionState) {
+  if (s.data.purgedAt) throw new ApiError(409, 'Datele de identitate ale scrutinului au fost deja șterse')
+  if (s.data.status !== 'tallied' && s.data.status !== 'cancelled')
+    throw new ApiError(409, 'Datele de identitate se șterg doar după rezultat (sau după anulare)')
+  const result = { eligibleDeleted: s.eligible.size, registrationsUnlinked: s.registeredHmacs.size }
+  s.purgedEligible = s.eligible.size
+  s.eligible.clear()
+  s.registeredHmacs.clear()
+  s.testCnps = []
+  s.data.purgedAt = new Date().toISOString()
+  ctx.log(s, 'comisie', 'election.purge', result)
+}
+
 /** Cine a votat electronic, ca la serverul real: doar după închiderea votului electronic; în jurnal, doar numerele. */
 export function electronicVotersCsv(ctx: MockContext, s: ElectionState, csv: string): ElectronicVotersResult {
   const refusal = electronicVotersRefusal(s.data.status)
   if (refusal) throw new ApiError(409, refusal)
+  if (s.data.purgedAt)
+    throw new ApiError(409, 'Datele de identitate ale scrutinului au fost șterse după perioada de contestații: lista nu mai poate fi verificată')
   const { rows, invalid } = parseCnpRows(csv)
   const voters = new Set(s.board.map((e) => e.credentialPubkey))
   const votedHmacs = new Set<string>()
   const checked = new Set<string>()
   const votedLines: number[] = []
   for (const { line, cnp } of rows) {
-    const h = ctx.hmac(cnp)
+    const h = ctx.hmac(s, cnp)
     checked.add(h)
     const credential = s.registeredHmacs.get(h)
     if (credential && voters.has(credential)) {
@@ -377,7 +396,7 @@ export function register(ctx: MockContext, s: ElectionState, cnp: string, creden
   if (s.data.requireNfc && method !== 'nfc') throw new ApiError(403, 'Acest scrutin acceptă doar înregistrarea cu cartea electronică (NFC)')
   if (!isValidCnp(cnp)) throw new ApiError(400, 'CNP invalid')
   if (!isCredentialPubkey(credentialPubkey)) throw new ApiError(400, 'Cheia de credential nu e o cheie Ed25519 validă')
-  const h = ctx.hmac(cnp)
+  const h = ctx.hmac(s, cnp)
   if (!s.eligible.has(h)) throw new ApiError(403, 'CNP-ul nu figurează în lista alegătorilor eligibili')
   if (s.registrations.has(credentialPubkey)) throw new ApiError(409, 'Credentialul este deja folosit')
   const trustLevel: TrustLevel = method === 'nfc' ? 'criptografic' : 'optic'
@@ -409,14 +428,14 @@ export function register(ctx: MockContext, s: ElectionState, cnp: string, creden
 export function enrollOnRegistration(ctx: MockContext, s: ElectionState, cnp: string) {
   if (s.data.status !== 'draft' && s.data.status !== 'open') return
   if (!isValidCnp(cnp)) return
-  const h = ctx.hmac(cnp)
+  const h = ctx.hmac(s, cnp)
   if (s.eligible.has(h)) return
   s.eligible.add(h)
   ctx.log(s, 'server', 'eligible.enroll', { imported: 1 })
 }
 
 /** Un CNP eligibil, încă neînregistrat, sau null. */
-export const freshCnp = (ctx: MockContext, s: ElectionState) => s.testCnps.find((cnp) => !s.registeredHmacs.has(ctx.hmac(cnp))) ?? null
+export const freshCnp = (ctx: MockContext, s: ElectionState) => s.testCnps.find((cnp) => !s.registeredHmacs.has(ctx.hmac(s, cnp))) ?? null
 
 // ───────────── votul ─────────────
 
@@ -449,7 +468,7 @@ export function voteRandomly(ctx: MockContext, s: ElectionState, count: number, 
   const election = ctx.snapshot(s)
   for (const cnp of s.testCnps) {
     if (done >= count) break
-    if (s.registeredHmacs.has(ctx.hmac(cnp))) continue
+    if (s.registeredHmacs.has(ctx.hmac(s, cnp))) continue
     const cred = generateCredential()
     register(ctx, s, cnp, cred.publicKey, s.data.requireNfc || ctx.rand() < 0.35 ? 'nfc' : 'ocr')
     const { ballot } = prepareBallot(election, cred, randomChoice(ctx.rand, election, weights))

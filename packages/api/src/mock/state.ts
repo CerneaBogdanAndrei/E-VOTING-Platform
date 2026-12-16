@@ -4,7 +4,7 @@
 
 import {
   appendAuditEntry,
-  cnpHmac,
+  cnpFingerprint,
   generateCredential,
   type AuditChainEntry,
   type BoardEntry,
@@ -49,6 +49,8 @@ export interface ElectionState {
   auditChain: AuditChainEntry[]
   /** Buletinele auditate (Benaloh), publicate pentru verificarea pe alt dispozitiv. */
   audited: AuditedBallot[]
+  /** Câți eligibili erau înainte de ștergerea datelor de identitate (GDPR); lipsă până atunci. */
+  purgedEligible?: number
   /** Doar în mock: CNP-uri eligibile în clar, pentru uneltele de test. */
   testCnps: string[]
 }
@@ -79,7 +81,8 @@ export interface MockContext {
   /** Cheia autorității de înregistrare a simulatorului (pe serverul real, REGISTRAR_SECRET_KEY). */
   registrar: CredentialKeyPair
   rand: () => number
-  hmac(cnp: string): string
+  /** Amprenta CNP-ului la scrutinul dat: pseudonimul per scrutin la protocolul 2, HMAC(k, CNP) la cel vechi. */
+  hmac(s: ElectionState, cnp: string): string
   get(id: string): ElectionState
   snapshot(s: ElectionState): Election
   log(s: ElectionState, actor: string, action: string, payload?: unknown): void
@@ -149,7 +152,7 @@ export function createMockContext(): MockContext {
       registrar = value
     },
     rand: mulberry32(2026),
-    hmac: (cnp) => cnpHmac(hmacKey, cnp),
+    hmac: (s, cnp) => cnpFingerprint(hmacKey, { id: s.data.id, protocolVersion: s.data.protocolVersion }, cnp),
     dump() {
       return clone({
         version: SAVED_STATE_VERSION,
@@ -199,8 +202,11 @@ export function createMockContext(): MockContext {
     snapshot(s) {
       return clone({
         ...s.data,
+        // serverul integrat nu are perioadă de contestații: datele se pot șterge imediat după rezultat sau anulare
+        purgeAvailableAt:
+          s.data.status === 'tallied' ? (s.result?.publishedAt ?? null) : s.data.status === 'cancelled' ? (s.data.cancellation?.at ?? null) : null,
         stats: {
-          eligible: s.eligible.size,
+          eligible: s.purgedEligible ?? s.eligible.size,
           registered: s.registrations.size,
           ballots: s.board.length,
           voters: new Set(s.board.map((e) => e.credentialPubkey)).size,
@@ -234,6 +240,8 @@ export function createMockContext(): MockContext {
           threshold: parseThreshold(input.threshold, input.trustees.length),
           registrarPublicKey: registrar.publicKey,
           protocolVersion: 2,
+          purgedAt: null,
+          purgeAvailableAt: null,
           contests: ballot.contests,
           candidates: ballot.candidates,
           trustees: input.trustees.map((t, i) => ({

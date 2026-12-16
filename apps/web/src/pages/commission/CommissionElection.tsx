@@ -15,6 +15,7 @@ import { AuditLog } from './parts/AuditLog'
 import { BoardHead } from './parts/BoardHead'
 import { EligibleImport } from './parts/EligibleImport'
 import { ElectronicVoters } from './parts/ElectronicVoters'
+import { IdentityPurge } from './parts/IdentityPurge'
 import { DemoToolsPanel } from './parts/DemoToolsPanel'
 import { Steps } from './parts/Steps'
 import { TrusteeTokens } from './parts/TrusteeTokens'
@@ -305,7 +306,9 @@ export function CommissionElection() {
 
       {(e.status === 'draft' || e.status === 'open') && editable && <EligibleImport election={e} onImported={election.reload} />}
 
-      {(e.status === 'closed' || e.status === 'tallied') && editable && <ElectronicVoters election={e} />}
+      {(e.status === 'closed' || e.status === 'tallied') && editable && !e.purgedAt && <ElectronicVoters election={e} />}
+
+      {(e.status === 'tallied' || e.status === 'cancelled') && editable && <IdentityPurge election={e} onPurged={election.reload} />}
 
       {e.status !== 'draft' && <BoardHead election={e} />}
 

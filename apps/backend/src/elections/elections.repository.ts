@@ -1,7 +1,9 @@
 // Citirile din baza de date pentru scrutine (rutele publice) și blocarea rândului
 // unui scrutin în tranzacții. Scrierile sunt în serviciile fiecărui modul.
 
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
+import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common'
+import { CONFIG, type AppConfig } from '../config.js'
+import { purgeAvailableAt } from './purge.js'
 import type { AuditBundleResponse, BoardEntry, BoardHead, BoardPage, Contest, Election, ElectionResult, PublicRegistration, TallyInfo } from '@evoting/api'
 import { genesisHash, normalizeTrackingCode, type ElectionParams } from '@evoting/crypto'
 import { Database, type Queryable } from '../db/database.service.js'
@@ -41,6 +43,7 @@ export interface LockedElection {
   threshold: number | null
   registrar_pubkey: string | null
   protocol_version: number
+  purged_at: Date | null
   aggregate: TallyInfo['aggregate']
 }
 
@@ -70,7 +73,10 @@ const TRUSTEES_SQL = `SELECT t.id, t.election_id, t.name, t.public_key_share, t.
 
 @Injectable()
 export class ElectionsRepository {
-  constructor(private readonly db: Database) {}
+  constructor(
+    private readonly db: Database,
+    @Inject(CONFIG) private readonly config: AppConfig,
+  ) {}
 
   /** Completează rândurile cu candidații și trustees, în două interogări pentru toate scrutinele. */
   private async hydrate(rows: ElectionRow[], client: Queryable = this.db): Promise<Election[]> {
@@ -111,6 +117,8 @@ export class ElectionsRepository {
       threshold: r.threshold,
       registrarPublicKey: r.registrar_pubkey,
       protocolVersion: r.protocol_version,
+      purgedAt: r.purged_at?.toISOString() ?? null,
+      purgeAvailableAt: purgeAvailableAt(r, this.config.purgeAfterHours)?.toISOString() ?? null,
       contests: contests.rows.filter((c) => c.election_id === r.id).map(({ id, title, position }) => ({ id, title, position })),
       candidates: candidates.rows.filter((c) => c.election_id === r.id).map(toCandidate),
       trustees: trustees.rows
@@ -154,7 +162,7 @@ export class ElectionsRepository {
    */
   async lock(client: Queryable, id: string, mode: 'update' | 'share' = 'update'): Promise<LockedElection> {
     const { rows } = await client.query<LockedElection>(
-      `SELECT status, opens_at, closes_at, public_key, require_nfc, allow_revote, threshold, registrar_pubkey, protocol_version, aggregate
+      `SELECT status, opens_at, closes_at, public_key, require_nfc, allow_revote, threshold, registrar_pubkey, protocol_version, purged_at, aggregate
        FROM elections WHERE id = $1 FOR ${mode === 'share' ? 'SHARE' : 'UPDATE'}`,
       [id],
     )

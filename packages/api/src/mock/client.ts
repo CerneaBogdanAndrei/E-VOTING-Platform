@@ -19,6 +19,7 @@ import {
   importCsv,
   removeCsv,
   electronicVotersCsv,
+  purgeIdentity,
   openElection,
   register,
   submitDealing,
@@ -168,6 +169,13 @@ export function createMockClient(ctx: MockContext, run: Run, { openEnrollment = 
       run(() => {
         const s = ctx.get(id)
         cancelElection(ctx, s, reason)
+        return ctx.snapshot(s)
+      }),
+    purgeIdentityData: (id, confirm) =>
+      run(() => {
+        const s = ctx.get(id)
+        if (confirm !== id) throw new ApiError(400, 'Ca să confirmi ștergerea definitivă, scrie ID-ul scrutinului')
+        purgeIdentity(ctx, s)
         return ctx.snapshot(s)
       }),
     getAuditLog: (id) => run(() => clone(ctx.get(id).audit)),

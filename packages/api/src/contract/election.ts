@@ -102,6 +102,10 @@ export interface Election {
    * diferit la fiecare scrutin, jurnalul de audit cu lanț de hash-uri și marca de timp la închidere.
    */
   protocolVersion: number
+  /** Când au fost șterse datele de identitate (lista de eligibili, legătura persoană–credential); null dacă nu încă. */
+  purgedAt: string | null
+  /** De când se pot șterge (după rezultat sau anulare, plus perioada de contestații); null cât timp scrutinul nu s-a încheiat. */
+  purgeAvailableAt: string | null
   /** Scrutinele de pe buletin, în ordine (cel puțin unul). */
   contests: Contest[]
   candidates: Candidate[]

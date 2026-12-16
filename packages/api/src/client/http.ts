@@ -69,6 +69,7 @@ export function createHttpClient(baseUrl: string, options: HttpClientOptions = {
     openElection: (id) => request('POST', `${e(id)}/open`, { token: admin() }),
     closeElection: (id) => request('POST', `${e(id)}/close`, { token: admin() }),
     cancelElection: (id, reason) => request('POST', `${e(id)}/cancel`, { token: admin(), body: { reason } }),
+    purgeIdentityData: (id, confirm) => request('POST', `${e(id)}/purge`, { token: admin(), body: { confirm } }),
     getAuditLog: (id) => request('GET', `${e(id)}/audit-log`, { token: admin() }),
     checkAdmin: () => request('GET', '/admin/check', { token: admin() }),
     listMembers: () => request('GET', '/admin/members', { token: admin() }),
