@@ -18,6 +18,11 @@ export interface AppConfig {
   sessionSecret: string
   /** Certificatele CSCA de încredere pentru Passive Authentication. */
   cscaDir: string | null
+  /**
+   * Se acceptă CSCA-ul de test (cipurile simulate)? Mereu în dezvoltare; în producție doar cu ALLOW_TEST_PKI=true,
+   * pus explicit (docker-compose.dev.yml), altfel serverul refuză să pornească dacă îl găsește în CSCA_DIR.
+   */
+  allowTestPki: boolean
   port: number
   corsOrigins: string[] | true
   rateLimit: boolean
@@ -94,6 +99,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       ...(!env.CORS_ORIGINS ? ['CORS_ORIGINS (adresele site-ului, despărțite prin virgulă)'] : []),
     ]
     if (unsafe.length) throw new Error(`În producție (NODE_ENV=production) sunt obligatorii: ${unsafe.join(', ')}`)
+    // cipurile de test (cu cheia Document Signer-ului știută de oricine are volumul) nu au ce căuta în producție
+    if (env.GENERATE_TEST_PKI === 'true' && env.ALLOW_TEST_PKI !== 'true') {
+      throw new Error(
+        'În producție, GENERATE_TEST_PKI=true ar face serverul să accepte cipuri simulate. Pentru un demo, pune explicit și ALLOW_TEST_PKI=true (docker-compose.dev.yml).',
+      )
+    }
   }
   return {
     databaseUrl: env.DATABASE_URL!,
@@ -101,6 +112,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     adminToken,
     sessionSecret: env.SESSION_SECRET || randomBytes(32).toString('hex'),
     cscaDir: env.CSCA_DIR || null,
+    allowTestPki: !production || env.ALLOW_TEST_PKI === 'true',
     port: Number(env.PORT || 3000),
     corsOrigins: env.CORS_ORIGINS ? env.CORS_ORIGINS.split(',').map((s) => s.trim()) : true,
     rateLimit: env.RATE_LIMIT !== 'off',

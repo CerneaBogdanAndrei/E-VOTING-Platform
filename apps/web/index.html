@@ -9,16 +9,8 @@
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#272727" media="(prefers-color-scheme: dark)" />
     <title>Vot verificabil</title>
-    <script>
-      // tema aleasă (src/lib/theme.ts), pusă înainte de prima afișare, ca pagina să nu clipească
-      try {
-        var t = localStorage.getItem('evoting.tema')
-        var dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
-        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-      } catch (e) {
-        document.documentElement.dataset.theme = 'light'
-      }
-    </script>
+    <!-- tema aleasă, înainte de prima afișare (public/tema.js; fără script în pagină, din cauza CSP) -->
+    <script src="/tema.js"></script>
   </head>
   <body>
     <div id="root"></div>

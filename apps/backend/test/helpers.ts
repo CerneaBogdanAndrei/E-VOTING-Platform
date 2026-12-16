@@ -73,6 +73,7 @@ export async function startServer(overrides: Partial<AppConfig> = {}): Promise<T
     adminToken: ADMIN_TOKEN,
     sessionSecret: randomBytes(32).toString('hex'),
     cscaDir: dir,
+    allowTestPki: true,
     port: 0,
     corsOrigins: true,
     rateLimit: false,

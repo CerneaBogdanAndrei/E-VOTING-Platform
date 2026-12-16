@@ -9,7 +9,7 @@ export default mergeConfig(
   defineConfig({
     test: {
       environment: 'jsdom',
-      include: ['test/**/*.test.tsx'],
+      include: ['test/**/*.test.{ts,tsx}'],
       setupFiles: ['test/setup.ts'],
       // fără server: chiar dacă există un .env local cu VITE_API_URL, testele folosesc backend-ul simulat
       env: { VITE_API_URL: '' },

@@ -1,0 +1,43 @@
+# Dezvoltare și demo, peste docker-compose.yml (care e configurat ca în producție):
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+#
+# Ce adaugă:
+#   - porturile directe, pe lângă Caddy: site-ul pe http://localhost:8080, urna (API) pe http://localhost:3000
+#     (înregistrarea rămâne la autoritate, prin https://localhost/api);
+#   - PKI-ul de test: serverul îl generează în volumul `pki`, iar cipurile simulate trec Passive Authentication.
+#     În producție (NODE_ENV=production) asta cere ALLOW_TEST_PKI=true pus explicit, ca aici; fără el serverul
+#     refuză să pornească (apps/backend/src/config.ts și nfc/passive-auth.service.ts).
+# Nu folosi acest fișier pentru alegeri reale.
+
+services:
+  backend:
+    environment:
+      GENERATE_TEST_PKI: 'true'
+      ALLOW_TEST_PKI: 'true'
+      PKI_DIR: /pki
+      CSCA_DIR: /pki/csca
+      CORS_ORIGINS: https://localhost,http://localhost:8080
+    volumes:
+      - pki:/pki
+    ports:
+      - '3000:3000'
+
+  # autoritatea de înregistrare verifică cipurile, deci citește CSCA-ul de test din volumul generat de urnă
+  registrar:
+    environment:
+      ALLOW_TEST_PKI: 'true'
+      CSCA_DIR: /pki/csca
+      CORS_ORIGINS: https://localhost,http://localhost:8080
+
+    volumes:
+      - pki:/pki:ro
+
+  web:
+    environment:
+      # site-ul de pe :8080 cheamă API-ul de la https://localhost/api (alt origin decât el)
+      CSP_CONNECT_SRC: https://localhost
+    ports:
+      - '8080:80'
+
+volumes:
+  pki:
