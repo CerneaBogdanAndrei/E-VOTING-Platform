@@ -16,6 +16,7 @@ on:
       - apps/mobile/**
       - packages/**
       - .github/workflows/android-emulator.yml
+      - .github/scripts/android-keystore.sh
 
 jobs:
   emulator:
@@ -36,6 +37,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+
+      # build-ul release se semnează doar cu o cheie proprie; aici, una temporară (APK-ul nu se publică)
+      - name: Cheia de semnare temporară
+        run: bash .github/scripts/android-keystore.sh temporara
 
       - name: Pachetele comune (crypto, api)
         run: npm ci && npm run build:packages
