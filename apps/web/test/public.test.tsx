@@ -115,14 +115,16 @@ describe('auditul Benaloh', () => {
 })
 
 describe('verificatorul public', () => {
-  it('pe scrutinul numărat, toți cei șase pași trec (pe un fir: jsdom nu are Web Workers)', async () => {
+  it('pe scrutinul numărat, toți pașii trec, iar marca de timp apare sărită (pe un fir: jsdom nu are Web Workers)', async () => {
     const e = await demoElection('tallied')
     const { user } = renderAt(`/scrutin/${e.id}`)
     await user.click(await screen.findByRole('tab', { name: 'Verificare publică' }))
     await user.click(screen.getByRole('button', { name: 'Verifică tot' }))
     const alert = await screen.findByText(/Toate verificările trec/)
     expect(alert.textContent).toContain('pe un fir')
-    expect(document.querySelectorAll('.report-ok')).toHaveLength(6)
+    // cheile, lanțul, semnăturile, dovezile, agregatul, decriptarea și jurnalul; serverul integrat nu cere marcă de timp
+    expect(document.querySelectorAll('.report-ok')).toHaveLength(7)
+    expect(document.querySelectorAll('.report-skipped')).toHaveLength(1)
     // ștampila „VERIFICAT” apare doar când totul trece
     expect(document.querySelector('.stamp')?.textContent).toContain('VERIFICAT')
   })
@@ -134,7 +136,8 @@ describe('verificatorul public', () => {
     expect(await screen.findByRole('heading', { name: 'Registrul e corect, până acum' })).toBeTruthy()
     expect(screen.queryByText(/Rezultatul e corect/)).toBeNull()
     expect(screen.getByText(/Tot ce se poate verifica acum trece/).textContent).toContain('se verifică după numărare')
-    expect(document.querySelectorAll('.report-skipped')).toHaveLength(2)
+    // marca de timp, agregatul și decriptarea
+    expect(document.querySelectorAll('.report-skipped')).toHaveLength(3)
   })
 
   it('un hash publicat independent greșit face verificarea să pice exact la lanț', async () => {
@@ -167,7 +170,7 @@ describe('procesul-verbal', () => {
     // consultarea de demonstrație n-are cvorum: eticheta e „Cvorum”, iar valoarea o spune în cuvinte
     expect(screen.getByText('Cvorum', { selector: 'th' }).nextElementSibling!.textContent).toBe('fără cvorum')
     await user.click(screen.getByRole('button', { name: 'Rulează verificarea publică' }))
-    expect(await screen.findByText(/Toate verificările trec \(6 pași trecuți din 6/)).toBeTruthy()
+    expect(await screen.findByText(/Toate verificările trec \(7 pași trecuți din 8/)).toBeTruthy()
   })
 
   it('pe scrutinul deschis, verificarea din procesul-verbal spune ce se poate verifica acum, nu „toate trec”', async () => {
@@ -176,6 +179,6 @@ describe('procesul-verbal', () => {
     expect(await screen.findByText('Rezultatul nu a fost publicat încă', { exact: false })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Rulează verificarea publică' }))
     const line = await screen.findByText(/Tot ce se poate verifica acum trece/)
-    expect(line.textContent).toContain('4 pași trecuți din 6; 2 nu se pot face fără rezultat')
+    expect(line.textContent).toContain('5 pași trecuți din 8; 3 săriți')
   })
 })

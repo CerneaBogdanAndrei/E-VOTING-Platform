@@ -2,11 +2,11 @@
 // Formatele criptografice vin din @evoting/crypto, ca o dovadă generată pe telefon să fie
 // verificată de exact același cod pe server și la audit.
 
-import type { Ballot, BoardEntry, ChaumPedersenProof, Ciphertext, PartialDecryption, TrusteePublicKey } from '@evoting/crypto'
+import type { AuditChainEntry, Ballot, BoardEntry, BoardTimestamp, ChaumPedersenProof, Ciphertext, PartialDecryption, TrusteePublicKey } from '@evoting/crypto'
 import type { Election } from './election.js'
 import type { PublicRegistration } from './voter.js'
 
-export type { Ballot, BoardEntry, ChaumPedersenProof, Ciphertext, PartialDecryption, TrusteePublicKey }
+export type { AuditChainEntry, Ballot, BoardEntry, BoardTimestamp, ChaumPedersenProof, Ciphertext, PartialDecryption, TrusteePublicKey }
 
 export interface BoardHead {
   seq: number
@@ -50,4 +50,8 @@ export interface AuditBundleResponse {
   tally: TallyInfo
   result: ElectionResult | null
   head: BoardHead
+  /** Jurnalul de audit al scrutinului, cu lanțul lui de hash-uri (public: acțiunile comisiei și ale trustees, doar cu numerele). */
+  auditLog: AuditChainEntry[]
+  /** Marca de timp RFC 3161 de la închidere; null cât timp votul e deschis sau autoritatea n-a răspuns încă. */
+  timestamp: BoardTimestamp | null
 }

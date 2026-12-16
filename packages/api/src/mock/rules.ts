@@ -13,6 +13,8 @@ import {
   dealShares,
   generateCredential,
   generateTrusteeKey,
+  keyCommitment,
+  matchesCommitment,
   isCredentialPubkey,
   lagrangeCoefficients,
   makeComplaint,
@@ -152,11 +154,32 @@ export function autoClose(ctx: MockContext, now = Date.now()) {
 
 // ───────────── trustees ─────────────
 
+/** Protocolul 2 (A4): angajamentul cheii, înaintea ei; ca la serverul real. */
+export function commitKey(ctx: MockContext, s: ElectionState, trusteeId: string, commitment: string) {
+  if (s.data.protocolVersion < 2) throw new ApiError(409, 'Scrutinul folosește protocolul vechi: cheia se trimite direct')
+  if (s.data.status !== 'draft') throw new ApiError(409, 'Angajamentele se trimit doar în configurare')
+  const t = s.data.trustees.find((x) => x.id === trusteeId)!
+  if (t.keyCommitment) throw new ApiError(409, 'Trustee-ul și-a publicat deja angajamentul cheii')
+  const value = typeof commitment === 'string' ? commitment.toLowerCase() : ''
+  if (!/^[0-9a-f]{64}$/.test(value)) throw new ApiError(400, 'Angajamentul e un hash SHA-256 (64 de caractere hex)')
+  t.keyCommitment = value
+  ctx.log(s, `trustee:${trusteeId}`, 'trustee.commit', { commitment: value })
+}
+
 export function submitKey(ctx: MockContext, s: ElectionState, trusteeId: string, publicKeyShare: string, proof: { c: string; s: string }) {
   if (s.data.status !== 'draft') throw new ApiError(409, 'Cheile se trimit doar în configurare')
   const t = s.data.trustees.find((x) => x.id === trusteeId)!
   if (t.publicKeyShare) throw new ApiError(409, 'Trustee-ul și-a trimis deja cheia')
   if (!verifyTrusteeKey(s.data.id, { trusteeId, publicKeyShare, proof })) throw new ApiError(400, 'Dovada Schnorr a cheii nu e validă')
+  if (s.data.protocolVersion >= 2) {
+    const waiting = s.data.trustees.filter((x) => !x.keyCommitment)
+    if (waiting.length) {
+      throw new ApiError(409, `Cheia se trimite după ce toți trustees și-au publicat angajamentul; mai lipsește de la ${waiting.map((x) => x.name).join(', ')}`)
+    }
+    if (!matchesCommitment(s.data.id, { trusteeId, publicKeyShare, proof }, t.keyCommitment)) {
+      throw new ApiError(400, 'Cheia nu corespunde angajamentului publicat înainte')
+    }
+  }
   t.publicKeyShare = publicKeyShare
   t.keyProof = proof
   if (s.data.trustees.every((x) => x.publicKeyShare)) s.data.publicKey = combinePublicKeys(s.data.trustees.map((x) => x.publicKeyShare!))
@@ -226,11 +249,20 @@ export function confirmShares(ctx: MockContext, s: ElectionState, trusteeId: str
  * fac și rundele 2 și 3 (părțile și confirmarea), cât timp au cheile în simulator.
  */
 export function simulateKeys(ctx: MockContext, s: ElectionState) {
+  // protocolul 2: întâi toate angajamentele, apoi cheile (cheile se păstrează între cei doi pași)
+  const pending = new Map<string, ReturnType<typeof generateTrusteeKey>>()
   for (const t of s.data.trustees) {
     if (t.publicKeyShare) continue
-    const { keyPair, publicKey } = generateTrusteeKey(s.data.id, t.id)
-    s.trusteeSecrets.set(t.id, keyPair)
-    submitKey(ctx, s, t.id, publicKey.publicKeyShare, publicKey.proof)
+    const generated = generateTrusteeKey(s.data.id, t.id)
+    pending.set(t.id, generated)
+    if (s.data.protocolVersion >= 2 && !t.keyCommitment) commitKey(ctx, s, t.id, keyCommitment(s.data.id, generated.publicKey))
+  }
+  for (const [trusteeId, { keyPair, publicKey }] of pending) {
+    const t = s.data.trustees.find((x) => x.id === trusteeId)!
+    // un angajament trimis înainte din afara simulatorului nu se potrivește cu cheia generată aici
+    if (s.data.protocolVersion >= 2 && !matchesCommitment(s.data.id, publicKey, t.keyCommitment)) continue
+    s.trusteeSecrets.set(trusteeId, keyPair)
+    submitKey(ctx, s, trusteeId, publicKey.publicKeyShare, publicKey.proof)
   }
   if (s.data.threshold === null || s.data.trustees.some((t) => !t.publicKeyShare)) return
   const participants = dkgParticipants(s)

@@ -190,6 +190,14 @@ export class ElectionsController {
 
   // ───────────── trustees ─────────────
 
+  /** Protocolul 2: angajamentul cheii, înaintea cheii. */
+  @Post(':id/trustees/commit')
+  @HttpCode(200)
+  @Sensitive()
+  commitTrusteeKey(@Param('id') id: string, @Headers('authorization') auth: string | undefined, @Body() body: unknown) {
+    return this.trustees.commitKey(id, bearer(auth), body)
+  }
+
   @Post(':id/trustees')
   @HttpCode(200)
   @Sensitive()

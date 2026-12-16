@@ -7,8 +7,8 @@ import { readFile } from 'node:fs/promises'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { describe, it } from 'node:test'
 import pg from 'pg'
-import { ApiError, generateCnp, prepareBallot, submitBallot } from '@evoting/api'
-import { generateCredential, generateTrusteeKey, verifyElection } from '@evoting/crypto'
+import { ApiError, generateCnp, prepareBallot, submitAllTrusteeKeys, submitBallot } from '@evoting/api'
+import { generateCredential, verifyElection } from '@evoting/crypto'
 import type { AppConfig } from '../src/config.js'
 import { Database } from '../src/db/database.service.js'
 import { migrate, readMigrations } from '../src/db/migrate.js'
@@ -122,7 +122,7 @@ describe('backend: baza de date ca în producție (Supabase)', { skip: !availabl
     const s = await startServer()
     try {
       const { election, trusteeTokens } = await s.api.createElection(electionInput({ trustees: [{ name: 'T1' }] }))
-      await s.api.submitTrusteeKey(election.id, trusteeTokens[0].token, generateTrusteeKey(election.id, trusteeTokens[0].trusteeId).publicKey)
+      await submitAllTrusteeKeys(s.api, election.id, trusteeTokens)
       const cnps = new Set<string>()
       while (cnps.size < 12) cnps.add(generateCnp(Math.random))
       const people = [...cnps]
@@ -149,7 +149,7 @@ describe('backend: baza de date ca în producție (Supabase)', { skip: !availabl
       await Promise.all(voters.map((v, i) => submitBallot(s.api, opened, v, prepareBallot(opened, v, i % 3))))
       const bundle = await s.anonymous.getAuditBundle(election.id)
       assert.equal(bundle.board.length, voters.length)
-      const report = await verifyElection({ election: bundle.election, registrations: bundle.registrations, board: bundle.board })
+      const report = await verifyElection({ election: bundle.election, registrations: bundle.registrations, board: bundle.board, auditLog: bundle.auditLog })
       assert.equal(report.ok, true, JSON.stringify(report.steps.filter((x) => x.status === 'fail')))
     } finally {
       await s.close()

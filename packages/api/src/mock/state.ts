@@ -3,8 +3,10 @@
 // ale trustees și CNP-urile de test în clar, pentru uneltele de test).
 
 import {
+  appendAuditEntry,
   cnpHmac,
   generateCredential,
+  type AuditChainEntry,
   type BoardEntry,
   type Ciphertext,
   type CredentialKeyPair,
@@ -42,6 +44,8 @@ export interface ElectionState {
   partials: Map<string, PartialDecryption>
   result: ElectionResult | null
   audit: AuditLogEntry[]
+  /** Lanțul jurnalului (protocolul 2), calculat ca trigger-ul din baza serverului real. */
+  auditChain: AuditChainEntry[]
   /** Doar în mock: CNP-uri eligibile în clar, pentru uneltele de test. */
   testCnps: string[]
 }
@@ -84,7 +88,7 @@ export interface MockContext {
 }
 
 /** Versiunea formatului salvat; o stare cu altă versiune se ignoră, iar datele de demonstrație se generează din nou. */
-export const SAVED_STATE_VERSION = 1
+export const SAVED_STATE_VERSION = 2
 
 type SavedElection = Omit<ElectionState, 'trusteeTokens' | 'trusteeSecrets' | 'eligible' | 'registeredHmacs' | 'registrations' | 'partials'> & {
   trusteeTokens: [string, string][]
@@ -201,7 +205,14 @@ export function createMockContext(): MockContext {
       })
     },
     log(s, actor, action, payload = null) {
-      s.audit.push({ id: ++auditId, actor, action, payload, createdAt: new Date().toISOString() })
+      // ora nu coboară niciodată în lanț (ceasul se poate da înapoi), ca la serverul real
+      const last = s.auditChain.at(-1)?.createdAt
+      const now = new Date().toISOString()
+      const createdAt = last && last > now ? last : now
+      s.audit.push({ id: ++auditId, actor, action, payload, createdAt })
+      s.auditChain.push(
+        appendAuditEntry(s.data.id, s.auditChain.at(-1), { actor, action, payload: payload === null ? '' : JSON.stringify(payload), createdAt }),
+      )
     },
     newState(input, id = `scr-${randomToken().slice(0, 6)}`) {
       const ballot = buildBallot(id, contestsInput(input, input.title), input.allowBlank)
@@ -219,6 +230,7 @@ export function createMockContext(): MockContext {
           allowRevote: input.allowRevote === true,
           threshold: parseThreshold(input.threshold, input.trustees.length),
           registrarPublicKey: registrar.publicKey,
+          protocolVersion: 2,
           contests: ballot.contests,
           candidates: ballot.candidates,
           trustees: input.trustees.map((t, i) => ({
@@ -226,6 +238,7 @@ export function createMockContext(): MockContext {
             name: t.name,
             publicKeyShare: null,
             keyProof: null,
+            keyCommitment: null,
             partialDecryptionSubmitted: false,
             dkg: null,
             dkgConfirmed: false,
@@ -242,6 +255,7 @@ export function createMockContext(): MockContext {
         partials: new Map(),
         result: null,
         audit: [],
+        auditChain: [],
         testCnps: [],
       }
       const tokens = state.data.trustees.map((t) => {

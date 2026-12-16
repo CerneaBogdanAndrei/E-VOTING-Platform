@@ -25,9 +25,11 @@ interface Extra {
 function verdict(report: VerificationReport) {
   const passed = report.steps.filter((s) => s.status === 'ok').length
   const skipped = report.steps.filter((s) => s.status === 'skipped').length
-  const counts = `${passed} pași trecuți din ${report.steps.length}${skipped ? `; ${skipped} nu se pot face fără rezultat` : ''}, ${report.ballots} buletine`
+  // rezultatul nepublicat încă: pasul decriptării sărit (marca de timp poate lipsi și după rezultat)
+  const pending = report.steps.find((s) => s.id === 'decryption')?.status === 'skipped'
+  const counts = `${passed} pași trecuți din ${report.steps.length}${skipped ? `; ${skipped} ${skipped === 1 ? 'sărit' : 'săriți'}` : ''}, ${report.ballots} buletine`
   if (!report.ok) return `VERIFICAREA A PICAT (${counts})`
-  return `${skipped ? 'Tot ce se poate verifica acum trece' : 'Toate verificările trec'} (${counts})`
+  return `${pending ? 'Tot ce se poate verifica acum trece' : 'Toate verificările trec'} (${counts})`
 }
 
 export function ProcesVerbal() {
@@ -56,10 +58,7 @@ export function ProcesVerbal() {
     const started = performance.now()
     try {
       const b = await api.getAuditBundle(id)
-      const report = await verifyElection(
-        { election: b.election, registrations: b.registrations, board: b.board, tally: b.tally, result: b.result },
-        { work, yieldEvery: 8 },
-      )
+      const report = await verifyElection(b, { work, yieldEvery: 8 })
       setVerification({ report, at: new Date().toISOString(), seconds: (performance.now() - started) / 1000, threads: work?.threads ?? 1 })
     } catch (err) {
       setVerifyError(err instanceof Error ? err.message : String(err))

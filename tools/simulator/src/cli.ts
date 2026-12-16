@@ -12,8 +12,8 @@
 
 import { writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
-import { authenticate, createHttpClient, decimal, prepareBallot, type Election } from '@evoting/api'
-import { generateCredential, generateTrusteeKey, partialDecrypt, verifyElection, type TrusteeKeyPair } from '@evoting/crypto'
+import { authenticate, createHttpClient, decimal, prepareBallot, submitAllTrusteeKeys, type Election } from '@evoting/api'
+import { generateCredential, partialDecrypt, verifyElection, type TrusteeKeyPair } from '@evoting/crypto'
 import { createNodeWork, defaultThreads } from '@evoting/crypto/node'
 import { stats, timed } from './lib/metrics.js'
 import { badLine, good, ok, step } from './lib/output.js'
@@ -66,14 +66,10 @@ async function main() {
   })
   ok(`scrutinul ${created.id}`)
 
-  step('2. Trustees generează cheile local și trimit doar Yᵢ')
-  const keys: TrusteeKeyPair[] = []
-  let election: Election = created
-  for (const t of trusteeTokens) {
-    const { keyPair, publicKey } = generateTrusteeKey(created.id, t.trusteeId)
-    keys.push(keyPair)
-    election = await api.submitTrusteeKey(created.id, t.token, publicKey)
-  }
+  step('2. Trustees generează cheile local, publică angajamentele, apoi trimit doar Yᵢ')
+  const generated = await submitAllTrusteeKeys(api, created.id, trusteeTokens)
+  const keys: TrusteeKeyPair[] = generated.keys
+  let election: Election = generated.election
   ok(`cheia scrutinului Y = ${election.publicKey?.slice(0, 16)}…`)
 
   step(`3. Importul listei de ${N} alegători eligibili (CNP-uri fictive)`)

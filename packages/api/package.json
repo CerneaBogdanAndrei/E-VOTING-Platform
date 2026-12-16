@@ -22,7 +22,8 @@
     "typecheck": "tsc -p tsconfig.test.json --noEmit"
   },
   "dependencies": {
-    "@evoting/crypto": "1.0.0"
+    "@evoting/crypto": "1.0.0",
+    "@noble/hashes": "2.4.0"
   },
   "devDependencies": {
     "@types/node": "^24.13.3",

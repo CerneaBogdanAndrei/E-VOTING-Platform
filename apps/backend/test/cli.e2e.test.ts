@@ -49,21 +49,32 @@ describe('backend: CLI-urile trustee și verificator contra serverului real', { 
     const { election, trusteeTokens } = await s.api.createElection(electionInput())
     const api = ['--api', s.url, '--election', election.id]
 
-    // primul trustee își criptează fișierul de cheie cu o parolă, al doilea nu
+    // primul trustee își criptează fișierul de cheie cu o parolă și publică doar angajamentul (--no-wait);
+    // al doilea publică angajamentul, vede că le au toți și își trimite cheia; apoi primul, cu „reveal”
     const PASSWORD = 'parola-trustee-1'
     for (const [i, t] of trusteeTokens.entries()) {
-      const extra = i === 0 ? ['--password', PASSWORD] : []
+      const extra = i === 0 ? ['--password', PASSWORD, '--no-wait'] : []
       const r = await cli(TRUSTEE, ['keygen', ...api, '--trustee', t.trusteeId, '--token', t.token, ...extra], dir)
       assert.equal(r.code, 0, r.stdout)
+      assert.match(r.stdout, /angajamentul cheii/)
       const file = JSON.parse(await readFile(join(dir, `${t.trusteeId}.trustee-key.json`), 'utf8'))
+      assert.equal(file.format, 'evoting-trustee-key')
+      assert.equal(file.version, 3)
       assert.equal(file.trusteeId, t.trusteeId)
+      assert.match(file.keyCommitment, /^[0-9a-f]{64}$/)
       if (i === 0) {
-        assert.equal(file.secretKey, undefined)
+        assert.equal(file.secret, undefined)
         assert.equal(file.encrypted.cipher, 'aes-256-gcm')
-      } else assert.ok(file.secretKey)
+      } else assert.ok(file.secret.secretKey)
       // a doua rulare nu suprascrie cheia
       assert.notEqual((await cli(TRUSTEE, ['keygen', ...api, '--trustee', t.trusteeId, '--token', t.token], dir)).code, 0)
     }
+    const [first] = trusteeTokens
+    const firstKey = ['--key', `${first.trusteeId}.trustee-key.json`, '--token', first.token]
+    assert.notEqual((await cli(TRUSTEE, ['reveal', ...firstKey, '--password', 'parola-gresita'], dir)).code, 0)
+    const revealed = await cli(TRUSTEE, ['reveal', ...firstKey, '--password', PASSWORD], dir)
+    assert.equal(revealed.code, 0, revealed.stdout)
+    assert.match(revealed.stdout, /toți trustees au trimis cheile/)
     const status = await cli(TRUSTEE, ['status', ...api], dir)
     assert.equal(status.code, 0)
     assert.match(status.stdout, /cheie ✓/)
@@ -130,7 +141,12 @@ describe('backend: CLI-urile trustee și verificator contra serverului real', { 
     const { election, trusteeTokens } = await s.api.createElection(electionInput({ title: 'Prag prin CLI', trustees, threshold: 2 }))
     const api = ['--api', s.url, '--election', election.id]
     const keyOf = (i: number) => ['--key', `${trusteeTokens[i].trusteeId}.trustee-key.json`, '--token', trusteeTokens[i].token]
-    for (const t of trusteeTokens) assert.equal((await cli(TRUSTEE, ['keygen', ...api, '--trustee', t.trusteeId, '--token', t.token], dir)).code, 0)
+    for (const t of trusteeTokens)
+      assert.equal((await cli(TRUSTEE, ['keygen', ...api, '--trustee', t.trusteeId, '--token', t.token, '--no-wait'], dir)).code, 0)
+    for (const i of [0, 1, 2]) {
+      const r = await cli(TRUSTEE, ['reveal', ...keyOf(i)], dir)
+      assert.equal(r.code, 0, r.stdout)
+    }
     // confirm înainte de share: refuzat, cu explicația
     const early = await cli(TRUSTEE, ['confirm', ...keyOf(0)], dir)
     assert.notEqual(early.code, 0)

@@ -69,7 +69,8 @@ export async function verify(options: VerifyOptions) {
   let stepStart = started
   let lastPrint = 0
   const verifying = verifyElection(
-    { election: e, registrations: bundle.registrations, board: bundle.board, tally: bundle.tally, result: bundle.result },
+    // tot pachetul: și jurnalul de audit, și marca de timp
+    bundle,
     {
       publishedHead,
       work,
@@ -105,7 +106,8 @@ export async function verify(options: VerifyOptions) {
     console.log(`\nUltimul hash al registrului: ${report.head}`)
     console.log(`Verificare completă în ${decimal(total / 1000, 2)} s, pe ${threads === 1 ? 'un fir' : `${threads} fire`}`)
     // cât timp votul e deschis (sau dacă scrutinul a fost anulat) nu există rezultat: se verifică doar ce s-a publicat
-    const partial = report.steps.some((s) => s.status === 'skipped')
+    // marca de timp poate lipsi și la un rezultat publicat: contează doar pasul decriptării
+    const partial = report.steps.find((s) => s.id === 'decryption')?.status === 'skipped'
     console.log(
       !report.ok
         ? `\n${RED('VERIFICAREA A PICAT: rezultatul nu este de încredere.')}`

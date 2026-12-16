@@ -20,6 +20,7 @@ import {
   ballotSignatureMessage,
   generateCredential,
   generateTrusteeKey,
+  keyCommitment,
   partialDecrypt,
   pointFromHex,
   pointToHex,
@@ -69,13 +70,27 @@ describe('backend: scrutin complet pe PostgreSQL', { skip: !available }, () => {
     )
   })
 
-  it('trustees trimit Yᵢ cu dovadă Schnorr; token greșit sau dovadă invalidă sunt refuzate', async () => {
+  it('trustees publică întâi angajamentele, apoi Yᵢ cu dovadă Schnorr; token greșit, dovadă invalidă sau cheie neangajată sunt refuzate', async () => {
     const [t1, t2] = trusteeTokens
     const k1 = generateTrusteeKey(election.id, t1.trusteeId)
     const k2 = generateTrusteeKey(election.id, t2.trusteeId)
+    assert.equal(election.protocolVersion, 2)
+    const c1 = { trusteeId: t1.trusteeId, commitment: keyCommitment(election.id, k1.publicKey) }
+    const c2 = { trusteeId: t2.trusteeId, commitment: keyCommitment(election.id, k2.publicKey) }
+    await assert.rejects(s.api.commitTrusteeKey(election.id, 'token-gresit', c1), rejects(401))
+    await assert.rejects(s.api.commitTrusteeKey(election.id, t2.token, c1), rejects(403))
+    await assert.rejects(s.api.commitTrusteeKey(election.id, t1.token, { ...c1, commitment: 'nu-e-hash' }), rejects(400, /SHA-256/))
+    await s.api.commitTrusteeKey(election.id, t1.token, c1)
+    await assert.rejects(s.api.commitTrusteeKey(election.id, t1.token, c1), rejects(409, /deja/))
+    // cheia nu se poate trimite cât timp un alt trustee nu și-a publicat angajamentul (A4)
+    await assert.rejects(s.api.submitTrusteeKey(election.id, t1.token, k1.publicKey), rejects(409, /angajamentul/))
+    await s.api.commitTrusteeKey(election.id, t2.token, c2)
     await assert.rejects(s.api.submitTrusteeKey(election.id, 'token-gresit', k1.publicKey), rejects(401))
     await assert.rejects(s.api.submitTrusteeKey(election.id, t2.token, k1.publicKey), rejects(403))
     await assert.rejects(s.api.submitTrusteeKey(election.id, t1.token, { ...k1.publicKey, proof: k2.publicKey.proof }), rejects(400, /Schnorr/))
+    // o altă cheie, validă, dar alta decât cea angajată, e refuzată
+    const other = generateTrusteeKey(election.id, t1.trusteeId)
+    await assert.rejects(s.api.submitTrusteeKey(election.id, t1.token, other.publicKey), rejects(400, /angajamentului/))
     await s.api.submitTrusteeKey(election.id, t1.token, k1.publicKey)
     await assert.rejects(s.api.submitTrusteeKey(election.id, t1.token, k1.publicKey), rejects(409))
     await assert.rejects(s.api.openElection(election.id), rejects(409, /Lipse(ște cheia|sc cheile)/))
@@ -253,10 +268,7 @@ describe('backend: scrutin complet pe PostgreSQL', { skip: !available }, () => {
 
   it('verificatorul public trece pe datele publicate', async () => {
     const b = await s.anonymous.getAuditBundle(election.id)
-    const report = await verifyElection(
-      { election: b.election, registrations: b.registrations, board: b.board, tally: b.tally, result: b.result },
-      { publishedHead: b.head },
-    )
+    const report = await verifyElection(b, { publishedHead: b.head })
     assert.equal(
       report.ok,
       true,
@@ -289,7 +301,7 @@ describe('backend: scrutin complet pe PostgreSQL', { skip: !available }, () => {
       await sql('ALTER TABLE ballots ENABLE TRIGGER ballots_append_only')
     }
     const b = await s.anonymous.getAuditBundle(election.id)
-    const report = await verifyElection({ election: b.election, registrations: b.registrations, board: b.board, tally: b.tally, result: b.result })
+    const report = await verifyElection(b)
     assert.equal(report.ok, false)
     const chain = report.steps.find((x) => x.id === 'chain')!
     assert.equal(chain.failures[0].where, 'buletinul #3')

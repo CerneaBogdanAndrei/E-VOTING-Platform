@@ -8,6 +8,7 @@ import {
   checkComplaint,
   checkDealing,
   combinePublicKeys,
+  matchesCommitment,
   verificationKey,
   verifyTrusteeKey,
   type DkgComplaint,
@@ -25,6 +26,7 @@ export interface TrusteeRow {
   id: string
   name: string
   public_key_share: string | null
+  key_commitment: string | null
   verification_key: string | null
 }
 
@@ -48,14 +50,39 @@ export class TrusteesService {
   async byToken(client: Queryable, electionId: string, token: string | null): Promise<TrusteeRow> {
     if (!token) throw new UnauthorizedException('Lipsește token-ul de trustee')
     const { rows } = await client.query<TrusteeRow>(
-      'SELECT id, name, public_key_share, verification_key FROM trustees WHERE election_id = $1 AND token_hash = $2',
+      'SELECT id, name, public_key_share, key_commitment, verification_key FROM trustees WHERE election_id = $1 AND token_hash = $2',
       [electionId, sha256(token)],
     )
     if (!rows[0]) throw new UnauthorizedException('Token de trustee invalid pentru acest scrutin')
     return rows[0]
   }
 
-  /** Trustee-ul trimite Yᵢ și dovada Schnorr; când sunt toate, se publică Y = ΣYᵢ. */
+  /**
+   * Protocolul 2, pasul întâi (A4): trustee-ul publică angajamentul cheii, H(domeniu ‖ scrutin ‖ trustee ‖ Yᵢ ‖ dovada).
+   * Cheia însăși se trimite abia după ce toți și-au publicat angajamentul, deci nimeni nu-și poate alege cheia
+   * după ce le-a văzut pe ale celorlalți.
+   */
+  async commitKey(id: string, token: string | null, body: unknown): Promise<Election> {
+    const input = obj(body, 'angajamentul') as { trusteeId?: unknown; commitment?: unknown }
+    await this.db.transaction(async (client) => {
+      const e = await this.elections.lock(client, id)
+      const trustee = await this.byToken(client, id, token)
+      if (input.trusteeId !== undefined && input.trusteeId !== trustee.id) throw new ForbiddenException('Token-ul aparține altui trustee')
+      if (e.protocol_version < 2) throw new ConflictException('Scrutinul folosește protocolul vechi: cheia se trimite direct')
+      if (e.status !== 'draft') throw new ConflictException('Angajamentele se trimit doar în configurare')
+      if (trustee.key_commitment) throw new ConflictException('Trustee-ul și-a publicat deja angajamentul cheii')
+      const commitment = typeof input.commitment === 'string' ? input.commitment.toLowerCase() : ''
+      if (!/^[0-9a-f]{64}$/.test(commitment)) throw bad('Angajamentul e un hash SHA-256 (64 de caractere hex)')
+      await client.query('UPDATE trustees SET key_commitment = $2, committed_at = now() WHERE id = $1', [trustee.id, commitment])
+      await this.audit.log(`trustee:${trustee.id}`, 'trustee.commit', id, { commitment }, client)
+    })
+    return this.elections.get(id)
+  }
+
+  /**
+   * Trustee-ul trimite Yᵢ și dovada Schnorr; când sunt toate, se publică Y = ΣYᵢ. La protocolul 2, doar după ce
+   * toți trustees și-au publicat angajamentul, iar cheia trebuie să corespundă angajamentului ei.
+   */
   async submitKey(id: string, token: string | null, body: unknown): Promise<Election> {
     const key = obj(body, 'cheia') as Partial<TrusteePublicKey>
     await this.db.transaction(async (client) => {
@@ -65,6 +92,17 @@ export class TrusteesService {
       if (e.status !== 'draft') throw new ConflictException('Cheile se trimit doar în configurare')
       if (trustee.public_key_share) throw new ConflictException('Trustee-ul și-a trimis deja cheia')
       if (!verifyTrusteeKey(id, key as TrusteePublicKey)) throw bad('Dovada Schnorr a cheii nu e validă')
+      if (e.protocol_version >= 2) {
+        const waiting = await client.query<{ name: string }>('SELECT name FROM trustees WHERE election_id = $1 AND key_commitment IS NULL ORDER BY position', [
+          id,
+        ])
+        if (waiting.rowCount) {
+          throw new ConflictException(
+            `Cheia se trimite după ce toți trustees și-au publicat angajamentul; mai lipsește de la ${waiting.rows.map((r) => r.name).join(', ')}`,
+          )
+        }
+        if (!matchesCommitment(id, key as TrusteePublicKey, trustee.key_commitment)) throw bad('Cheia nu corespunde angajamentului publicat înainte')
+      }
       await client.query('UPDATE trustees SET public_key_share = $2, key_proof = $3 WHERE id = $1', [trustee.id, key.publicKeyShare, JSON.stringify(key.proof)])
       const all = await client.query<{ public_key_share: string | null }>('SELECT public_key_share FROM trustees WHERE election_id = $1 ORDER BY position', [
         id,

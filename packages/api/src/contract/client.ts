@@ -61,6 +61,8 @@ export interface ApiClient {
   revokeMember(id: string): Promise<void>
 
   // trustees (cer token-ul trustee-ului)
+  /** Protocolul 2: angajamentul cheii, înaintea cheii (după ce l-au trimis toți, se trimite cheia). */
+  commitTrusteeKey(id: string, token: string, input: { trusteeId: string; commitment: string }): Promise<Election>
   submitTrusteeKey(id: string, token: string, key: TrusteePublicKey): Promise<Election>
   /** t-din-n, runda a doua: angajamentele și părțile criptate, după ce toți și-au trimis cheia. */
   submitTrusteeDealing(id: string, token: string, dealing: DkgDealing): Promise<Election>

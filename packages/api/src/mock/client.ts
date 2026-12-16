@@ -21,6 +21,7 @@ import {
   register,
   submitDealing,
   submitKey,
+  commitKey,
   submitPartial,
   trusteeForToken,
   updateElection,
@@ -112,6 +113,9 @@ export function createMockClient(ctx: MockContext, run: Run, { openEnrollment = 
           tally: { aggregate: s.aggregate, partials: [...s.partials.values()] },
           result: s.result,
           head: head(id),
+          auditLog: s.auditChain,
+          // serverul integrat nu cere marcă de timp (merge și fără internet): pasul apare sărit
+          timestamp: null,
         })
       }),
 
@@ -182,6 +186,14 @@ export function createMockClient(ctx: MockContext, run: Run, { openEnrollment = 
       }),
 
     // ───────────── trustees ─────────────
+    commitTrusteeKey: (id, token, input) =>
+      run(() => {
+        const s = ctx.get(id)
+        const t = trusteeForToken(s, token)
+        if (input.trusteeId !== undefined && input.trusteeId !== t.id) throw new ApiError(403, 'Token-ul aparține altui trustee')
+        commitKey(ctx, s, t.id, input.commitment)
+        return ctx.snapshot(s)
+      }),
     submitTrusteeKey: (id, token, key) =>
       run(() => {
         const s = ctx.get(id)

@@ -3,6 +3,7 @@
 // Dᵢⱼ = xᵢAⱼ pentru agregatul fiecărui candidat, cu dovadă Chaum-Pedersen.
 
 import { decodeCiphertext } from './elgamal.js'
+import { hashParts } from './hash.js'
 import { G, mulSecret, pointFromHex, pointToHex, randomNonZeroScalar, scalarFromHex, scalarToHex, ZERO, type Point } from './group.js'
 import { DOMAIN, proveEqualLogs, proveSchnorr, verifyEqualLogs, verifySchnorr } from './proofs.js'
 import type { Ciphertext, PartialDecryption, TrusteePublicKey } from './types.js'
@@ -36,6 +37,21 @@ export function verifyTrusteeKey(electionId: string, key: TrusteePublicKey): boo
     return false
   }
 }
+
+export const KEY_COMMITMENT_DOMAIN = 'evoting/v2/trustee-key-commitment'
+
+/**
+ * Angajamentul cheii unui trustee (protocolul 2, constatarea A4 din auditul criptografic): fiecare trustee publică
+ * întâi H(domeniu ‖ scrutin ‖ trustee ‖ Yᵢ ‖ dovada Schnorr) și abia după ce le-au publicat toți, cheia Yᵢ cu
+ * dovada. Altfel, ultimul trustee ar vedea cheile celorlalți înainte să o aleagă pe a lui și ar putea influența
+ * cheia comună Y = ΣYᵢ (încercând multe chei și păstrând-o pe cea care îi convine).
+ */
+export const keyCommitment = (electionId: string, key: TrusteePublicKey): string =>
+  hashParts([KEY_COMMITMENT_DOMAIN, electionId, key.trusteeId, key.publicKeyShare, key.proof?.c ?? '', key.proof?.s ?? ''])
+
+/** Cheia dezvăluită corespunde angajamentului publicat înainte (comparație pe hex, litere mici). */
+export const matchesCommitment = (electionId: string, key: TrusteePublicKey, commitment: unknown): boolean =>
+  typeof commitment === 'string' && keyCommitment(electionId, key) === commitment.toLowerCase()
 
 /** Y = Y₁ + … + Yₙ. */
 export function combinePublicKeys(shares: readonly string[]): string {

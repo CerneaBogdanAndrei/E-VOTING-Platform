@@ -218,7 +218,7 @@ export class ElectionsService {
     return this.elections.get(id)
   }
 
-  /** Doar în `draft`: șterge scrutinul și tot ce ține de el. Jurnalul rămâne, cu election_id gol. */
+  /** Doar în `draft`: șterge scrutinul și tot ce ține de el. Jurnalul (append-only) rămâne, cu ID-ul scrutinului șters. */
   async remove(id: string, by: AdminIdentity): Promise<void> {
     await this.db.transaction(async (client) => {
       const e = await this.elections.lock(client, id)
@@ -227,7 +227,6 @@ export class ElectionsService {
       for (const table of ['registrations', 'eligible_voters', 'trustees', 'candidates', 'contests', 'auth_challenges']) {
         await client.query(`DELETE FROM ${table} WHERE election_id = $1`, [id])
       }
-      await client.query('UPDATE audit_log SET election_id = NULL WHERE election_id = $1', [id])
       await client.query('DELETE FROM elections WHERE id = $1', [id])
       await this.audit.log(adminActor(by), 'election.delete', null, { id, title: rows[0]?.title }, client)
     })

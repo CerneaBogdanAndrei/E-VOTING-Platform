@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { describe, it } from 'node:test'
-import { dealShares, generateCredential, generateTrusteeKey, verifyElection, verifyRegistration } from '@evoting/crypto'
+import { dealShares, generateCredential, generateTrusteeKey, keyCommitment, verifyElection, verifyRegistration } from '@evoting/crypto'
 import {
   ApiError,
   authenticate,
@@ -79,14 +79,12 @@ describe('backend-ul simulat, cu criptografie reală', () => {
     )
 
     const bundle = await api.getAuditBundle(election.id)
-    const report = await verifyElection({
-      election: bundle.election,
-      registrations: bundle.registrations,
-      board: bundle.board,
-      tally: bundle.tally,
-      result: bundle.result,
-    })
+    const report = await verifyElection(bundle)
     assert.equal(report.ok, true, JSON.stringify(report.steps, null, 2))
+    // protocolul 2: angajamentele cheilor și jurnalul cu lanț de hash-uri, verificate
+    assert.equal(bundle.election.protocolVersion, 2)
+    assert.equal(report.steps.find((s) => s.id === 'audit')!.status, 'ok')
+    assert.ok(bundle.auditLog.some((e) => e.action === 'trustee.commit'))
   })
 
   it('chitanța pierdută (răspunsul la vot n-a ajuns) se recuperează de pe board, după credential', { timeout: 60_000 }, async () => {
@@ -116,7 +114,7 @@ describe('backend-ul simulat, cu criptografie reală', () => {
     const { client: api } = createMockBackend({ latency: false, seedVoters: { open: 3, tallied: 4 } })
     for (const id of ['consiliu-aciee-2026', 'consultare-liga-2026']) {
       const b = await api.getAuditBundle(id)
-      const report = await verifyElection({ election: b.election, registrations: b.registrations, board: b.board, tally: b.tally, result: b.result })
+      const report = await verifyElection(b)
       assert.equal(report.ok, true, id)
     }
   })
@@ -293,7 +291,7 @@ describe('backend-ul simulat, cu criptografie reală', () => {
 
     // board-ul rămâne public și verificabil; agregatul și rezultatul apar ca „sărite”, cu motivul
     const b = await api.getAuditBundle(election.id)
-    const report = await verifyElection({ election: b.election, registrations: b.registrations, board: b.board, tally: b.tally, result: b.result })
+    const report = await verifyElection(b)
     assert.equal(report.ok, true)
     assert.match(report.steps.find((s) => s.id === 'aggregate')?.details.join(' ') ?? '', /anulat/)
   })
@@ -462,11 +460,16 @@ describe('backend-ul simulat: runda 5 (scrutine pe același buletin, revot, t-di
     assert.equal(election.threshold, 2)
     // trustee-ul 1 cu „CLI-ul” (cheia la el), ceilalți în simulator
     const k1 = generateTrusteeKey(election.id, trusteeTokens[0].trusteeId)
-    await api.submitTrusteeKey(election.id, trusteeTokens[0].token, k1.publicKey)
+    // protocolul 2: întâi angajamentul; cheia abia după ce și-au publicat toți angajamentul
+    await api.commitTrusteeKey(election.id, trusteeTokens[0].token, { trusteeId: k1.keyPair.trusteeId, commitment: keyCommitment(election.id, k1.publicKey) })
+    await assert.rejects(api.submitTrusteeKey(election.id, trusteeTokens[0].token, k1.publicKey), /angajamentul/)
     await assert.rejects(
       api.submitTrusteeDealing(election.id, trusteeTokens[0].token, { trusteeId: k1.keyPair.trusteeId, commitments: [], shares: [] }),
       /după ce toți/,
     )
+    // ceilalți doi, în simulator (angajamente și chei), apoi cheia trustee-ului 1, apoi părțile celorlalți
+    await tools.simulateTrusteeKeys(election.id)
+    await api.submitTrusteeKey(election.id, trusteeTokens[0].token, k1.publicKey)
     let e = await tools.simulateTrusteeKeys(election.id)
     const participants = e.trustees.map((t, k) => ({ trusteeId: t.id, index: k + 1, publicKeyShare: t.publicKeyShare! }))
     // o parte stricată pentru trustee-ul 2: contestația lui o anulează, apoi trustee-ul 1 retrimite corect

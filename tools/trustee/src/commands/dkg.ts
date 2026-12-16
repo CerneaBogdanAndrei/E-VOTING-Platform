@@ -4,11 +4,11 @@
 //   confirm  deschide părțile primite de la ceilalți și le verifică față de angajamente; dacă toate trec,
 //            confirmă; dacă una pică, depune contestația verificabilă public împotriva celui care a greșit
 
-import { createHttpClient, type Election } from '@evoting/api'
-import { dealShares, makeComplaint, openShare, type DkgDealing, type DkgParticipant } from '@evoting/crypto'
-import { isEncrypted, readStoredKeyFile, unlockKeyFile, type KeyFile } from '../key-file.js'
+import { createHttpClient, participantsOf } from '@evoting/api'
+import { dealShares, makeComplaint, openShare } from '@evoting/crypto'
+import { loadKey } from '../key-file.js'
 import { bad, die, ok } from '../output.js'
-import { passwordForExistingKey, type PasswordSource } from '../password.js'
+import type { PasswordSource } from '../password.js'
 
 export interface DkgOptions extends PasswordSource {
   key?: string
@@ -17,11 +17,10 @@ export interface DkgOptions extends PasswordSource {
 }
 
 async function load(options: DkgOptions) {
-  const keyPath = options.key ?? die('lipsește --key')
-  const stored = await readStoredKeyFile(keyPath)
-  const key = unlockKeyFile(stored, isEncrypted(stored) ? await passwordForExistingKey(options) : undefined)
-  const client = createHttpClient(options.api ?? key.api)
-  const token = options.token ?? die('lipsește --token (sau TRUSTEE_TOKEN)')
+  const opened = await loadKey(options.key ?? die('lipsește --key'), options)
+  const key = opened.keyPair
+  const client = createHttpClient(options.api ?? opened.meta.api)
+  const token = options.token ?? opened.secret.token ?? die('lipsește --token (sau TRUSTEE_TOKEN)')
   const election = await client.getElection(key.electionId)
   console.log(`Scrutin: ${election.title} (${election.status})`)
   if (election.threshold === null) die('scrutinul nu are prag t-din-n: după keygen nu mai e nimic de făcut până la decriptare')
@@ -31,12 +30,6 @@ async function load(options: DkgOptions) {
   console.log(`Prag: ${election.threshold} din ${election.trustees.length}\n`)
   return { client, token, election, key }
 }
-
-/** Trustees în ordinea indicilor 1…n, cum îi vede protocolul. */
-export const participantsOf = (e: Election): DkgParticipant[] =>
-  e.trustees.map((t, k) => ({ trusteeId: t.id, index: k + 1, publicKeyShare: t.publicKeyShare ?? '' }))
-
-export const dealingsOf = (e: Election): DkgDealing[] => e.trustees.filter((t) => t.dkg).map((t) => ({ trusteeId: t.id, ...t.dkg! }))
 
 export async function share(options: DkgOptions) {
   const { client, token, election, key } = await load(options)
@@ -60,12 +53,12 @@ export async function confirm(options: DkgOptions) {
   const self = participants.find((p) => p.trusteeId === key.trusteeId)!
   for (const [i, dealer] of participants.entries()) {
     const t = election.trustees[i]
-    const opened = openShare(election.id, key as KeyFile, self, dealer, { trusteeId: t.id, ...t.dkg! })
-    if (opened.ok) {
+    const received = openShare(election.id, key, self, dealer, { trusteeId: t.id, ...t.dkg! })
+    if (received.ok) {
       ok(`partea de la ${t.name} corespunde angajamentelor lui`)
       continue
     }
-    bad(`partea de la ${t.name}: ${opened.reason}`)
+    bad(`partea de la ${t.name}: ${received.reason}`)
     await client.confirmTrusteeShares(election.id, token, { complaint: makeComplaint(election.id, key, dealer) })
     die(`contestația împotriva lui ${t.name} a fost depusă și acceptată: partea lui a fost anulată și trebuie retrimisă („share”), apoi toți confirmă din nou`)
   }

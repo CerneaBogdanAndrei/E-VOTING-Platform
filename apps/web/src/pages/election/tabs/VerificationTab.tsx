@@ -32,15 +32,12 @@ export function VerificationTab({ election }: { election: Election }) {
     try {
       const b = await api.getAuditBundle(election.id)
       setUsedThreads(work?.threads ?? 1)
-      const r = await verifyElection(
-        { election: b.election, registrations: b.registrations, board: b.board, tally: b.tally, result: b.result },
-        {
-          publishedHead: m ? { seq: Number(m[1]), hash: m[2] } : undefined,
-          onProgress: (step, done, total) => setProgress({ step, done, total }),
-          yieldEvery: 4,
-          work,
-        },
-      )
+      const r = await verifyElection(b, {
+        publishedHead: m ? { seq: Number(m[1]), hash: m[2] } : undefined,
+        onProgress: (step, done, total) => setProgress({ step, done, total }),
+        yieldEvery: 4,
+        work,
+      })
       setReport(r)
       setFinishedAt(new Date().toISOString())
     } catch (err) {
@@ -53,7 +50,8 @@ export function VerificationTab({ election }: { election: Election }) {
     }
   }
 
-  const partial = report?.steps.some((s) => s.status === 'skipped') ?? false
+  // rezultatul nepublicat încă (pasul decriptării sărit); marca de timp lipsă nu schimbă verdictul
+  const partial = report?.steps.find((s) => s.id === 'decryption')?.status === 'skipped'
 
   const download = async () => {
     setError(undefined)
