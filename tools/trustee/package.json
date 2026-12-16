@@ -1,6 +1,7 @@
 {
   "name": "@evoting/trustee",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "description": "CLI pentru trustees: generarea cheii și decriptarea parțială",
   "type": "module",

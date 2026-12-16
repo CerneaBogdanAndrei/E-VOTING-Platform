@@ -1,6 +1,7 @@
 {
   "name": "@evoting/verifier",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "description": "Verificatorul public: refă toate dovezile unui scrutin",
   "type": "module",

@@ -1,6 +1,7 @@
 {
   "name": "evoting",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "description": "Sistem de vot electronic verificabil end-to-end (licență UDJG, ACIEE)",
   "type": "module",

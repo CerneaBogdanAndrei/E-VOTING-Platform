@@ -1,6 +1,7 @@
 {
   "name": "@evoting/attacks",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "description": "Demonstrațiile de atac din plan, rulate pe sistemul propriu cu date fictive",
   "type": "module",

@@ -1,6 +1,7 @@
 {
   "name": "@evoting/crypto",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "description": "ElGamal exponențial pe ristretto255, dovezi Chaum-Pedersen, numărare homomorfă și verificare publică",
   "type": "module",

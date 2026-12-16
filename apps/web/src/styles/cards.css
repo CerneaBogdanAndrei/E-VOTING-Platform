@@ -332,3 +332,32 @@
 .audit li:last-child {
   border-bottom: none;
 }
+
+/* Licențele (pagina Despre): textele lungi stau închise până la clic */
+.licenses {
+  display: grid;
+  gap: 8px;
+}
+.licenses details {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: var(--surface);
+}
+.licenses summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.licenses pre {
+  white-space: pre-wrap;
+  font-size: 12px;
+  line-height: 1.5;
+  max-height: 420px;
+  overflow: auto;
+  margin: 10px 0 0;
+}
+.licenses ul {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  font-size: 14px;
+}

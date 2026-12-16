@@ -1,6 +1,7 @@
 {
   "name": "@evoting/backend",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "description": "Backend NestJS + PostgreSQL: înregistrare, validare, bulletin board, numărare",
   "type": "module",
