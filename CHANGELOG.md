@@ -43,7 +43,7 @@ Pregătirea versiunii 1.0.0: prima versiune stabilă, după dezvoltarea din 16 n
 - Verificarea finală automată după numărare: chitanța în registrul închis și verificatorul public pe tot scrutinul, cu „Votul tău a fost numărat”.
 - Timeout explicit în clientul HTTP (30 s) și „Reîncearcă” la trimiterea votului, care verifică întâi dacă votul a ajuns.
 - Ecranul „Actualizează aplicația” (versiunea sub `minAppVersion` sau un protocol mai nou), pagina „Confidențialitate” în aplicație și pe site, ErrorBoundary pe site, „Măsurători” în „Pentru specialiști”.
-- R8 în build-ul release (minify și shrinkResources), cu regulile documentate (`plugins/with-r8.js`).
+- R8 în build-ul release (minify și shrinkResources), cu regulile documentate (`plugins/with-r8.js`): APK-ul are 54,2 MiB în loc de 64,5 MiB.
 - „Export rezultate” în panou, după numărare: CSV și JSON, cu metadatele scrutinului, voturile și procentele, hash-ul registrului și marca de timp.
 - `/health` întoarce versiunea protocolului, versiunea minimă a aplicației (`MIN_APP_VERSION`) și versiunea serverului.
 - Aplicația: ecranul „Confirmă cu cipul” pentru înscrierea la scrutinele „doar NFC”; CAN-ul păstrat criptat în profil; DG15 lipsă afișat în „Detalii tehnice despre cip”; mesaje pe înțeles pentru documentul revocat și pentru erorile provocării.
