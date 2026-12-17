@@ -15,6 +15,9 @@ import {
   recoverReceipt,
   submitBallot,
   verifyOwnBallot,
+  buildResultExport,
+  resultExportCsv,
+  VERSION,
   type Election,
 } from '@evoting/api'
 import {
@@ -291,6 +294,24 @@ describe('backend: scrutin complet pe PostgreSQL', { skip: !available }, () => {
         2,
       ),
     )
+  })
+
+  it('exportul rezultatului (din pachetul de audit) și /health, cu versiunile, pe serverul real', async () => {
+    const b = await s.anonymous.getAuditBundle(election.id)
+    const x = buildResultExport(b)
+    assert.equal(x.result?.totalBallots, b.result!.totalBallots)
+    assert.deepEqual(x.board, { seq: b.head.seq, head: b.head.hash })
+    const votes = new Map(b.result!.counts.map((c) => [c.candidateId, c.votes]))
+    assert.deepEqual(
+      x.contests.flatMap((c) => c.options.map((o) => o.votes)),
+      b.election.candidates.map((c) => votes.get(c.id) ?? 0),
+    )
+    assert.match(resultExportCsv(x), new RegExp(`registru_hash,${b.head.hash}`))
+    const health = await s.anonymous.health()
+    assert.equal(health.ok, true)
+    assert.equal(health.protocolVersion, 2)
+    assert.equal(health.minAppVersion, '1.0.0')
+    assert.equal(health.serverVersion, VERSION)
   })
 
   it('CNP-urile nu apar nicăieri în clar în baza de date', async () => {

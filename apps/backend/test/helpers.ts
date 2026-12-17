@@ -96,6 +96,7 @@ export async function startServer(overrides: Partial<AppConfig> = {}): Promise<T
     // testele șterg datele de identitate imediat după rezultat
     purgeAfterHours: 0,
     adminSessionMinutes: 30,
+    minAppVersion: '1.0.0',
     // o singură persoană în majoritatea testelor; confirmarea dublă are testele ei
     dualControl: false,
     ...overrides,

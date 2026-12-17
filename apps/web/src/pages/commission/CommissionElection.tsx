@@ -20,6 +20,7 @@ import { DemoToolsPanel } from './parts/DemoToolsPanel'
 import { Steps } from './parts/Steps'
 import { AutoDecrypt } from './parts/AutoDecrypt'
 import { PendingActions } from './parts/PendingActions'
+import { ResultExport } from './parts/ResultExport'
 import { TrusteeTokens } from './parts/TrusteeTokens'
 
 export function CommissionElection() {
@@ -346,6 +347,8 @@ export function CommissionElection() {
       {(e.status === 'draft' || e.status === 'open') && editable && <EligibleImport election={e} onImported={election.reload} />}
 
       {e.status === 'closed' && editable && <AutoDecrypt election={e} onDone={election.reload} />}
+
+      {e.status === 'tallied' && <ResultExport election={e} />}
 
       {(e.status === 'closed' || e.status === 'tallied') && editable && !e.purgedAt && <ElectronicVoters election={e} />}
 

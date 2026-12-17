@@ -4,6 +4,7 @@
 import type { Ballot, BoardEntry, DkgComplaint, DkgDealing, PartialDecryption, TrusteePublicKey } from '@evoting/crypto'
 import type { AdminCheck, AdminSession, CommissionMember, CreateMemberInput, CreatedMember, PendingAction, RequestActionInput } from './admin.js'
 import type { AuditedBallot, AuditedBallotInput } from '../audited-ballot.js'
+import type { HealthInfo } from './system.js'
 import type { AuditBundleResponse, AuditLogEntry, BoardHead, BoardPage, ElectionResult, TallyInfo } from './board.js'
 import type {
   CreateElectionInput,
@@ -17,6 +18,8 @@ import type {
 import type { AuthChallenge, AuthSession, BallotReceipt, NfcChallenge, PublicRegistration, RegisterNfcInput, RegisterOcrInput, Registration } from './voter.js'
 
 export interface ApiClient {
+  /** Starea serverului și versiunile lui (protocolul, versiunea minimă a aplicației, versiunea serverului). */
+  health(): Promise<HealthInfo>
   // public
   listElections(): Promise<Election[]>
   getElection(id: string): Promise<Election>

@@ -61,6 +61,8 @@ services:
       PURGE_AFTER_HOURS: ${PURGE_AFTER_HOURS:-72}
       # sesiunea unui membru al comisiei expiră după atâtea minute fără activitate; confirmarea dublă e mereu pornită aici
       ADMIN_SESSION_MINUTES: ${ADMIN_SESSION_MINUTES:-30}
+      # sub această versiune, aplicația mobilă cere actualizarea (GET /health)
+      MIN_APP_VERSION: ${MIN_APP_VERSION:-1.0.0}
       REGISTRAR_PUBLIC_KEY: ${REGISTRAR_PUBLIC_KEY:?setează REGISTRAR_PUBLIC_KEY în .env (npm run registrar-key -w @evoting/backend)}
     # doar în rețeaua internă: Caddy e singura intrare (porturile directe sunt în docker-compose.dev.yml)
     expose:

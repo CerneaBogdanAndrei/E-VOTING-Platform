@@ -129,6 +129,35 @@ describe('panoul comisiei', () => {
     click.mockRestore()
   })
 
+  it('„Export rezultate”: după numărare, CSV și JSON cu voturile, procentele și hash-ul registrului', async () => {
+    const e = await openElection('Export rezultate', ['5040312170018', '6050101400015'])
+    const voter = generateCredential()
+    await api.registerOcr(e.id, { cnp: '5040312170018', credentialPubkey: voter.publicKey })
+    await submitBallot(api, e, voter, prepareBallot(e, voter, 1))
+    await demoTools!.closeAndTally(e.id)
+    const head = await api.getBoardHead(e.id)
+
+    const created: Blob[] = []
+    Object.assign(URL, { createObjectURL: vi.fn((b: Blob) => (created.push(b), 'blob:rezultat')), revokeObjectURL: vi.fn() })
+    const names: string[] = []
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download)
+    })
+    const { user } = renderAt(`/comisie/${e.id}`)
+    await user.click(await screen.findByRole('button', { name: 'Export rezultate (CSV)' }))
+    await waitFor(() => expect(created).toHaveLength(1))
+    const csv = await created[0].text()
+    expect(csv).toContain(`registru_hash,${head.hash}`)
+    expect(csv).toContain('Export rezultate,Bogdan,candidat,1,100.00')
+    await user.click(screen.getByRole('button', { name: 'Export rezultate (JSON)' }))
+    await waitFor(() => expect(created).toHaveLength(2))
+    const json = JSON.parse(await created[1].text())
+    expect(json.format).toBe('evoting-result/v1')
+    expect(json.contests[0].options.map((o: { votes: number }) => o.votes)).toEqual([0, 1])
+    expect(names).toEqual([`rezultat-${e.id}.csv`, `rezultat-${e.id}.json`])
+    click.mockRestore()
+  })
+
   it('modul rapid: panoul generează cheile tuturor trustees (angajamente, apoi chei), descarcă fișierul criptat, apoi decriptează automat din el', async () => {
     const { election, trusteeTokens } = await api.createElection({
       title: 'Chei automate',

@@ -60,11 +60,20 @@ export interface AppConfig {
   purgeAfterHours: number
   /** După câte minute fără activitate expiră sesiunea unui membru al comisiei (ADMIN_SESSION_MINUTES, implicit 30). */
   adminSessionMinutes: number
+  /** Cea mai veche versiune a aplicației mobile acceptată (MIN_APP_VERSION, implicit 1.0.0): sub ea, aplicația cere actualizarea. */
+  minAppVersion: string
   /**
    * Confirmarea dublă: închiderea, anularea și ștergerea datelor cer doi membri diferiți (DUAL_CONTROL, implicit pornită;
    * `off` doar în dezvoltare, pentru testele cu o singură persoană).
    */
   dualControl: boolean
+}
+
+/** MIN_APP_VERSION: o versiune MAJOR.MINOR.PATCH, implicit 1.0.0. */
+export function minAppVersionFrom(env: NodeJS.ProcessEnv): string {
+  const value = env.MIN_APP_VERSION?.trim() || '1.0.0'
+  if (!/^\d+\.\d+\.\d+$/.test(value)) throw new Error('MIN_APP_VERSION e o versiune de forma MAJOR.MINOR.PATCH (de exemplu 1.0.0)')
+  return value
 }
 
 /** ADMIN_SESSION_MINUTES: între 5 și 720 de minute, implicit 30. */
@@ -172,6 +181,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     tsaUrl: role === 'registrar' || env.TSA_URL === 'off' ? null : env.TSA_URL || DEFAULT_TSA_URL,
     purgeAfterHours: purgeAfterHoursFrom(env),
     adminSessionMinutes: sessionMinutesFrom(env),
+    minAppVersion: minAppVersionFrom(env),
     dualControl: env.DUAL_CONTROL !== 'off',
   }
 }

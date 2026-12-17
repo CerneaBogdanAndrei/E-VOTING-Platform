@@ -71,6 +71,7 @@ export function createHttpClient(baseUrl: string, options: HttpClientOptions = {
   }
 
   return {
+    health: () => request('GET', '/health'),
     listElections: () => request('GET', '/elections'),
     getElection: (id) => request('GET', e(id)),
     getBoard: (id) => request('GET', `${e(id)}/board`),

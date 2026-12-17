@@ -1,6 +1,7 @@
 // Implementarea ApiClient peste starea din memorie: fiecare metodă corespunde
 // unei rute a serverului real și aplică aceleași reguli (mock/rules.ts).
 
+import { PROTOCOL_VERSION, VERSION } from '../version.js'
 import { authMessage, genesisHash, normalizeTrackingCode, verifySignature } from '@evoting/crypto'
 import { ApiError, type ApiClient, type CommissionMember } from '../contract/index.js'
 import { base64ToBytes, bytesToBase64, mrzFromDg1 } from '../identity/dg1.js'
@@ -84,6 +85,8 @@ export function createMockClient(
   const publicMember = ({ token: _t, ...m }: CommissionMember & { token: string }) => m
 
   return {
+    // serverul integrat face parte din aplicație: aceeași versiune, același protocol, nicio versiune minimă peste ea
+    health: () => run(() => ({ ok: true, database: true, latencyMs: 0, protocolVersion: PROTOCOL_VERSION, minAppVersion: VERSION, serverVersion: VERSION })),
     // ───────────── public ─────────────
     listElections: () => run(() => [...ctx.store.values()].map(ctx.snapshot)),
     getElection: (id) => run(() => ctx.snapshot(ctx.get(id))),
