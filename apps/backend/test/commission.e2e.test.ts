@@ -4,8 +4,8 @@
 
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
-import { buildTd1, bytesToBase64, prepareBallot, quorumState, submitBallot, type ApiClient, type Election } from '@evoting/api'
-import { generateCredential, generateTrusteeKey, partialDecrypt, verifyElection } from '@evoting/crypto'
+import { buildTd1, bytesToBase64, prepareBallot, quorumState, submitAllTrusteeKeys, submitBallot, type ApiClient, type Election } from '@evoting/api'
+import { generateCredential, partialDecrypt, verifyElection } from '@evoting/crypto'
 import { createTestChip, createTestChipWithKeys } from '../src/nfc/test-pki.js'
 import { databaseAvailable, electionInput, rejects, resetDatabase, sql, startServer, type TestServer } from './helpers.js'
 
@@ -85,7 +85,7 @@ describe('backend: comisia', { skip: !available }, () => {
     await assert.rejects(s.api.deleteElection(election.id), rejects(404))
     // jurnalul păstrează ștergerea, fără legătură cu scrutinul dispărut
     const { trusteeTokens, election: kept } = await s.api.createElection(electionInput())
-    for (const t of trusteeTokens) await s.api.submitTrusteeKey(kept.id, t.token, generateTrusteeKey(kept.id, t.trusteeId).publicKey)
+    await submitAllTrusteeKeys(s.api, kept.id, trusteeTokens)
     await s.api.importEligible(kept.id, '5040312170018')
     await s.api.openElection(kept.id)
     await assert.rejects(s.api.updateElection(kept.id, { title: 'x' }), rejects(409))
@@ -95,8 +95,7 @@ describe('backend: comisia', { skip: !available }, () => {
   it('votul alb e un candidat special: criptat la fel, numărat separat', async () => {
     const { election, trusteeTokens } = await s.api.createElection(electionInput({ allowBlank: true, trustees: [{ name: 'T' }] }))
     assert.equal(election.candidates.at(-1)!.kind, 'blank')
-    const key = generateTrusteeKey(election.id, trusteeTokens[0].trusteeId)
-    await s.api.submitTrusteeKey(election.id, trusteeTokens[0].token, key.publicKey)
+    const key = { keyPair: (await submitAllTrusteeKeys(s.api, election.id, trusteeTokens)).keys[0] }
     await s.api.importEligible(election.id, '5040312170018\n6050101400015')
     const opened: Election = await s.api.openElection(election.id)
     const a = generateCredential()
@@ -122,8 +121,7 @@ describe('backend: comisia', { skip: !available }, () => {
     const LISTED = '1800101221144'
     const ABSENT = '2900101400014'
     const { election, trusteeTokens } = await s.api.createElection(electionInput({ trustees: [{ name: 'T' }] }))
-    const key = generateTrusteeKey(election.id, trusteeTokens[0].trusteeId)
-    await s.api.submitTrusteeKey(election.id, trusteeTokens[0].token, key.publicKey)
+    const key = { keyPair: (await submitAllTrusteeKeys(s.api, election.id, trusteeTokens)).keys[0] }
     await s.api.importEligible(election.id, [VOTED, REGISTERED, LISTED].join('\n'))
     const opened = await s.api.openElection(election.id)
     const voter = generateCredential()
@@ -180,8 +178,7 @@ describe('backend: comisia', { skip: !available }, () => {
     const LISTED = '1800101221144'
     const ABSENT = '2900101400014'
     const { election, trusteeTokens } = await s.api.createElection(electionInput({ trustees: [{ name: 'T' }] }))
-    const key = generateTrusteeKey(election.id, trusteeTokens[0].trusteeId)
-    await s.api.submitTrusteeKey(election.id, trusteeTokens[0].token, key.publicKey)
+    const key = { keyPair: (await submitAllTrusteeKeys(s.api, election.id, trusteeTokens)).keys[0] }
     await s.api.importEligible(election.id, [VOTED, REGISTERED, LISTED].join('\n'))
     const opened = await s.api.openElection(election.id)
     const voter = generateCredential()
@@ -221,7 +218,7 @@ describe('backend: comisia', { skip: !available }, () => {
     assert.equal((await s.api.updateElection(other.id, { requireNfc: true })).requireNfc, true)
     assert.equal((await s.api.updateElection(other.id, { title: 'Doar titlul' })).requireNfc, true)
 
-    await s.api.submitTrusteeKey(election.id, trusteeTokens[0].token, generateTrusteeKey(election.id, trusteeTokens[0].trusteeId).publicKey)
+    await submitAllTrusteeKeys(s.api, election.id, trusteeTokens)
     await s.api.importEligible(election.id, CNP)
     const opened = await s.api.openElection(election.id)
     await assert.rejects(s.api.updateElection(election.id, { requireNfc: false }), rejects(409))
@@ -282,8 +279,7 @@ describe('backend: comisia', { skip: !available }, () => {
     // aceeași regulă și în baza de date
     await assert.rejects(sql('UPDATE elections SET quorum_numerator = 5 WHERE id = $1', [election.id]), /elections_quorum/)
 
-    const key = generateTrusteeKey(election.id, trusteeTokens[0].trusteeId)
-    await s.api.submitTrusteeKey(election.id, trusteeTokens[0].token, key.publicKey)
+    const key = { keyPair: (await submitAllTrusteeKeys(s.api, election.id, trusteeTokens)).keys[0] }
     await s.api.importEligible(election.id, '5040312170018\n6050101400015\n1960101400011\n6040312170011')
     await assert.rejects(s.api.cancelElection(election.id, 'Motiv destul de lung'), rejects(409, /configurare/))
     const opened = await s.api.openElection(election.id)
@@ -318,7 +314,7 @@ describe('backend: comisia', { skip: !available }, () => {
     assert.deepEqual((entry.payload as { reason: string; from: string }).from, 'open')
     const b = await s.api.getAuditBundle(election.id)
     assert.equal(b.election.status, 'cancelled')
-    const report = await verifyElection({ election: b.election, registrations: b.registrations, board: b.board, tally: b.tally, result: b.result })
+    const report = await verifyElection(b)
     assert.equal(report.ok, true)
     assert.match(report.steps.find((x) => x.id === 'aggregate')!.details.join(' '), /anulat/)
   })

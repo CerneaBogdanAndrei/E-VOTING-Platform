@@ -7,7 +7,7 @@
 
 import { ConflictException, ForbiddenException, Inject, Injectable, ServiceUnavailableException } from '@nestjs/common'
 import { base64ToBytes, isValidCnp, mrzFromDg1, parseMrz, type ChipCheck, type Registration, type RegistrationMethod, type TrustLevel } from '@evoting/api'
-import { cnpHmac, isCredentialPubkey, signRegistration } from '@evoting/crypto'
+import { cnpFingerprint, isCredentialPubkey, signRegistration } from '@evoting/crypto'
 import { AuditService } from '../audit/audit.service.js'
 import { bad, obj, str } from '../common/validate.js'
 import { CONFIG, type AppConfig } from '../config.js'
@@ -80,7 +80,6 @@ export class RegistrationService {
     chipCheck: ChipCheck | null = null,
   ): Promise<Registration> {
     if (!isCredentialPubkey(credentialPubkey)) throw bad('Cheia de credential nu e o cheie publică Ed25519 validă')
-    const hmac = cnpHmac(this.config.cnpHmacKey, cnp)
     const trustLevel: TrustLevel = method === 'nfc' ? 'criptografic' : 'optic'
     return this.db.transaction(async (client) => {
       // Blocare partajată: înregistrările unor persoane diferite merg în paralel (cu o bază la distanță,
@@ -91,6 +90,8 @@ export class RegistrationService {
       if (e.status !== 'draft' && e.status !== 'open') throw new ConflictException('Înregistrarea s-a închis pentru acest scrutin')
       // scrutin „doar NFC”: un MRZ citit optic (care poate fi și printat) nu ajunge
       if (e.require_nfc && method !== 'nfc') throw new ForbiddenException('Acest scrutin acceptă doar înregistrarea cu cartea electronică (NFC)')
+      // amprenta CNP-ului: la protocolul 2, un pseudonim diferit la fiecare scrutin
+      const hmac = cnpFingerprint(this.config.cnpHmacKey, { id: electionId, protocolVersion: e.protocol_version }, cnp)
       // semnătura autorității: cheia ei trebuie să fie chiar cea publicată pe scrutin
       let registrarSignature: string | null = null
       if (e.registrar_pubkey) {

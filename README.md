@@ -49,7 +49,7 @@ scripts/            versiunea (version.mjs), CHANGELOG-ul, licențele terților,
 ```bash
 npm install && npm run build
 npm run lint && npm run format:check
-npm test                                   # 76 + 47 de teste unitare, 73 pentru server (49 end-to-end pe PostgreSQL), 28 pentru site
+npm test                                   # 84 + 61 de teste unitare, 81 pentru server (57 end-to-end pe PostgreSQL), 30 pentru site
 
 npm run dev -w @evoting/web                # site-ul, cu serverul integrat: http://localhost:5173
 cd apps/mobile && npm ci && npm test             # aplicația mobilă: 23 de teste (pe telefon, APK-ul de mai jos)
@@ -77,7 +77,7 @@ Fără `TEST_DATABASE_URL`, testele serverului sunt sărite, nu picate. Pașii d
 
 1. Creezi proiectul pe [supabase.com](https://supabase.com). Parola bazei de date o păstrezi doar la tine, nu o trimiți nimănui.
 2. **Tabelele:** în panoul Supabase, **SQL Editor** → **New query** → lipești tot fișierul
-   [`apps/backend/sql/schema.sql`](apps/backend/sql/schema.sql) → **Run**. E toată schema (cele 11 tabele, constrângerile,
+   [`apps/backend/sql/schema.sql`](apps/backend/sql/schema.sql) → **Run**. E toată schema (cele 15 tabele, constrângerile,
    trigger-ele append-only, Row Level Security), generată din migrări cu `npm run sql -w @evoting/backend`. Pasul e
    opțional: la prima pornire, serverul creează singur aceleași tabele (sau `npm run migrate -w @evoting/backend`).
 3. Butonul **Connect** → **Direct** → **Session pooler** → copiezi adresa (portul 5432).

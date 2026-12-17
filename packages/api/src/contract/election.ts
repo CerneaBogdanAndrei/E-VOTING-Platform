@@ -57,6 +57,8 @@ export interface Trustee {
   publicKeyShare: string | null
   /** Dovada Schnorr că trustee-ul cunoaște xᵢ. */
   keyProof: ChaumPedersenProof | null
+  /** Protocolul 2: angajamentul cheii (SHA-256, hex), publicat înaintea ei; null până îl trimite trustee-ul. */
+  keyCommitment: string | null
   partialDecryptionSubmitted: boolean
   /** Doar la t-din-n: angajamentele și părțile criptate (runda a doua), publice. */
   dkg: Omit<DkgDealing, 'trusteeId'> | null
@@ -95,6 +97,15 @@ export interface Election {
   threshold: number | null
   /** Cheia publică Ed25519 a autorității de înregistrare; fiecare înregistrare e semnată cu ea. null la scrutinele vechi. */
   registrarPublicKey: string | null
+  /**
+   * 1: scrutinele de dinainte de versiunea 1.0. 2: angajamentele cheilor trustees înaintea cheilor, pseudonimul CNP
+   * diferit la fiecare scrutin, jurnalul de audit cu lanț de hash-uri și marca de timp la închidere.
+   */
+  protocolVersion: number
+  /** Când au fost șterse datele de identitate (lista de eligibili, legătura persoană–credential); null dacă nu încă. */
+  purgedAt: string | null
+  /** De când se pot șterge (după rezultat sau anulare, plus perioada de contestații); null cât timp scrutinul nu s-a încheiat. */
+  purgeAvailableAt: string | null
   /** Scrutinele de pe buletin, în ordine (cel puțin unul). */
   contests: Contest[]
   candidates: Candidate[]

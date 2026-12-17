@@ -58,6 +58,7 @@ export function createHttpClient(baseUrl: string, options: HttpClientOptions = {
     getTally: (id) => request('GET', `${e(id)}/tally`),
     getResult: (id) => request('GET', `${e(id)}/result`),
     getAuditBundle: (id) => request('GET', `${e(id)}/audit-bundle`),
+    getAuditedBallot: (id, code) => request('GET', `${e(id)}/audited-ballots/${encodeURIComponent(code)}`),
 
     createElection: (input) => request('POST', '/elections', { body: input, token: admin() }),
     updateElection: (id, input) => request('PATCH', e(id), { body: input, token: admin() }),
@@ -68,12 +69,14 @@ export function createHttpClient(baseUrl: string, options: HttpClientOptions = {
     openElection: (id) => request('POST', `${e(id)}/open`, { token: admin() }),
     closeElection: (id) => request('POST', `${e(id)}/close`, { token: admin() }),
     cancelElection: (id, reason) => request('POST', `${e(id)}/cancel`, { token: admin(), body: { reason } }),
+    purgeIdentityData: (id, confirm) => request('POST', `${e(id)}/purge`, { token: admin(), body: { confirm } }),
     getAuditLog: (id) => request('GET', `${e(id)}/audit-log`, { token: admin() }),
     checkAdmin: () => request('GET', '/admin/check', { token: admin() }),
     listMembers: () => request('GET', '/admin/members', { token: admin() }),
     createMember: (input) => request('POST', '/admin/members', { body: input, token: admin() }),
     revokeMember: (id) => request('DELETE', `/admin/members/${encodeURIComponent(id)}`, { token: admin() }),
 
+    commitTrusteeKey: (id, token, input) => request('POST', `${e(id)}/trustees/commit`, { body: input, token }),
     submitTrusteeKey: (id, token, key) => request('POST', `${e(id)}/trustees`, { body: key, token }),
     submitTrusteeDealing: (id, token, dealing) => request('POST', `${e(id)}/trustees/dealing`, { body: dealing, token }),
     confirmTrusteeShares: (id, token, input) => request('POST', `${e(id)}/trustees/confirm`, { body: input, token }),
@@ -84,5 +87,6 @@ export function createHttpClient(baseUrl: string, options: HttpClientOptions = {
     authChallenge: (id, credentialPubkey) => request('POST', '/auth/challenge', { body: { electionId: id, credentialPubkey } }),
     authVerify: (challengeId, signature) => request('POST', '/auth/verify', { body: { challengeId, signature } }),
     castBallot: (id, ballot, sessionToken) => request('POST', `${e(id)}/ballots`, { body: ballot, token: sessionToken }),
+    publishAuditedBallot: (id, input) => request('POST', `${e(id)}/audited-ballots`, { body: input }),
   }
 }

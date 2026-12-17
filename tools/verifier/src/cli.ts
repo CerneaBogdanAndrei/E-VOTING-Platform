@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Verificatorul public. Descarcă tot ce publică serverul și verifică, în ordine:
-// cheile, lanțul de hash-uri (și hash-ul publicat independent), semnăturile și
-// credentialele, dovezile ZK, agregatul și decriptarea. Nu are nevoie de niciun drept.
+// cheile, lanțul de hash-uri (și hash-ul publicat independent), marca de timp RFC 3161, semnăturile și
+// credentialele, dovezile ZK, agregatul, decriptarea și jurnalul de audit. Nu are nevoie de niciun drept.
 //
-//   evoting-verify --api URL --election ID [--head SEQ:HASH] [--save FIȘIER] [--json] [--workers N]
+//   evoting-verify --api URL --election ID [--head SEQ:HASH] [--save FIȘIER] [--json] [--workers N] [--tsa-ca PEM]
 //   evoting-verify --bundle FIȘIER [--head SEQ:HASH] [--workers N]
 //   evoting-verify audit-ballot --api URL --election ID --file AUDIT.json
 //
@@ -25,6 +25,8 @@ const { positionals, values } = parseArgs({
     file: { type: 'string' },
     json: { type: 'boolean' },
     workers: { type: 'string' },
+    'tsa-ca': { type: 'string', multiple: true },
+    'require-timestamp': { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
   },
 })
@@ -36,13 +38,15 @@ const HELP = `Verificator public – vot electronic verificabil
      --save FIȘIER     salvează datele descărcate, pentru arhivă sau verificare offline
      --json            raport în format JSON
      --workers N       pe câte fire se verifică semnăturile și dovezile (implicit: toate nucleele; 1 = un singur fir)
+     --tsa-ca FIȘIER   încă un certificat rădăcină de încredere pentru marca de timp (PEM; implicit doar FreeTSA)
+     --require-timestamp  un scrutin închis fără marcă de timp pică
   evoting-verify --bundle FIȘIER              verifică offline un fișier salvat
   evoting-verify audit-ballot --election ID --file AUDIT.json
                                               verifică un buletin auditat (provocarea Benaloh)
 
 Codul de ieșire e 0 doar dacă toate verificările trec.`
 
-const options = { ...values, api: values.api! }
+const options = { ...values, api: values.api!, tsaCa: values['tsa-ca'], requireTimestamp: values['require-timestamp'] }
 
 try {
   const [command] = positionals

@@ -2,18 +2,50 @@
 // credentiale înregistrate, board-ul, agregatul, decriptările parțiale și
 // rezultatul) și reface fiecare pas. Orice pas picat spune exact unde.
 
+import { checkAuditChain, type AuditChainEntry } from './audit-chain.js'
 import { ballotHash, contestRanges } from './ballot.js'
-import { computeEntryHash, countedEntries, entryToBallot, genesisHash } from './board.js'
+import { boardTimestampStatement, computeEntryHash, countedEntries, entryToBallot, genesisHash } from './board.js'
 import { verifyRegistration } from './credential.js'
 import { checkDealing, lagrangeCoefficients, verificationKey, type DkgDealing, type DkgParticipant } from './dkg.js'
 import { sequentialWork, type BallotWork } from './parallel.js'
-import { combinePublicKeys, verifyPartialDecryption, verifyTrusteeKey } from './trustee.js'
+import { combinePublicKeys, matchesCommitment, verifyPartialDecryption, verifyTrusteeKey } from './trustee.js'
 import { combinePartialDecryptions } from './tally.js'
 import type { BoardEntry, Ciphertext, ChaumPedersenProof, ElectionParams, PartialDecryption } from './types.js'
+
+/** Marca de timp RFC 3161 pusă pe registru la închidere (protocolul 2). */
+export interface BoardTimestamp {
+  /** Intrarea marcată: ultima de la închidere (0 la un registru gol) și hash-ul ei. */
+  boardSeq: number
+  boardHead: string
+  /** Autoritatea de marcare a timpului (TSA) întrebată. */
+  tsaUrl: string
+  /** Răspunsul ei: TimeStampToken (CMS SignedData cu TSTInfo), DER în base64. */
+  token: string
+  /** Ora semnată de autoritate (genTime), ISO 8601. */
+  genTime: string
+}
+
+export interface TimestampCheck {
+  ok: boolean
+  details: string[]
+  problems: string[]
+}
+
+/**
+ * Verifică semnătura autorității de marcare a timpului și că ea a semnat exact SHA-256(`statement`), declarația
+ * registrului (`boardTimestampStatement`). E injectată, pentru că cere ASN.1 și CMS (pe site și în CLI vine din
+ * `@evoting/api/timestamp`); fără ea, pasul verifică doar că marca se referă la registrul publicat.
+ */
+export type TimestampVerifier = (timestamp: BoardTimestamp, statement: Uint8Array) => Promise<TimestampCheck>
 
 export interface AuditBundle {
   election: {
     id: string
+    /**
+     * 1: scrutinele de dinainte de versiunea 1.0; 2: cheile trustees cu angajament publicat înainte (A4), jurnalul
+     * de audit cu lanț de hash-uri și marca de timp la închidere. Lipsă = 1.
+     */
+    protocolVersion?: number
     publicKey: string | null
     /** `contest`: scrutinul de pe buletin căruia îi aparține opțiunea (0 dacă e unul singur). */
     candidates: { id: string; position: number; name?: string; contest?: number }[]
@@ -25,6 +57,8 @@ export interface AuditBundle {
       name?: string
       publicKeyShare: string | null
       keyProof?: ChaumPedersenProof | null
+      /** Protocolul 2: angajamentul cheii, publicat înaintea ei. */
+      keyCommitment?: string | null
       /** Doar la t-din-n: împărțirea publicată în runda a doua și confirmarea din a treia. */
       dkg?: { commitments: string[]; shares: { to: string; value: string }[] } | null
       dkgConfirmed?: boolean
@@ -46,9 +80,13 @@ export interface AuditBundle {
   board: BoardEntry[]
   tally?: { aggregate: Ciphertext[] | null; partials: PartialDecryption[] } | null
   result?: { counts: { candidateId: string; votes: number }[]; totalBallots: number } | null
+  /** Jurnalul de audit al scrutinului, cu lanțul lui de hash-uri (protocolul 2). */
+  auditLog?: AuditChainEntry[] | null
+  /** Marca de timp de la închidere (protocolul 2); lipsă cât timp votul e deschis sau dacă autoritatea n-a răspuns încă. */
+  timestamp?: BoardTimestamp | null
 }
 
-export type StepId = 'keys' | 'chain' | 'credentials' | 'proofs' | 'aggregate' | 'decryption'
+export type StepId = 'keys' | 'chain' | 'timestamp' | 'credentials' | 'proofs' | 'aggregate' | 'decryption' | 'audit'
 export type StepStatus = 'ok' | 'fail' | 'skipped'
 
 export interface Failure {
@@ -84,15 +122,21 @@ export interface VerifyOptions {
    * cu `createNodeWork` (din `@evoting/crypto/node`) sau cu Web Workers, în paralel. Raportul e același.
    */
   work?: BallotWork
+  /** Verificarea semnăturii mărcii de timp (vezi `TimestampVerifier`). */
+  timestamp?: TimestampVerifier
+  /** Un scrutin închis fără marcă de timp pică (implicit, pasul e doar sărit). */
+  requireTimestamp?: boolean
 }
 
 export const STEP_TITLES: Record<StepId, string> = {
   keys: 'Cheile trustees și cheia scrutinului',
   chain: 'Lanțul de hash-uri al registrului',
+  timestamp: 'Marca de timp de la închidere (RFC 3161)',
   credentials: 'Semnăturile și credentialele înregistrate',
   proofs: 'Dovezile zero-knowledge ale buletinelor',
   aggregate: 'Agregatul homomorf, recalculat de la zero',
   decryption: 'Decriptările parțiale și rezultatul',
+  audit: 'Jurnalul de audit, cu lanțul lui de hash-uri',
 }
 
 const MAX_LISTED_FAILURES = 50
@@ -146,6 +190,7 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
   const contestTitle = (k: number) => election.contests?.find((c) => c.position === k)?.title ?? `scrutinul ${k + 1}`
   const ranges: [number, number][] = layoutError || n === 0 ? [[0, n]] : contestRanges({ candidateCount: n, contests: sizes })
   const threshold = election.threshold ?? null
+  const protocol = election.protocolVersion ?? 1
   const trusteeName = (t: { id: string; name?: string }) => `trustee-ul ${t.name ?? t.id}`
 
   // 0. Cheile
@@ -159,10 +204,23 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
       fail(keys, `trustee-ul ${t.name ?? t.id}`, 'Dovada Schnorr a cheii nu e validă')
     }
   }
+  // protocolul 2 (A4): fiecare cheie corespunde angajamentului publicat înaintea ei
+  if (protocol >= 2) {
+    for (const t of election.trustees) {
+      if (!t.publicKeyShare || !t.keyProof) continue
+      if (!t.keyCommitment) fail(keys, trusteeName(t), 'Lipsește angajamentul cheii (publicat înaintea ei)')
+      else if (!matchesCommitment(election.id, { trusteeId: t.id, publicKeyShare: t.publicKeyShare, proof: t.keyProof }, t.keyCommitment)) {
+        fail(keys, trusteeName(t), 'Cheia dezvăluită nu corespunde angajamentului publicat înainte')
+      }
+    }
+  }
   if (keys.status === 'ok') {
     const expected = combinePublicKeys(election.trustees.map((t) => t.publicKeyShare!))
     if (expected !== election.publicKey) fail(keys, 'cheia scrutinului', 'Y publicat ≠ Y₁ + … + Yₙ')
-    else keys.details.push(`${election.trustees.length} chei Yᵢ cu dovezi valide; Y = ΣYᵢ`)
+    else {
+      keys.details.push(`${election.trustees.length} chei Yᵢ cu dovezi valide; Y = ΣYᵢ`)
+      if (protocol >= 2) keys.details.push('Fiecare cheie corespunde angajamentului ei, publicat înainte ca vreo cheie să fie dezvăluită')
+    }
   }
   // t-din-n: împărțirile (angajamente Feldman, Cᵢ₀ = Yᵢ, câte o parte pentru fiecare), confirmările și cheile Y'ⱼ
   const participants: DkgParticipant[] = election.trustees.map((t, k) => ({ trusteeId: t.id, index: k + 1, publicKeyShare: t.publicKeyShare ?? '' }))
@@ -240,6 +298,53 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
     else chain.details.push(`Intrarea #${seq} corespunde hash-ului publicat independent`)
   }
   if (chain.status === 'ok') chain.details.push(`${board.length} intrări legate corect; ultimul hash ${head.slice(0, 16)}…`)
+
+  // 1b. Marca de timp de la închidere: se referă la registrul publicat, întreg, și e semnată de autoritate
+  const stamp = begin(step('timestamp'), 1)
+  const ts = bundle.timestamp ?? null
+  const finished = election.status === 'closed' || election.status === 'tallied'
+  if (!ts) {
+    stamp.status = options.requireTimestamp && finished ? 'fail' : 'skipped'
+    if (stamp.status === 'fail') stamp.failures.push({ where: 'registrul', message: 'Scrutinul e închis, dar registrul nu are marcă de timp' })
+    stamp.details.push(
+      !finished
+        ? 'Marca de timp se pune la închiderea votului'
+        : protocol >= 2
+          ? 'Registrul nu are (încă) marcă de timp: autoritatea de marcare a timpului n-a răspuns sau serverul nu o folosește'
+          : 'Scrutin de dinainte de versiunea 1.0: fără marcă de timp',
+    )
+  } else {
+    const where = 'marca de timp'
+    try {
+      if (!Number.isInteger(ts.boardSeq) || ts.boardSeq < 0 || ts.boardSeq > board.length) {
+        fail(stamp, where, `Se referă la intrarea #${ts.boardSeq}, care nu există în registru`)
+      } else {
+        const expectedHead = ts.boardSeq === 0 ? genesisHash(election.id) : board[ts.boardSeq - 1]?.hash
+        if (ts.boardHead !== expectedHead) fail(stamp, where, `Hash-ul marcat nu e cel al intrării #${ts.boardSeq} din registru: registrul a fost rescris`)
+        if (finished && ts.boardSeq !== board.length) {
+          fail(stamp, where, `Marca acoperă ${ts.boardSeq} buletine, registrul de la închidere are ${board.length}`)
+        }
+      }
+      if (stamp.status === 'ok') {
+        const statement = boardTimestampStatement(election.id, ts.boardSeq, ts.boardHead)
+        if (options.timestamp) {
+          const check = await options.timestamp(ts, statement)
+          for (const p of check.problems) fail(stamp, where, p)
+          stamp.details.push(...check.details)
+        } else {
+          stamp.status = 'skipped'
+          stamp.details.push(`Marca se referă la registrul publicat (${ts.boardSeq} buletine); semnătura autorității se verifică pe site și în CLI`)
+        }
+        const last = ts.boardSeq > 0 ? Date.parse(board[ts.boardSeq - 1]?.receivedAt) : NaN
+        const marked = Date.parse(ts.genTime)
+        if (Number.isNaN(marked)) fail(stamp, where, 'Ora mărcii nu e validă')
+        else if (!Number.isNaN(last) && marked < last) fail(stamp, where, 'Ora mărcii e mai veche decât ultimul buletin marcat')
+      }
+    } catch (err) {
+      fail(stamp, where, `Marcă malformată: ${errorText(err)}`)
+    }
+    options.onProgress?.('timestamp', 1, 1)
+  }
 
   // 2. Semnături și credentiale
   const creds = begin(step('credentials'), board.length)
@@ -419,6 +524,36 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
         fail(dec, 'combinare', err instanceof Error ? err.message : String(err))
       }
     }
+  }
+
+  // 6. Jurnalul de audit: lanțul lui și, la protocolul 2, angajamentele cheilor înaintea oricărei chei
+  const audit = begin(step('audit'), bundle.auditLog?.length ?? 0)
+  const log = bundle.auditLog ?? null
+  if (!log) {
+    if (protocol >= 2) fail(audit, 'jurnalul', 'Serverul nu a publicat jurnalul de audit')
+    else {
+      audit.status = 'skipped'
+      audit.details.push('Scrutin de dinainte de versiunea 1.0: jurnalul nu are lanț de hash-uri')
+    }
+  } else {
+    for (const p of checkAuditChain(election.id, log)) fail(audit, p.where, p.message)
+    if (protocol >= 2) {
+      const at = (action: string) => log.flatMap((e, k) => (e?.action === action ? [k] : []))
+      const commits = at('trustee.commit')
+      const reveals = at('trustee.key')
+      const committed = new Set(commits.map((k) => String(log[k].actor).replace(/^trustee:/, '')))
+      for (const t of election.trustees) {
+        if (t.publicKeyShare && !committed.has(t.id)) fail(audit, trusteeName(t), 'Jurnalul nu conține angajamentul cheii lui')
+      }
+      if (reveals.length && commits.length && Math.min(...reveals) < Math.max(...commits)) {
+        fail(audit, `intrarea #${Math.min(...reveals) + 1} din jurnal`, 'O cheie a fost dezvăluită înainte ca toți trustees să-și fi publicat angajamentul')
+      }
+    }
+    if (audit.status === 'ok') {
+      audit.details.push(`${log.length} intrări legate corect; ultima: ${log.at(-1)?.action ?? '—'}`)
+      if (protocol >= 2) audit.details.push('Toate angajamentele cheilor apar în jurnal înaintea primei chei dezvăluite')
+    }
+    options.onProgress?.('audit', log.length, log.length)
   }
 
   return { ok: steps.every((s) => s.status !== 'fail'), steps, head, ballots: board.length }

@@ -3,6 +3,7 @@
 
 import type { Ballot, BoardEntry, DkgComplaint, DkgDealing, PartialDecryption, TrusteePublicKey } from '@evoting/crypto'
 import type { AdminIdentity, CommissionMember, CreateMemberInput, CreatedMember } from './admin.js'
+import type { AuditedBallot, AuditedBallotInput } from '../audited-ballot.js'
 import type { AuditBundleResponse, AuditLogEntry, BoardHead, BoardPage, ElectionResult, TallyInfo } from './board.js'
 import type {
   CreateElectionInput,
@@ -33,6 +34,8 @@ export interface ApiClient {
   /** 404 până la publicarea rezultatului. */
   getResult(id: string): Promise<ElectionResult>
   getAuditBundle(id: string): Promise<AuditBundleResponse>
+  /** Un buletin auditat (Benaloh), după codul lui scurt; 404 dacă nu există. */
+  getAuditedBallot(id: string, code: string): Promise<AuditedBallot>
 
   // comisia (cer token de comisie; rolul `observator` doar citește)
   createElection(input: CreateElectionInput): Promise<CreatedElection>
@@ -53,6 +56,11 @@ export interface ApiClient {
   closeElection(id: string): Promise<Election>
   /** Scrutin deschis sau închis (înainte de rezultat): devine `cancelled`, cu motivul dat; nu se mai votează și nu se numără. */
   cancelElection(id: string, reason: string): Promise<Election>
+  /**
+   * GDPR: după rezultat (sau anulare) și perioada de contestații, șterge definitiv lista de eligibili și legătura
+   * persoană–credential; registrul rămâne verificabil. `confirm` repetă ID-ul scrutinului. Doar rolul `comisie`.
+   */
+  purgeIdentityData(id: string, confirm: string): Promise<Election>
   getAuditLog(id: string): Promise<AuditLogEntry[]>
   /** Cine e autentificat; 401 dacă token-ul e greșit. */
   checkAdmin(): Promise<AdminIdentity>
@@ -61,6 +69,8 @@ export interface ApiClient {
   revokeMember(id: string): Promise<void>
 
   // trustees (cer token-ul trustee-ului)
+  /** Protocolul 2: angajamentul cheii, înaintea cheii (după ce l-au trimis toți, se trimite cheia). */
+  commitTrusteeKey(id: string, token: string, input: { trusteeId: string; commitment: string }): Promise<Election>
   submitTrusteeKey(id: string, token: string, key: TrusteePublicKey): Promise<Election>
   /** t-din-n, runda a doua: angajamentele și părțile criptate, după ce toți și-au trimis cheia. */
   submitTrusteeDealing(id: string, token: string, dealing: DkgDealing): Promise<Election>
@@ -74,4 +84,6 @@ export interface ApiClient {
   authChallenge(id: string, credentialPubkey: string): Promise<AuthChallenge>
   authVerify(challengeId: string, signature: string): Promise<AuthSession>
   castBallot(id: string, ballot: Ballot, sessionToken: string): Promise<BallotReceipt>
+  /** Publică un buletin auditat (cu r-urile), ca să fie verificat pe alt dispozitiv; întoarce codul lui scurt. */
+  publishAuditedBallot(id: string, input: AuditedBallotInput): Promise<AuditedBallot>
 }

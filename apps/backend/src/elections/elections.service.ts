@@ -26,14 +26,16 @@ import {
   type EligibleRemoveResult,
   type UpdateElectionInput,
 } from '@evoting/api'
-import { cnpHmac, computeAggregate } from '@evoting/crypto'
+import { cnpFingerprint, computeAggregate } from '@evoting/crypto'
 import { adminActor } from '../admin/admin.guard.js'
 import { AuditService } from '../audit/audit.service.js'
 import { randomToken, sha256 } from '../common/security.js'
 import { arr, bad, isoDate, obj, str } from '../common/validate.js'
 import { CONFIG, type AppConfig } from '../config.js'
 import { Database, type Queryable } from '../db/database.service.js'
+import { TimestampsService } from '../timestamps/timestamps.service.js'
 import { slug } from './election.rows.js'
+import { purgeIdentity, PurgeRefused } from './purge.js'
 import { ElectionsRepository } from './elections.repository.js'
 
 const IMPORT_CHUNK = 1000
@@ -90,6 +92,7 @@ export class ElectionsService {
     private readonly db: Database,
     private readonly elections: ElectionsRepository,
     private readonly audit: AuditService,
+    private readonly timestamps: TimestampsService,
     @Inject(CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -218,7 +221,7 @@ export class ElectionsService {
     return this.elections.get(id)
   }
 
-  /** Doar în `draft`: șterge scrutinul și tot ce ține de el. Jurnalul rămâne, cu election_id gol. */
+  /** Doar în `draft`: șterge scrutinul și tot ce ține de el. Jurnalul (append-only) rămâne, cu ID-ul scrutinului șters. */
   async remove(id: string, by: AdminIdentity): Promise<void> {
     await this.db.transaction(async (client) => {
       const e = await this.elections.lock(client, id)
@@ -227,29 +230,34 @@ export class ElectionsService {
       for (const table of ['registrations', 'eligible_voters', 'trustees', 'candidates', 'contests', 'auth_challenges']) {
         await client.query(`DELETE FROM ${table} WHERE election_id = $1`, [id])
       }
-      await client.query('UPDATE audit_log SET election_id = NULL WHERE election_id = $1', [id])
       await client.query('DELETE FROM elections WHERE id = $1', [id])
       await this.audit.log(adminActor(by), 'election.delete', null, { id, title: rows[0]?.title }, client)
     })
   }
 
   /**
-   * CSV-ul cu CNP-uri transformat în HMAC-uri. CNP-urile în clar nu se salvează și nu se loghează;
+   * CNP-urile valide din CSV. Nu se salvează și nu se loghează: în bază ajunge doar amprenta lor (`fingerprint`);
    * pentru liniile invalide, în răspuns apare doar numărul liniei și o mască, ca un CNP greșit să nu ajungă în loguri.
    */
-  private hmacsFromCsv(csv: unknown): { hmacs: string[]; invalid: { line: number; value: string }[] } {
+  private cnpsFromCsv(csv: unknown): { cnps: string[]; invalid: { line: number; value: string }[] } {
     if (typeof csv !== 'string') throw bad('Se așteaptă un fișier CSV (Content-Type: text/csv)')
     const { valid, invalid } = parseCnpList(csv)
-    return { hmacs: valid.map((cnp) => cnpHmac(this.config.cnpHmacKey, cnp)), invalid: masked(invalid) }
+    return { cnps: valid, invalid: masked(invalid) }
   }
 
-  /** CSV cu un CNP pe linie; în bază intră doar HMAC(CNP). */
+  /** Amprenta CNP-ului la acest scrutin: la protocolul 2, un pseudonim diferit la fiecare scrutin (packages/crypto). */
+  private fingerprint(id: string, protocolVersion: number, cnp: string) {
+    return cnpFingerprint(this.config.cnpHmacKey, { id, protocolVersion }, cnp)
+  }
+
+  /** CSV cu un CNP pe linie; în bază intră doar amprenta CNP-ului (pseudonimul lui la acest scrutin). */
   async importEligible(id: string, csv: unknown, by: AdminIdentity): Promise<EligibleImportResult> {
-    const { hmacs, invalid } = this.hmacsFromCsv(csv)
+    const { cnps, invalid } = this.cnpsFromCsv(csv)
     const result: EligibleImportResult = { imported: 0, duplicates: 0, invalid }
     await this.db.transaction(async (client) => {
       const e = await this.elections.lock(client, id)
       if (e.status !== 'draft' && e.status !== 'open') throw new ConflictException('Lista se poate completa doar înainte de închiderea votului')
+      const hmacs = cnps.map((cnp) => this.fingerprint(id, e.protocol_version, cnp))
       const unique = [...new Set(hmacs)]
       result.duplicates += hmacs.length - unique.length
       for (let k = 0; k < unique.length; k += IMPORT_CHUNK) {
@@ -278,12 +286,12 @@ export class ElectionsService {
    * și ele, deci credentialul nu mai poate vota. Cine a votat deja rămâne: votul de pe board nu se scoate.
    */
   async removeEligible(id: string, csv: unknown, by: AdminIdentity): Promise<EligibleRemoveResult> {
-    const { hmacs, invalid } = this.hmacsFromCsv(csv)
-    const unique = [...new Set(hmacs)]
+    const { cnps, invalid } = this.cnpsFromCsv(csv)
     const result: EligibleRemoveResult = { removed: 0, registrationsRemoved: 0, notFound: 0, voted: 0, invalid }
     await this.db.transaction(async (client) => {
       const e = await this.elections.lock(client, id)
       if (e.status !== 'draft' && e.status !== 'open') throw new ConflictException('Lista se poate modifica doar înainte de închiderea votului')
+      const unique = [...new Set(cnps.map((cnp) => this.fingerprint(id, e.protocol_version, cnp)))]
       const voted = await client.query<{ cnp_hmac: string }>(
         `SELECT r.cnp_hmac FROM registrations r
          JOIN ballots b ON b.election_id = r.election_id AND b.credential_pubkey = r.credential_pubkey
@@ -318,12 +326,14 @@ export class ElectionsService {
   async electronicVoters(id: string, csv: unknown, by: AdminIdentity): Promise<ElectronicVotersResult> {
     if (typeof csv !== 'string') throw bad('Se așteaptă un fișier CSV (Content-Type: text/csv)')
     const { rows, invalid } = parseCnpRows(csv)
-    const hmacOf = new Map(rows.map(({ cnp }) => [cnp, cnpHmac(this.config.cnpHmacKey, cnp)]))
-    const unique = [...new Set(hmacOf.values())]
     return this.db.transaction(async (client) => {
       const e = await this.elections.lock(client, id, 'share')
       const refusal = electronicVotersRefusal(e.status)
       if (refusal) throw new ConflictException(refusal)
+      if (e.purged_at)
+        throw new ConflictException('Datele de identitate ale scrutinului au fost șterse după perioada de contestații: lista nu mai poate fi verificată')
+      const hmacOf = new Map(rows.map(({ cnp }) => [cnp, this.fingerprint(id, e.protocol_version, cnp)]))
+      const unique = [...new Set(hmacOf.values())]
       const voted = new Set<string>()
       for (let k = 0; k < unique.length; k += IMPORT_CHUNK) {
         const found = await client.query<{ cnp_hmac: string }>(
@@ -368,7 +378,10 @@ export class ElectionsService {
     return this.elections.get(id)
   }
 
-  /** La închidere, serverul calculează și publică criptotextele agregate per candidat. */
+  /**
+   * La închidere, serverul calculează și publică criptotextele agregate per candidat. La protocolul 2, amprenta
+   * registrului de atunci primește, după COMMIT, marca de timp a autorității (TimestampsService).
+   */
   async close(id: string, actor: string, extra: Record<string, unknown> = {}): Promise<Election> {
     await this.db.transaction(async (client) => {
       const e = await this.elections.lock(client, id)
@@ -386,7 +399,9 @@ export class ElectionsService {
       await client.query("UPDATE elections SET status = 'closed', aggregate = $2 WHERE id = $1", [id, JSON.stringify(aggregate)])
       const head = await this.elections.head(id, client)
       await this.audit.log(actor, 'election.close', id, { ballots: head.seq, counted: ballots.rowCount, head: head.seq ? head : null, ...extra }, client)
+      await this.timestamps.prepare(client, id, head, e.protocol_version)
     })
+    await this.timestamps.stamp(id)
     return this.elections.get(id)
   }
 
@@ -408,6 +423,26 @@ export class ElectionsService {
       await client.query("UPDATE elections SET status = 'cancelled', cancelled_at = now(), cancel_reason = $2 WHERE id = $1", [id, reason])
       const head = await this.elections.head(id, client)
       await this.audit.log(adminActor(by), 'election.cancel', id, { reason, from: e.status, head: head.seq ? head : null }, client)
+    })
+    return this.elections.get(id)
+  }
+
+  /**
+   * GDPR, limitarea stocării: după rezultat (sau anulare) și după perioada de contestații (PURGE_AFTER_HOURS), șterge
+   * definitiv lista de eligibili și legătura persoană–credential. Registrul și tot ce se verifică public rămân.
+   * Cererea repetă ID-ul scrutinului (`confirm`), ca ștergerea să nu se poată face dintr-o greșeală de clic.
+   */
+  async purge(id: string, body: unknown, by: AdminIdentity): Promise<Election> {
+    const confirm = obj(body, 'confirmarea').confirm
+    if (confirm !== id) throw bad('Ca să confirmi ștergerea definitivă, scrie ID-ul scrutinului')
+    await this.db.transaction(async (client) => {
+      await this.elections.lock(client, id)
+      try {
+        await purgeIdentity(client, id, { actor: adminActor(by), purgeAfterHours: this.config.purgeAfterHours })
+      } catch (err) {
+        if (err instanceof PurgeRefused) throw new ConflictException(err.message)
+        throw err
+      }
     })
     return this.elections.get(id)
   }

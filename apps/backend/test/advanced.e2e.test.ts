@@ -12,13 +12,15 @@ import {
   submitBallot,
   verifyOwnBallot,
   type Election,
+  newTrusteeKey,
+  revealKey,
+  submitAllTrusteeKeys,
   type TrusteeToken,
 } from '@evoting/api'
 import {
   dealShares,
   encryptBallot,
   generateCredential,
-  generateTrusteeKey,
   makeComplaint,
   openShare,
   partialDecrypt,
@@ -46,12 +48,7 @@ describe('backend: scrutine pe același buletin, revot, t-din-n, autoritatea de 
 
   /** Cheile tuturor trustees (n-din-n), eligibilii și deschiderea. */
   async function openWithKeys(e: Election, tokens: TrusteeToken[]) {
-    const keys: TrusteeKeyPair[] = []
-    for (const t of tokens) {
-      const k = generateTrusteeKey(e.id, t.trusteeId)
-      keys.push(k.keyPair)
-      await s.api.submitTrusteeKey(e.id, t.token, k.publicKey)
-    }
+    const { keys } = await submitAllTrusteeKeys(s.api, e.id, tokens)
     await s.api.importEligible(e.id, CNPS.join('\n'))
     return { opened: await s.api.openElection(e.id), keys }
   }
@@ -189,10 +186,12 @@ describe('backend: scrutine pe același buletin, revot, t-din-n, autoritatea de 
     const { election, trusteeTokens } = await s.api.createElection(electionInput({ title: 'Prag 2 din 3', trustees, threshold: 2 }))
     assert.equal(election.threshold, 2)
     const keys = []
-    for (const t of trusteeTokens) {
-      const k = generateTrusteeKey(election.id, t.trusteeId)
+    // protocolul 2: întâi angajamentele tuturor, apoi cheile
+    const generated = trusteeTokens.map((t) => ({ t, ...newTrusteeKey(election.id, t.trusteeId) }))
+    for (const g of generated) await s.api.commitTrusteeKey(election.id, g.t.token, { trusteeId: g.t.trusteeId, commitment: g.commitment })
+    for (const { t, ...k } of generated) {
       keys.push(k.keyPair)
-      await s.api.submitTrusteeKey(election.id, t.token, k.publicKey)
+      await revealKey(s.api, election.id, t.token, k)
       if (keys.length === 1) {
         await assert.rejects(
           s.api.submitTrusteeDealing(election.id, t.token, { trusteeId: t.trusteeId, commitments: [], shares: [] }),
@@ -293,7 +292,7 @@ describe('backend: scrutine pe același buletin, revot, t-din-n, autoritatea de 
         box.api.registerOcr(election.id, { cnp: CNPS[0], credentialPubkey: generateCredential().publicKey }),
         rejects(404, /autoritatea de înregistrare/),
       )
-      for (const t of trusteeTokens) await box.api.submitTrusteeKey(election.id, t.token, generateTrusteeKey(election.id, t.trusteeId).publicKey)
+      await submitAllTrusteeKeys(box.api, election.id, trusteeTokens)
       await box.api.importEligible(election.id, CNPS[0])
       const opened = await box.api.openElection(election.id)
       const v = generateCredential()
@@ -319,7 +318,7 @@ describe('backend: scrutine pe același buletin, revot, t-din-n, autoritatea de 
     const pooled = await startServer({ ballotWorkers: 2 })
     try {
       const { election, trusteeTokens } = await pooled.api.createElection(electionInput({ title: 'Pe fire' }))
-      for (const t of trusteeTokens) await pooled.api.submitTrusteeKey(election.id, t.token, generateTrusteeKey(election.id, t.trusteeId).publicKey)
+      await submitAllTrusteeKeys(pooled.api, election.id, trusteeTokens)
       await pooled.api.importEligible(election.id, CNPS.join('\n'))
       const opened = await pooled.api.openElection(election.id)
       const voters = await Promise.all(

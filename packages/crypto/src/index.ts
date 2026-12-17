@@ -1,6 +1,17 @@
 export * from './types.js'
 export { canonicalJson, isHex, bytesToHex, hexToBytes } from './encoding.js'
-export { sha256Hex, hmacSha256Hex, hashObject, cnpHmac, hashToScalar } from './hash.js'
+export {
+  sha256Hex,
+  hmacSha256Hex,
+  hashObject,
+  cnpHmac,
+  cnpPseudonym,
+  cnpFingerprint,
+  CNP_PSEUDONYM_DOMAIN,
+  hashToScalar,
+  lengthPrefixed,
+  hashParts,
+} from './hash.js'
 export { G, Q, CryptoFormatError, pointFromHex, pointToHex, scalarFromHex, scalarToHex, randomScalar, encodeSmall } from './group.js'
 export { encrypt, preparePublicKey, decodeCiphertext, encodeCiphertext, addCiphertexts, decryptToPoint } from './elgamal.js'
 export { DOMAIN, proveEqualLogs, verifyEqualLogs, proveSchnorr, verifySchnorr, proveZeroOne, verifyZeroOne } from './proofs.js'
@@ -35,6 +46,9 @@ export {
 export {
   generateTrusteeKey,
   verifyTrusteeKey,
+  keyCommitment,
+  matchesCommitment,
+  KEY_COMMITMENT_DOMAIN,
   combinePublicKeys,
   partialDecrypt,
   verifyPartialDecryption,
@@ -50,8 +64,21 @@ export {
   checkOwnEntry,
   countedEntries,
   normalizeTrackingCode,
+  boardTimestampImprint,
+  boardTimestampStatement,
+  BOARD_TIMESTAMP_DOMAIN,
   type EntryCheck,
 } from './board.js'
+export {
+  AUDIT_DOMAIN,
+  AUDIT_GENESIS_DOMAIN,
+  auditGenesis,
+  auditEntryHash,
+  appendAuditEntry,
+  checkAuditChain,
+  type AuditChainEntry,
+  type AuditChainProblem,
+} from './audit-chain.js'
 export {
   DKG_DOMAIN,
   checkThreshold,
@@ -93,4 +120,7 @@ export {
   type StepId,
   type StepStatus,
   type Failure,
+  type BoardTimestamp,
+  type TimestampVerifier,
+  type TimestampCheck,
 } from './verify.js'

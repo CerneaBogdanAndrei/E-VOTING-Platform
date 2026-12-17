@@ -1,7 +1,7 @@
 // Panoul comisiei, pe serverul integrat (intrat cu token-ul demonstrației): închiderea cu confirmare,
 // token-urile trustees care nu se pierd, scoaterea din lista de eligibili, scrutinul „doar NFC” și membrii.
 
-import { cleanup, screen, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { generateCredential } from '@evoting/crypto'
 import { ApiError, DEMO_ADMIN_TOKEN, api, demoTools, prepareBallot, submitBallot, type Election } from '../src/api'
@@ -127,6 +127,51 @@ describe('panoul comisiei', () => {
     expect(click).toHaveBeenCalled()
     expect(await created[0].text()).toBe('cnp;nume\r\n5040312170018;Popescu Ana\r\n')
     click.mockRestore()
+  })
+
+  it('modul rapid: panoul generează cheile tuturor trustees (angajamente, apoi chei), descarcă fișierul criptat, apoi decriptează automat din el', async () => {
+    const { election, trusteeTokens } = await api.createElection({
+      title: 'Chei automate',
+      opensAt: new Date(Date.now() - HOUR).toISOString(),
+      closesAt: new Date(Date.now() + 24 * HOUR).toISOString(),
+      candidates: [
+        { name: 'Ana', description: '' },
+        { name: 'Bogdan', description: '' },
+      ],
+      trustees: [{ name: 'T1' }, { name: 'T2' }],
+    })
+    const created: Blob[] = []
+    Object.assign(URL, { createObjectURL: vi.fn((b: Blob) => (created.push(b), 'blob:chei')), revokeObjectURL: vi.fn() })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const PASSWORD = 'parola-fisierului'
+    const { user, unmount } = renderAt(`/comisie/${election.id}`, { trusteeTokens })
+    await user.click(await screen.findByText(/Mod rapid: generează automat cheile/))
+    await user.type(screen.getByLabelText('Parola fișierului de chei'), PASSWORD)
+    await user.type(screen.getByLabelText('Repetă parola'), PASSWORD)
+    await user.click(screen.getByRole('button', { name: 'Generează cheile și descarcă fișierul' }))
+    expect(await screen.findByText(/Cheile au fost generate și trimise/, {}, { timeout: 60_000 })).toBeTruthy()
+    expect(click).toHaveBeenCalled()
+    click.mockRestore()
+    const bundle = JSON.parse(await created[0].text())
+    expect(bundle.format).toBe('evoting-trustee-key-bundle')
+    expect(bundle.keys).toHaveLength(2)
+    expect(JSON.stringify(bundle)).not.toContain(trusteeTokens[0].token)
+    const keyed = await api.getElection(election.id)
+    expect(keyed.publicKey).toBeTruthy()
+    expect(keyed.trustees.every((t) => t.keyCommitment)).toBe(true)
+    unmount()
+
+    await api.importEligible(election.id, '5040312170018\n6050101400015')
+    await api.openElection(election.id)
+    await demoTools!.simulateVoters(election.id, 2)
+    await api.closeElection(election.id)
+    const second = renderAt(`/comisie/${election.id}`)
+    const file = new File([JSON.stringify(bundle)], 'chei.json', { type: 'application/json' })
+    const input = (await screen.findByText('Alege fișierul cu chei')).querySelector('input')!
+    await second.user.upload(input, file)
+    await second.user.type(await screen.findByLabelText('Parola fișierului'), PASSWORD)
+    await second.user.click(screen.getByRole('button', { name: 'Verifică registrul și decriptează' }))
+    await waitFor(async () => expect((await api.getElection(election.id)).status).toBe('tallied'), { timeout: 60_000 })
   })
 
   it('„Modifică scrutinul” salvează și bifa „doar NFC” (înainte se pierdea la salvare)', async () => {

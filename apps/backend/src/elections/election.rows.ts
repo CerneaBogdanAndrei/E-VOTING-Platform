@@ -1,7 +1,7 @@
 // Rândurile din PostgreSQL și transformarea lor în obiectele din contractul API.
 
 import type { BoardEntry, Candidate, CandidateKind, ElectionResult, ElectionStatus, PublicRegistration, TallyInfo } from '@evoting/api'
-import type { PartialDecryption } from '@evoting/crypto'
+import type { AuditChainEntry, PartialDecryption } from '@evoting/crypto'
 
 export interface ElectionRow {
   id: string
@@ -18,6 +18,9 @@ export interface ElectionRow {
   allow_revote: boolean
   threshold: number | null
   registrar_pubkey: string | null
+  protocol_version: number
+  purged_at: Date | null
+  published_at: Date | null
   aggregate: TallyInfo['aggregate']
   eligible: string
   registered: string
@@ -61,6 +64,30 @@ export interface PartialRow {
   proofs: PartialDecryption['proofs']
 }
 
+/** O intrare din lanțul jurnalului de audit (coloanele scrise de trigger-ul din migrarea 013). */
+export interface AuditRow {
+  seq: string
+  actor: string
+  action: string
+  payload_text: string
+  created_text: string
+  prev_hash: string
+  entry_hash: string
+}
+
+export const AUDIT_CHAIN_SQL = 'SELECT seq, actor, action, payload_text, created_text, prev_hash, entry_hash FROM audit_log WHERE election_id = $1 ORDER BY seq'
+
+/** Exact câmpurile care intră în hash-ul intrării, în pachetul de audit public. */
+export const toAuditEntry = (r: AuditRow): AuditChainEntry => ({
+  seq: Number(r.seq),
+  actor: r.actor,
+  action: r.action,
+  payload: r.payload_text,
+  createdAt: r.created_text,
+  prevHash: r.prev_hash,
+  hash: r.entry_hash,
+})
+
 export interface ResultRow {
   counts: ElectionResult['counts']
   total_ballots: number
@@ -70,8 +97,10 @@ export interface ResultRow {
 /** Scrutinul cu statisticile lui, calculate în aceeași interogare. */
 export const ELECTION_SELECT = `
   SELECT e.id, e.title, e.status, e.opens_at, e.closes_at, e.public_key, e.require_nfc, e.aggregate,
-    e.quorum_numerator, e.quorum_denominator, e.cancelled_at, e.cancel_reason, e.allow_revote, e.threshold, e.registrar_pubkey,
-    (SELECT count(*) FROM eligible_voters v WHERE v.election_id = e.id) AS eligible,
+    e.quorum_numerator, e.quorum_denominator, e.cancelled_at, e.cancel_reason, e.allow_revote, e.threshold, e.registrar_pubkey, e.protocol_version, e.purged_at,
+    (SELECT published_at FROM results r WHERE r.election_id = e.id) AS published_at,
+    -- după ștergerea datelor de identitate, numărul eligibililor de dinainte (participarea și cvorumul rămân)
+    coalesce(e.purged_eligible, (SELECT count(*) FROM eligible_voters v WHERE v.election_id = e.id)) AS eligible,
     (SELECT count(*) FROM registrations r WHERE r.election_id = e.id) AS registered,
     (SELECT count(*) FROM ballots b WHERE b.election_id = e.id) AS ballots,
     (SELECT count(DISTINCT b.credential_pubkey) FROM ballots b WHERE b.election_id = e.id) AS voters

@@ -34,4 +34,42 @@ export { parseThreshold, thresholdLabel } from './threshold.js'
 export { runBallotBenchmark, timingStats, type BenchmarkOptions, type BenchmarkResult, type TimingStats } from './benchmark.js'
 export { createUseAsync, type AsyncState, type ReactHooks } from './use-async.js'
 export { electronicVotersRefusal } from './electronic-voters.js'
+export {
+  AUDIT_CODE_ALPHABET,
+  AUDIT_CODE_LENGTH,
+  newAuditCode,
+  normalizeAuditCode,
+  formatAuditCode,
+  parseAuditedBallot,
+  type AuditedBallot,
+  type AuditedBallotInput,
+} from './audited-ballot.js'
 export { DEFAULT_QUORUM, QUORUM_PRESETS, parseQuorum, quorumLabel, quorumRequired, quorumState, sameQuorum } from './quorum.js'
+export {
+  KEY_FILE_FORMAT,
+  KEY_BUNDLE_FORMAT,
+  sealKeyFile,
+  openKeyFile,
+  keyFileAad,
+  isKeyFileEncrypted,
+  isKeyBundle,
+  type KeyFileMeta,
+  type KeyFileSecret,
+  type KeyFileV2,
+  type KeyFileV3,
+  type StoredKeyFile,
+  type TrusteeKeyBundle,
+  type OpenedKeyFile,
+  type EncryptedSecret,
+} from './trustee/keyfile.js'
+export {
+  participantsOf,
+  dealingsOf,
+  newTrusteeKey,
+  revealKey,
+  submitAllTrusteeKeys,
+  runKeyCeremony,
+  decryptAsTrustee,
+  TrusteeCheckError,
+  type CeremonyStep,
+} from './trustee/ceremony.js'

@@ -1,17 +1,23 @@
 // Citirile din baza de date pentru scrutine (rutele publice) și blocarea rândului
 // unui scrutin în tranzacții. Scrierile sunt în serviciile fiecărui modul.
 
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
+import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common'
+import { CONFIG, type AppConfig } from '../config.js'
+import { purgeAvailableAt } from './purge.js'
 import type { AuditBundleResponse, BoardEntry, BoardHead, BoardPage, Contest, Election, ElectionResult, PublicRegistration, TallyInfo } from '@evoting/api'
 import { genesisHash, normalizeTrackingCode, type ElectionParams } from '@evoting/crypto'
 import { Database, type Queryable } from '../db/database.service.js'
+import { readTimestamp } from '../timestamps/timestamps.service.js'
 import {
+  AUDIT_CHAIN_SQL,
   ELECTION_SELECT,
+  toAuditEntry,
   toCandidate,
   toEntry,
   toPartial,
   toRegistration,
   toResult,
+  type AuditRow,
   type BallotRow,
   type CandidateRow,
   type ElectionRow,
@@ -36,6 +42,8 @@ export interface LockedElection {
   allow_revote: boolean
   threshold: number | null
   registrar_pubkey: string | null
+  protocol_version: number
+  purged_at: Date | null
   aggregate: TallyInfo['aggregate']
 }
 
@@ -58,14 +66,17 @@ export interface CastState {
   last: BoardEntry | undefined
 }
 
-const TRUSTEES_SQL = `SELECT t.id, t.election_id, t.name, t.public_key_share, t.key_proof, t.dkg_commitments, t.dkg_shares,
+const TRUSTEES_SQL = `SELECT t.id, t.election_id, t.name, t.public_key_share, t.key_proof, t.key_commitment, t.dkg_commitments, t.dkg_shares,
     t.dkg_confirmed_at IS NOT NULL AS dkg_confirmed, t.verification_key,
     EXISTS (SELECT 1 FROM partial_decryptions p WHERE p.trustee_id = t.id) AS submitted
   FROM trustees t WHERE t.election_id = ANY($1) ORDER BY t.position`
 
 @Injectable()
 export class ElectionsRepository {
-  constructor(private readonly db: Database) {}
+  constructor(
+    private readonly db: Database,
+    @Inject(CONFIG) private readonly config: AppConfig,
+  ) {}
 
   /** Completează rândurile cu candidații și trustees, în două interogări pentru toate scrutinele. */
   private async hydrate(rows: ElectionRow[], client: Queryable = this.db): Promise<Election[]> {
@@ -85,6 +96,7 @@ export class ElectionsRepository {
       name: string
       public_key_share: string | null
       key_proof: Election['trustees'][number]['keyProof']
+      key_commitment: string | null
       dkg_commitments: string[] | null
       dkg_shares: { to: string; value: string }[] | null
       dkg_confirmed: boolean
@@ -104,6 +116,9 @@ export class ElectionsRepository {
       allowRevote: r.allow_revote,
       threshold: r.threshold,
       registrarPublicKey: r.registrar_pubkey,
+      protocolVersion: r.protocol_version,
+      purgedAt: r.purged_at?.toISOString() ?? null,
+      purgeAvailableAt: purgeAvailableAt(r, this.config.purgeAfterHours)?.toISOString() ?? null,
       contests: contests.rows.filter((c) => c.election_id === r.id).map(({ id, title, position }) => ({ id, title, position })),
       candidates: candidates.rows.filter((c) => c.election_id === r.id).map(toCandidate),
       trustees: trustees.rows
@@ -113,6 +128,7 @@ export class ElectionsRepository {
           name: t.name,
           publicKeyShare: t.public_key_share,
           keyProof: t.key_proof,
+          keyCommitment: t.key_commitment,
           partialDecryptionSubmitted: t.submitted,
           dkg: t.dkg_commitments && t.dkg_shares ? { commitments: t.dkg_commitments, shares: t.dkg_shares } : null,
           dkgConfirmed: t.dkg_confirmed,
@@ -146,7 +162,7 @@ export class ElectionsRepository {
    */
   async lock(client: Queryable, id: string, mode: 'update' | 'share' = 'update'): Promise<LockedElection> {
     const { rows } = await client.query<LockedElection>(
-      `SELECT status, opens_at, closes_at, public_key, require_nfc, allow_revote, threshold, registrar_pubkey, aggregate
+      `SELECT status, opens_at, closes_at, public_key, require_nfc, allow_revote, threshold, registrar_pubkey, protocol_version, purged_at, aggregate
        FROM elections WHERE id = $1 FOR ${mode === 'share' ? 'SHARE' : 'UPDATE'}`,
       [id],
     )
@@ -284,9 +300,19 @@ export class ElectionsRepository {
       const tally = await this.tally(id, client)
       const res = await client.query<ResultRow>(RESULT_SQL, [id])
       const head = await this.head(id, client)
+      const audit = await client.query<AuditRow>(AUDIT_CHAIN_SQL, [id])
+      const timestamp = await this.timestamp(id, client)
       await write(
         JSON.stringify({
-          header: { election, registrations: regs.rows.map(toRegistration), tally, result: res.rows[0] ? toResult(id, res.rows[0]) : null, head },
+          header: {
+            election,
+            registrations: regs.rows.map(toRegistration),
+            tally,
+            result: res.rows[0] ? toResult(id, res.rows[0]) : null,
+            head,
+            auditLog: audit.rows.map(toAuditEntry),
+            timestamp,
+          },
         }),
       )
       for (let after = 0; ;) {
@@ -298,6 +324,11 @@ export class ElectionsRepository {
     })
   }
 
+  /** Marca de timp de la închidere (migrarea 014); null până există. */
+  async timestamp(id: string, client: Queryable = this.db): Promise<AuditBundleResponse['timestamp']> {
+    return readTimestamp(client, id)
+  }
+
   /** Tot ce are nevoie verificatorul, dintr-un singur instantaneu consistent al bazei. */
   async auditBundle(id: string): Promise<AuditBundleResponse> {
     return this.db.transaction(async (client) => {
@@ -307,8 +338,11 @@ export class ElectionsRepository {
       const regs = await client.query<RegistrationRow>(REGISTRATIONS_SQL, [id])
       const tally = await this.tally(id, client)
       const res = await client.query<ResultRow>(RESULT_SQL, [id])
+      const audit = await client.query<AuditRow>(AUDIT_CHAIN_SQL, [id])
       const last = board.at(-1)
       return {
+        auditLog: audit.rows.map(toAuditEntry),
+        timestamp: await this.timestamp(id, client),
         election,
         registrations: regs.rows.map(toRegistration),
         board,

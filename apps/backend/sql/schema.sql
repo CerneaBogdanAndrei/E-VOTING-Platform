@@ -390,4 +390,269 @@ ALTER TABLE rate_limits ENABLE ROW LEVEL SECURITY;
 
 INSERT INTO schema_migrations (name) VALUES ('011_rate_limits.sql');
 
+-- ───────────── 012_protocol_v2_key_commitments.sql ─────────────
+
+-- Versiunea 1.0: protocolul 2. Fiecare scrutin își știe versiunea, ca cele vechi să se verifice în
+-- continuare după regulile lor:
+--   1 = scrutinele create înainte (amprenta CNP HMAC(k, CNP), cheile trustees publicate direct);
+--   2 = cele noi: fiecare trustee publică întâi angajamentul cheii și abia după ce le-au publicat toți, cheia
+--       (constatarea A4 din docs/AUDIT-CRIPTOGRAFIC.md); amprenta CNP e un pseudonim diferit la fiecare scrutin.
+ALTER TABLE elections ADD COLUMN protocol_version smallint NOT NULL DEFAULT 1 CHECK (protocol_version IN (1, 2));
+ALTER TABLE elections ALTER COLUMN protocol_version SET DEFAULT 2;
+
+-- H(domeniu ‖ scrutin ‖ trustee ‖ Yᵢ ‖ dovada), publicat înaintea cheii (packages/crypto, keyCommitment)
+ALTER TABLE trustees ADD COLUMN key_commitment text CHECK (key_commitment ~ '^[0-9a-f]{64}$');
+ALTER TABLE trustees ADD COLUMN committed_at timestamptz;
+
+INSERT INTO schema_migrations (name) VALUES ('012_protocol_v2_key_commitments.sql');
+
+-- ───────────── 013_audit_chain.sql ─────────────
+
+-- Jurnalul de audit devine append-only, ca registrul, decriptările și rezultatul, și primește un lanț de hash-uri,
+-- calculat chiar de baza de date (un trigger la fiecare INSERT), deci nicio cale din aplicație nu-l poate ocoli.
+-- Fiecare scrutin are lanțul lui (acțiunile fără scrutin, de exemplu membrii comisiei, au unul comun, cu ID gol):
+--
+--   geneza  = SHA-256(LP('evoting/v2/audit-genesis', scrutin))
+--   intrare = SHA-256(LP('evoting/v2/audit', scrutin, seq, prev_hash, actor, action, payload_text, created_text))
+--
+-- LP = fiecare parte precedată de lungimea ei în octeți (4 octeți, big-endian), în UTF-8; aceeași codificare ca în
+-- packages/crypto (lengthPrefixed) și în docs/SPECIFICATIE.md. payload_text e textul JSON publicat (payload::text),
+-- created_text ora ISO 8601 în UTC, cu milisecunde.
+
+-- jurnalul păstrează și acțiunile unui scrutin șters în configurare: legătura rămâne doar ca text
+ALTER TABLE audit_log DROP CONSTRAINT IF EXISTS audit_log_election_id_fkey;
+
+ALTER TABLE audit_log
+  ADD COLUMN seq bigint,
+  ADD COLUMN prev_hash text,
+  ADD COLUMN entry_hash text,
+  ADD COLUMN payload_text text,
+  ADD COLUMN created_text text;
+
+-- părțile unui mesaj, fiecare cu lungimea ei în față (4 octeți big-endian), în UTF-8
+CREATE FUNCTION audit_lp(parts text[]) RETURNS bytea
+  LANGUAGE plpgsql IMMUTABLE
+  SET search_path = ''
+AS $$
+DECLARE
+  v_out bytea := ''::bytea;
+  v_part text;
+  v_bytes bytea;
+BEGIN
+  FOREACH v_part IN ARRAY parts LOOP
+    v_bytes := convert_to(v_part, 'UTF8');
+    v_out := v_out || int4send(octet_length(v_bytes)) || v_bytes;
+  END LOOP;
+  RETURN v_out;
+END;
+$$;
+
+CREATE FUNCTION audit_iso(t timestamptz) RETURNS text
+  LANGUAGE sql IMMUTABLE
+  SET search_path = ''
+AS $$ SELECT to_char(t AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') $$;
+
+-- intrările existente intră în lanț în ordinea în care au fost scrise
+DO $$
+DECLARE
+  r record;
+  v_eid text;
+  v_current text := NULL;
+  v_seq bigint := 0;
+  v_prev text;
+  v_payload text;
+  v_created text;
+  v_hash text;
+BEGIN
+  FOR r IN SELECT id, election_id, actor, action, payload, created_at FROM public.audit_log ORDER BY coalesce(election_id, ''), id LOOP
+    v_eid := coalesce(r.election_id, '');
+    IF v_current IS NULL OR v_eid <> v_current THEN
+      v_current := v_eid;
+      v_seq := 0;
+      v_prev := encode(sha256(public.audit_lp(ARRAY['evoting/v2/audit-genesis', v_eid])), 'hex');
+    END IF;
+    v_seq := v_seq + 1;
+    v_payload := coalesce(r.payload::text, '');
+    v_created := public.audit_iso(r.created_at);
+    v_hash := encode(sha256(public.audit_lp(ARRAY['evoting/v2/audit', v_eid, v_seq::text, v_prev, r.actor, r.action, v_payload, v_created])), 'hex');
+    UPDATE public.audit_log SET seq = v_seq, prev_hash = v_prev, entry_hash = v_hash, payload_text = v_payload, created_text = v_created WHERE id = r.id;
+    v_prev := v_hash;
+  END LOOP;
+END;
+$$;
+
+ALTER TABLE audit_log
+  ALTER COLUMN seq SET NOT NULL,
+  ALTER COLUMN prev_hash SET NOT NULL,
+  ALTER COLUMN entry_hash SET NOT NULL,
+  ALTER COLUMN payload_text SET NOT NULL,
+  ALTER COLUMN created_text SET NOT NULL;
+
+-- un singur număr pentru fiecare poziție din fiecare lanț (și citirea rapidă a ultimei intrări)
+CREATE UNIQUE INDEX audit_log_chain_seq ON audit_log ((coalesce(election_id, '')), seq);
+
+-- Fiecare intrare nouă: blocarea lanțului scrutinului până la COMMIT (intrările se scriu pe rând), apoi
+-- numărul, hash-ul anterior, ora și hash-ul ei. Ora se ia aici, după blocare (nu la începutul tranzacției),
+-- ca lanțul să fie și în ordinea timpului, chiar cu tranzacții simultane.
+CREATE FUNCTION audit_log_chain() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = ''
+AS $$
+DECLARE
+  v_eid text := coalesce(NEW.election_id, '');
+  v_last record;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('evoting/audit_log/' || v_eid, 0));
+  SELECT seq, entry_hash, created_at INTO v_last FROM public.audit_log
+    WHERE coalesce(election_id, '') = v_eid ORDER BY seq DESC LIMIT 1;
+  NEW.created_at := greatest(clock_timestamp(), coalesce(v_last.created_at, '-infinity'::timestamptz));
+  NEW.seq := coalesce(v_last.seq, 0) + 1;
+  NEW.prev_hash := coalesce(v_last.entry_hash, encode(sha256(public.audit_lp(ARRAY['evoting/v2/audit-genesis', v_eid])), 'hex'));
+  NEW.payload_text := coalesce(NEW.payload::text, '');
+  NEW.created_text := public.audit_iso(NEW.created_at);
+  NEW.entry_hash := encode(sha256(public.audit_lp(ARRAY[
+    'evoting/v2/audit', v_eid, NEW.seq::text, NEW.prev_hash, NEW.actor, NEW.action, NEW.payload_text, NEW.created_text
+  ])), 'hex');
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER audit_log_chain
+  BEFORE INSERT ON audit_log
+  FOR EACH ROW EXECUTE FUNCTION audit_log_chain();
+
+-- ce s-a scris nu se mai schimbă (aceeași funcție ca la registru, din 005_append_only.sql)
+CREATE TRIGGER audit_log_append_only
+  BEFORE UPDATE OR DELETE ON audit_log
+  FOR EACH ROW EXECUTE FUNCTION append_only();
+
+CREATE TRIGGER audit_log_no_truncate
+  BEFORE TRUNCATE ON audit_log
+  FOR EACH STATEMENT EXECUTE FUNCTION append_only();
+
+INSERT INTO schema_migrations (name) VALUES ('013_audit_chain.sql');
+
+-- ───────────── 014_board_timestamps.sql ─────────────
+
+-- Marca de timp RFC 3161 pusă pe registru la închiderea votului (protocolul 2). La închidere se scrie rândul cu
+-- amprenta registrului de atunci; marca (TimeStampToken-ul autorității) se cere după COMMIT și se reîncearcă până
+-- reușește (autoritatea poate fi temporar indisponibilă). Odată primită, marca nu se mai schimbă și nu se șterge.
+CREATE TABLE board_timestamps (
+  election_id   text PRIMARY KEY REFERENCES elections (id),
+  -- intrarea marcată: ultima de la închidere (0 = registru gol) și hash-ul ei
+  board_seq     integer NOT NULL CHECK (board_seq >= 0),
+  board_head    text NOT NULL CHECK (board_head ~ '^[0-9a-f]{64}$'),
+  -- SHA-256 al declarației LP('evoting/v2/board-timestamp', scrutin, seq, head) (packages/crypto, board.ts)
+  imprint       text NOT NULL CHECK (imprint ~ '^[0-9a-f]{64}$'),
+  tsa_url       text NOT NULL,
+  -- TimeStampToken (DER, base64) și ora semnată de autoritate; NULL până răspunde
+  token         text,
+  gen_time      timestamptz,
+  attempts      integer NOT NULL DEFAULT 0,
+  last_error    text,
+  requested_at  timestamptz NOT NULL DEFAULT now(),
+  stamped_at    timestamptz,
+  CHECK ((token IS NULL) = (gen_time IS NULL))
+);
+
+ALTER TABLE board_timestamps ENABLE ROW LEVEL SECURITY;
+
+-- cât timp marca lipsește, rândul se poate actualiza (încercările, eroarea, apoi marca); după aceea, nu
+CREATE FUNCTION board_timestamps_final() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = ''
+AS $$
+BEGIN
+  IF TG_OP = 'DELETE' OR OLD.token IS NOT NULL THEN
+    RAISE EXCEPTION 'marca de timp a registrului e definitivă: % interzis', TG_OP;
+  END IF;
+  IF NEW.election_id <> OLD.election_id OR NEW.board_seq <> OLD.board_seq OR NEW.board_head <> OLD.board_head OR NEW.imprint <> OLD.imprint THEN
+    RAISE EXCEPTION 'amprenta registrului marcată la închidere nu se schimbă';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER board_timestamps_final
+  BEFORE UPDATE OR DELETE ON board_timestamps
+  FOR EACH ROW EXECUTE FUNCTION board_timestamps_final();
+
+CREATE TRIGGER board_timestamps_no_truncate
+  BEFORE TRUNCATE ON board_timestamps
+  FOR EACH STATEMENT EXECUTE FUNCTION append_only();
+
+INSERT INTO schema_migrations (name) VALUES ('014_board_timestamps.sql');
+
+-- ───────────── 015_audited_ballots.sql ─────────────
+
+-- Buletinele auditate (provocarea Benaloh, ca în Helios): aplicația publică buletinul pe care alegătorul a ales
+-- să-l auditeze, cu numerele aleatoare r, sub un cod scurt; pe alt dispozitiv, site-ul îl ia după cod și reface
+-- criptarea. Un buletin auditat nu se mai trimite la vot și nu e legat de credential sau de identitate.
+CREATE TABLE audited_ballots (
+  code         text PRIMARY KEY CHECK (code ~ '^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{8}$'),
+  election_id  text NOT NULL REFERENCES elections (id),
+  ciphertexts  jsonb NOT NULL,
+  secrets      jsonb NOT NULL,
+  created_at   timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX audited_ballots_election ON audited_ballots (election_id);
+
+ALTER TABLE audited_ballots ENABLE ROW LEVEL SECURITY;
+
+INSERT INTO schema_migrations (name) VALUES ('015_audited_ballots.sql');
+
+-- ───────────── 016_identity_purge.sql ─────────────
+
+-- GDPR, limitarea stocării: după perioada de contestații, comisia șterge definitiv datele de identitate ale unui
+-- scrutin încheiat. Se șterg lista de eligibili (amprentele CNP) și legătura dintre persoane și credentiale
+-- (registrations.cnp_hmac devine NULL); rămân intacte registrul, credentialele publice cu semnătura autorității de
+-- înregistrare, dovezile, decriptările, rezultatul, jurnalul de audit și marca de timp, deci totul se verifică la fel.
+ALTER TABLE registrations ALTER COLUMN cnp_hmac DROP NOT NULL;
+
+ALTER TABLE elections
+  ADD COLUMN purged_at timestamptz,
+  -- câți eligibili erau înainte de ștergere (participarea și cvorumul se afișează în continuare)
+  ADD COLUMN purged_eligible integer CHECK (purged_eligible >= 0);
+
+-- după ștergere, la acel scrutin nu mai poate intra nicio amprentă CNP, nici direct în bază
+CREATE FUNCTION identity_purged_guard() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = ''
+AS $$
+BEGIN
+  IF NEW.cnp_hmac IS NOT NULL AND EXISTS (SELECT 1 FROM public.elections WHERE id = NEW.election_id AND purged_at IS NOT NULL) THEN
+    RAISE EXCEPTION 'datele de identitate ale scrutinului % au fost șterse: % nu mai primește amprente CNP', NEW.election_id, TG_TABLE_NAME;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER registrations_identity_purged
+  BEFORE INSERT OR UPDATE ON registrations
+  FOR EACH ROW EXECUTE FUNCTION identity_purged_guard();
+
+CREATE TRIGGER eligible_voters_identity_purged
+  BEFORE INSERT OR UPDATE ON eligible_voters
+  FOR EACH ROW EXECUTE FUNCTION identity_purged_guard();
+
+-- ștergerea e definitivă: purged_at nu se mai schimbă odată pus
+CREATE FUNCTION elections_purge_final() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = ''
+AS $$
+BEGIN
+  IF OLD.purged_at IS NOT NULL AND (NEW.purged_at IS DISTINCT FROM OLD.purged_at OR NEW.purged_eligible IS DISTINCT FROM OLD.purged_eligible) THEN
+    RAISE EXCEPTION 'ștergerea datelor de identitate ale scrutinului % e definitivă', OLD.id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER elections_purge_final
+  BEFORE UPDATE OF purged_at, purged_eligible ON elections
+  FOR EACH ROW EXECUTE FUNCTION elections_purge_final();
+
+INSERT INTO schema_migrations (name) VALUES ('016_identity_purge.sql');
+
 COMMIT;

@@ -3,8 +3,10 @@
 // ale trustees și CNP-urile de test în clar, pentru uneltele de test).
 
 import {
-  cnpHmac,
+  appendAuditEntry,
+  cnpFingerprint,
   generateCredential,
+  type AuditChainEntry,
   type BoardEntry,
   type Ciphertext,
   type CredentialKeyPair,
@@ -21,6 +23,7 @@ import {
   type Registration,
   type TrusteeToken,
 } from './contract-helpers.js'
+import type { AuditedBallot } from '../audited-ballot.js'
 import { buildBallot, contestsInput } from '../contests.js'
 import { DEFAULT_QUORUM, parseQuorum } from '../quorum.js'
 import { parseThreshold } from '../threshold.js'
@@ -42,6 +45,12 @@ export interface ElectionState {
   partials: Map<string, PartialDecryption>
   result: ElectionResult | null
   audit: AuditLogEntry[]
+  /** Lanțul jurnalului (protocolul 2), calculat ca trigger-ul din baza serverului real. */
+  auditChain: AuditChainEntry[]
+  /** Buletinele auditate (Benaloh), publicate pentru verificarea pe alt dispozitiv. */
+  audited: AuditedBallot[]
+  /** Câți eligibili erau înainte de ștergerea datelor de identitate (GDPR); lipsă până atunci. */
+  purgedEligible?: number
   /** Doar în mock: CNP-uri eligibile în clar, pentru uneltele de test. */
   testCnps: string[]
 }
@@ -72,7 +81,8 @@ export interface MockContext {
   /** Cheia autorității de înregistrare a simulatorului (pe serverul real, REGISTRAR_SECRET_KEY). */
   registrar: CredentialKeyPair
   rand: () => number
-  hmac(cnp: string): string
+  /** Amprenta CNP-ului la scrutinul dat: pseudonimul per scrutin la protocolul 2, HMAC(k, CNP) la cel vechi. */
+  hmac(s: ElectionState, cnp: string): string
   get(id: string): ElectionState
   snapshot(s: ElectionState): Election
   log(s: ElectionState, actor: string, action: string, payload?: unknown): void
@@ -84,7 +94,7 @@ export interface MockContext {
 }
 
 /** Versiunea formatului salvat; o stare cu altă versiune se ignoră, iar datele de demonstrație se generează din nou. */
-export const SAVED_STATE_VERSION = 1
+export const SAVED_STATE_VERSION = 2
 
 type SavedElection = Omit<ElectionState, 'trusteeTokens' | 'trusteeSecrets' | 'eligible' | 'registeredHmacs' | 'registrations' | 'partials'> & {
   trusteeTokens: [string, string][]
@@ -142,7 +152,7 @@ export function createMockContext(): MockContext {
       registrar = value
     },
     rand: mulberry32(2026),
-    hmac: (cnp) => cnpHmac(hmacKey, cnp),
+    hmac: (s, cnp) => cnpFingerprint(hmacKey, { id: s.data.id, protocolVersion: s.data.protocolVersion }, cnp),
     dump() {
       return clone({
         version: SAVED_STATE_VERSION,
@@ -192,8 +202,11 @@ export function createMockContext(): MockContext {
     snapshot(s) {
       return clone({
         ...s.data,
+        // serverul integrat nu are perioadă de contestații: datele se pot șterge imediat după rezultat sau anulare
+        purgeAvailableAt:
+          s.data.status === 'tallied' ? (s.result?.publishedAt ?? null) : s.data.status === 'cancelled' ? (s.data.cancellation?.at ?? null) : null,
         stats: {
-          eligible: s.eligible.size,
+          eligible: s.purgedEligible ?? s.eligible.size,
           registered: s.registrations.size,
           ballots: s.board.length,
           voters: new Set(s.board.map((e) => e.credentialPubkey)).size,
@@ -201,7 +214,14 @@ export function createMockContext(): MockContext {
       })
     },
     log(s, actor, action, payload = null) {
-      s.audit.push({ id: ++auditId, actor, action, payload, createdAt: new Date().toISOString() })
+      // ora nu coboară niciodată în lanț (ceasul se poate da înapoi), ca la serverul real
+      const last = s.auditChain.at(-1)?.createdAt
+      const now = new Date().toISOString()
+      const createdAt = last && last > now ? last : now
+      s.audit.push({ id: ++auditId, actor, action, payload, createdAt })
+      s.auditChain.push(
+        appendAuditEntry(s.data.id, s.auditChain.at(-1), { actor, action, payload: payload === null ? '' : JSON.stringify(payload), createdAt }),
+      )
     },
     newState(input, id = `scr-${randomToken().slice(0, 6)}`) {
       const ballot = buildBallot(id, contestsInput(input, input.title), input.allowBlank)
@@ -219,6 +239,9 @@ export function createMockContext(): MockContext {
           allowRevote: input.allowRevote === true,
           threshold: parseThreshold(input.threshold, input.trustees.length),
           registrarPublicKey: registrar.publicKey,
+          protocolVersion: 2,
+          purgedAt: null,
+          purgeAvailableAt: null,
           contests: ballot.contests,
           candidates: ballot.candidates,
           trustees: input.trustees.map((t, i) => ({
@@ -226,6 +249,7 @@ export function createMockContext(): MockContext {
             name: t.name,
             publicKeyShare: null,
             keyProof: null,
+            keyCommitment: null,
             partialDecryptionSubmitted: false,
             dkg: null,
             dkgConfirmed: false,
@@ -242,6 +266,8 @@ export function createMockContext(): MockContext {
         partials: new Map(),
         result: null,
         audit: [],
+        auditChain: [],
+        audited: [],
         testCnps: [],
       }
       const tokens = state.data.trustees.map((t) => {

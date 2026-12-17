@@ -16,11 +16,12 @@ Teoria și formulele: [docs/DOCUMENTATIE.md §5](../../docs/DOCUMENTATIE.md#5-ce
 | `src/proofs.ts` | Dovezile zero-knowledge: Schnorr (cheia trustee-ului), Chaum-Pedersen (suma = 1, decriptarea parțială), disjunctivă 0/1. |
 | `src/credential.ts` | Credentialul alegătorului: chei Ed25519, semnare, verificare, mesajul de autentificare; semnătura autorității de înregistrare (`signRegistration`, `verifyRegistration`). |
 | `src/ballot.ts` | `encryptBallot`, `verifyBallot`, `auditBallot` (provocarea Benaloh), cu una sau mai multe alegeri (scrutine pe același buletin, `contestLayout`); hash-urile buletinului. |
-| `src/board.ts` | Bulletin board-ul: hash-ul genesis, hash-ul intrării, `appendEntry`, `checkOwnEntry`, `countedEntries` (cu revotul, ultimul vot al fiecărui credential). |
+| `src/board.ts` | Bulletin board-ul: hash-ul genesis, hash-ul intrării, `appendEntry`, `checkOwnEntry`, `countedEntries` (cu revotul, ultimul vot al fiecărui credential), declarația marcată în timp la închidere. |
+| `src/audit-chain.ts` | Lanțul de hash-uri al jurnalului de audit (protocolul 2): geneza, hash-ul intrării, `checkAuditChain`. |
 | `src/trustee.ts` | `generateTrusteeKey`, `combinePublicKeys` (Y = ΣYᵢ), `partialDecrypt`, `verifyPartialDecryption`. |
 | `src/tally.ts` | `computeAggregate`, `sumAggregates`, `babyStepGiantStep`, `combinePartialDecryptions` (și cu coeficienții Lagrange, la t-din-n). |
 | `src/dkg.ts` | Trustees t-din-n: generarea distribuită a cheii (Pedersen, angajamente Feldman), părțile criptate, contestațiile, cheile de verificare, coeficienții Lagrange. |
-| `src/verify.ts` | `verifyElection`: verificatorul public, cu cei șase pași (inclusiv orele primirii: crescătoare și în intervalul scrutinului) și locul exact al fiecărei erori; partea scumpă o face un `BallotWork` (opțiunea `work`). |
+| `src/verify.ts` | `verifyElection`: verificatorul public, cu cei opt pași (și angajamentele cheilor, marca de timp și jurnalul, la protocolul 2) (inclusiv orele primirii: crescătoare și în intervalul scrutinului) și locul exact al fiecărei erori; partea scumpă o face un `BallotWork` (opțiunea `work`). |
 | `src/parallel.ts` | Lucrul în paralel, fără nimic specific platformei: `sequentialWork`, `createParallelWork` (bazinul de lucrători; și `checkBallot`, un buletin pe un fir liber, pentru server), `handleWorkRequest`. |
 | `src/node/` | `@evoting/crypto/node`: `createNodeWork` (bazin de `worker_threads`), `defaultThreads`; compilat separat (`tsconfig.node.json`), ca restul să nu depindă de Node. |
 | `src/index.ts` | Exporturile publice. |

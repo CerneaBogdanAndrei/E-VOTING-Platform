@@ -65,7 +65,7 @@ export function createMockTools(ctx: MockContext, client: ApiClient, run: Run): 
         let done = 0
         for (const cnp of [...s.testCnps]) {
           if (done >= n) break
-          if (s.registeredHmacs.has(ctx.hmac(cnp))) continue
+          if (s.registeredHmacs.has(ctx.hmac(s, cnp))) continue
           // același drum ca aplicația: înregistrare, autentificare, criptare, trimitere
           const cred = generateCredential()
           if (s.data.requireNfc) {
@@ -112,8 +112,8 @@ export function createMockTools(ctx: MockContext, client: ApiClient, run: Run): 
         if (s.data.status !== 'draft' && s.data.status !== 'open') throw new ApiError(409, 'Înregistrarea s-a închis pentru acest scrutin')
         if (!isValidCnp(cnp)) throw new ApiError(400, 'CNP invalid')
         // doar HMAC-ul; nu intră în testCnps, ca simularea alegătorilor să nu-l folosească
-        if (!s.eligible.has(ctx.hmac(cnp))) {
-          s.eligible.add(ctx.hmac(cnp))
+        if (!s.eligible.has(ctx.hmac(s, cnp))) {
+          s.eligible.add(ctx.hmac(s, cnp))
           ctx.log(s, 'comisie', 'eligible.import', { imported: 1, duplicates: 0, invalid: 0 })
         }
       }),

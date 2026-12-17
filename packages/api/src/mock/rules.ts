@@ -13,6 +13,8 @@ import {
   dealShares,
   generateCredential,
   generateTrusteeKey,
+  keyCommitment,
+  matchesCommitment,
   isCredentialPubkey,
   lagrangeCoefficients,
   makeComplaint,
@@ -152,11 +154,32 @@ export function autoClose(ctx: MockContext, now = Date.now()) {
 
 // ───────────── trustees ─────────────
 
+/** Protocolul 2 (A4): angajamentul cheii, înaintea ei; ca la serverul real. */
+export function commitKey(ctx: MockContext, s: ElectionState, trusteeId: string, commitment: string) {
+  if (s.data.protocolVersion < 2) throw new ApiError(409, 'Scrutinul folosește protocolul vechi: cheia se trimite direct')
+  if (s.data.status !== 'draft') throw new ApiError(409, 'Angajamentele se trimit doar în configurare')
+  const t = s.data.trustees.find((x) => x.id === trusteeId)!
+  if (t.keyCommitment) throw new ApiError(409, 'Trustee-ul și-a publicat deja angajamentul cheii')
+  const value = typeof commitment === 'string' ? commitment.toLowerCase() : ''
+  if (!/^[0-9a-f]{64}$/.test(value)) throw new ApiError(400, 'Angajamentul e un hash SHA-256 (64 de caractere hex)')
+  t.keyCommitment = value
+  ctx.log(s, `trustee:${trusteeId}`, 'trustee.commit', { commitment: value })
+}
+
 export function submitKey(ctx: MockContext, s: ElectionState, trusteeId: string, publicKeyShare: string, proof: { c: string; s: string }) {
   if (s.data.status !== 'draft') throw new ApiError(409, 'Cheile se trimit doar în configurare')
   const t = s.data.trustees.find((x) => x.id === trusteeId)!
   if (t.publicKeyShare) throw new ApiError(409, 'Trustee-ul și-a trimis deja cheia')
   if (!verifyTrusteeKey(s.data.id, { trusteeId, publicKeyShare, proof })) throw new ApiError(400, 'Dovada Schnorr a cheii nu e validă')
+  if (s.data.protocolVersion >= 2) {
+    const waiting = s.data.trustees.filter((x) => !x.keyCommitment)
+    if (waiting.length) {
+      throw new ApiError(409, `Cheia se trimite după ce toți trustees și-au publicat angajamentul; mai lipsește de la ${waiting.map((x) => x.name).join(', ')}`)
+    }
+    if (!matchesCommitment(s.data.id, { trusteeId, publicKeyShare, proof }, t.keyCommitment)) {
+      throw new ApiError(400, 'Cheia nu corespunde angajamentului publicat înainte')
+    }
+  }
   t.publicKeyShare = publicKeyShare
   t.keyProof = proof
   if (s.data.trustees.every((x) => x.publicKeyShare)) s.data.publicKey = combinePublicKeys(s.data.trustees.map((x) => x.publicKeyShare!))
@@ -226,11 +249,20 @@ export function confirmShares(ctx: MockContext, s: ElectionState, trusteeId: str
  * fac și rundele 2 și 3 (părțile și confirmarea), cât timp au cheile în simulator.
  */
 export function simulateKeys(ctx: MockContext, s: ElectionState) {
+  // protocolul 2: întâi toate angajamentele, apoi cheile (cheile se păstrează între cei doi pași)
+  const pending = new Map<string, ReturnType<typeof generateTrusteeKey>>()
   for (const t of s.data.trustees) {
     if (t.publicKeyShare) continue
-    const { keyPair, publicKey } = generateTrusteeKey(s.data.id, t.id)
-    s.trusteeSecrets.set(t.id, keyPair)
-    submitKey(ctx, s, t.id, publicKey.publicKeyShare, publicKey.proof)
+    const generated = generateTrusteeKey(s.data.id, t.id)
+    pending.set(t.id, generated)
+    if (s.data.protocolVersion >= 2 && !t.keyCommitment) commitKey(ctx, s, t.id, keyCommitment(s.data.id, generated.publicKey))
+  }
+  for (const [trusteeId, { keyPair, publicKey }] of pending) {
+    const t = s.data.trustees.find((x) => x.id === trusteeId)!
+    // un angajament trimis înainte din afara simulatorului nu se potrivește cu cheia generată aici
+    if (s.data.protocolVersion >= 2 && !matchesCommitment(s.data.id, publicKey, t.keyCommitment)) continue
+    s.trusteeSecrets.set(trusteeId, keyPair)
+    submitKey(ctx, s, trusteeId, publicKey.publicKeyShare, publicKey.proof)
   }
   if (s.data.threshold === null || s.data.trustees.some((t) => !t.publicKeyShare)) return
   const participants = dkgParticipants(s)
@@ -258,7 +290,7 @@ export function trusteeForToken(s: ElectionState, token: string) {
 
 export function addEligible(ctx: MockContext, s: ElectionState, cnps: string[]) {
   for (const cnp of cnps) {
-    const h = ctx.hmac(cnp)
+    const h = ctx.hmac(s, cnp)
     if (!s.eligible.has(h)) {
       s.eligible.add(h)
       s.testCnps.push(cnp)
@@ -272,7 +304,7 @@ export function importCsv(ctx: MockContext, s: ElectionState, csv: string): Elig
   const { valid, invalid } = parseCnpList(csv)
   const result: EligibleImportResult = { imported: 0, duplicates: 0, invalid }
   for (const value of valid) {
-    const h = ctx.hmac(value)
+    const h = ctx.hmac(s, value)
     if (s.eligible.has(h)) {
       result.duplicates++
       continue
@@ -291,7 +323,7 @@ export function removeCsv(ctx: MockContext, s: ElectionState, csv: string): Elig
   const { valid, invalid } = parseCnpList(csv)
   const result: EligibleRemoveResult = { removed: 0, registrationsRemoved: 0, notFound: 0, voted: 0, invalid }
   for (const cnp of new Set(valid)) {
-    const h = ctx.hmac(cnp)
+    const h = ctx.hmac(s, cnp)
     const credential = s.registeredHmacs.get(h)
     if (credential && s.board.some((e) => e.credentialPubkey === credential)) {
       result.voted++
@@ -313,17 +345,36 @@ export function removeCsv(ctx: MockContext, s: ElectionState, csv: string): Elig
   return result
 }
 
+/**
+ * GDPR, ca la serverul real: după rezultat sau anulare, lista de eligibili și legătura persoană–credential se șterg
+ * definitiv; registrul și tot ce se verifică public rămân. Serverul integrat nu are perioadă de contestații.
+ */
+export function purgeIdentity(ctx: MockContext, s: ElectionState) {
+  if (s.data.purgedAt) throw new ApiError(409, 'Datele de identitate ale scrutinului au fost deja șterse')
+  if (s.data.status !== 'tallied' && s.data.status !== 'cancelled')
+    throw new ApiError(409, 'Datele de identitate se șterg doar după rezultat (sau după anulare)')
+  const result = { eligibleDeleted: s.eligible.size, registrationsUnlinked: s.registeredHmacs.size }
+  s.purgedEligible = s.eligible.size
+  s.eligible.clear()
+  s.registeredHmacs.clear()
+  s.testCnps = []
+  s.data.purgedAt = new Date().toISOString()
+  ctx.log(s, 'comisie', 'election.purge', result)
+}
+
 /** Cine a votat electronic, ca la serverul real: doar după închiderea votului electronic; în jurnal, doar numerele. */
 export function electronicVotersCsv(ctx: MockContext, s: ElectionState, csv: string): ElectronicVotersResult {
   const refusal = electronicVotersRefusal(s.data.status)
   if (refusal) throw new ApiError(409, refusal)
+  if (s.data.purgedAt)
+    throw new ApiError(409, 'Datele de identitate ale scrutinului au fost șterse după perioada de contestații: lista nu mai poate fi verificată')
   const { rows, invalid } = parseCnpRows(csv)
   const voters = new Set(s.board.map((e) => e.credentialPubkey))
   const votedHmacs = new Set<string>()
   const checked = new Set<string>()
   const votedLines: number[] = []
   for (const { line, cnp } of rows) {
-    const h = ctx.hmac(cnp)
+    const h = ctx.hmac(s, cnp)
     checked.add(h)
     const credential = s.registeredHmacs.get(h)
     if (credential && voters.has(credential)) {
@@ -345,7 +396,7 @@ export function register(ctx: MockContext, s: ElectionState, cnp: string, creden
   if (s.data.requireNfc && method !== 'nfc') throw new ApiError(403, 'Acest scrutin acceptă doar înregistrarea cu cartea electronică (NFC)')
   if (!isValidCnp(cnp)) throw new ApiError(400, 'CNP invalid')
   if (!isCredentialPubkey(credentialPubkey)) throw new ApiError(400, 'Cheia de credential nu e o cheie Ed25519 validă')
-  const h = ctx.hmac(cnp)
+  const h = ctx.hmac(s, cnp)
   if (!s.eligible.has(h)) throw new ApiError(403, 'CNP-ul nu figurează în lista alegătorilor eligibili')
   if (s.registrations.has(credentialPubkey)) throw new ApiError(409, 'Credentialul este deja folosit')
   const trustLevel: TrustLevel = method === 'nfc' ? 'criptografic' : 'optic'
@@ -377,14 +428,14 @@ export function register(ctx: MockContext, s: ElectionState, cnp: string, creden
 export function enrollOnRegistration(ctx: MockContext, s: ElectionState, cnp: string) {
   if (s.data.status !== 'draft' && s.data.status !== 'open') return
   if (!isValidCnp(cnp)) return
-  const h = ctx.hmac(cnp)
+  const h = ctx.hmac(s, cnp)
   if (s.eligible.has(h)) return
   s.eligible.add(h)
   ctx.log(s, 'server', 'eligible.enroll', { imported: 1 })
 }
 
 /** Un CNP eligibil, încă neînregistrat, sau null. */
-export const freshCnp = (ctx: MockContext, s: ElectionState) => s.testCnps.find((cnp) => !s.registeredHmacs.has(ctx.hmac(cnp))) ?? null
+export const freshCnp = (ctx: MockContext, s: ElectionState) => s.testCnps.find((cnp) => !s.registeredHmacs.has(ctx.hmac(s, cnp))) ?? null
 
 // ───────────── votul ─────────────
 
@@ -417,7 +468,7 @@ export function voteRandomly(ctx: MockContext, s: ElectionState, count: number, 
   const election = ctx.snapshot(s)
   for (const cnp of s.testCnps) {
     if (done >= count) break
-    if (s.registeredHmacs.has(ctx.hmac(cnp))) continue
+    if (s.registeredHmacs.has(ctx.hmac(s, cnp))) continue
     const cred = generateCredential()
     register(ctx, s, cnp, cred.publicKey, s.data.requireNfc || ctx.rand() < 0.35 ? 'nfc' : 'ocr')
     const { ballot } = prepareBallot(election, cred, randomChoice(ctx.rand, election, weights))

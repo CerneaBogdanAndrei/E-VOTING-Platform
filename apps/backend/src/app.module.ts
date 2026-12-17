@@ -6,9 +6,11 @@
 //   registration/  înregistrarea prin OCR sau NFC (și re-înregistrarea)
 //   auth/          provocarea semnată (în bază) și sesiunea alegătorului
 //   ballots/       primirea buletinului pe board, în intervalul scrutinului
+//   audited/       buletinele auditate (Benaloh), verificate pe alt dispozitiv după un cod scurt
 //   tally/         decriptările parțiale și rezultatul
 //   nfc/           Passive Authentication și PKI-ul de test
 //   audit/         jurnalul de audit
+//   timestamps/    marca de timp RFC 3161 pe registru, la închidere
 //   system/        /health
 
 import { Module, type DynamicModule } from '@nestjs/common'
@@ -18,6 +20,7 @@ import { AdminController } from './admin/admin.controller.js'
 import { AdminGuard, CommissionGuard } from './admin/admin.guard.js'
 import { MembersService } from './admin/members.service.js'
 import { AuditService } from './audit/audit.service.js'
+import { AuditedBallotsService } from './audited/audited.service.js'
 import { AuthController } from './auth/auth.controller.js'
 import { AuthService } from './auth/auth.service.js'
 import { BallotsService } from './ballots/ballots.service.js'
@@ -32,6 +35,7 @@ import { PassiveAuthService } from './nfc/passive-auth.service.js'
 import { RegistrationService } from './registration/registration.service.js'
 import { SystemController } from './system/system.controller.js'
 import { TallyService } from './tally/tally.service.js'
+import { TimestampsService } from './timestamps/timestamps.service.js'
 import { TrusteesService } from './trustees/trustees.service.js'
 
 @Module({})
@@ -65,12 +69,14 @@ export class AppModule {
         MembersService,
         PassiveAuthService,
         ElectionsRepository,
+        TimestampsService,
         ElectionsService,
         AutoCloseService,
         TrusteesService,
         RegistrationService,
         AuthService,
         BallotsService,
+        AuditedBallotsService,
         TallyService,
       ],
     }

@@ -18,12 +18,49 @@ export function hmacSha256Hex(key: Uint8Array, message: string): string {
 }
 
 /**
- * Amprenta CNP-ului păstrată de server: HMAC-SHA256(k, CNP). Fără cheia k,
- * cele câteva milioane de CNP-uri posibile nu se pot încerca pe rând.
+ * Părțile unui mesaj, fiecare precedată de lungimea ei în octeți (4 octeți, big-endian), în UTF-8. Așa,
+ * împărțirea în părți nu e ambiguă („ab|c” și „a|bc” dau octeți diferiți) și se reface ușor în orice limbaj.
+ * Codificarea hash-urilor din versiunea 2 a protocolului (docs/SPECIFICATIE.md).
+ */
+export function lengthPrefixed(parts: readonly string[]): Uint8Array {
+  const encoded = parts.map((p) => utf8ToBytes(p))
+  const out = new Uint8Array(encoded.reduce((n, b) => n + 4 + b.length, 0))
+  const view = new DataView(out.buffer)
+  let at = 0
+  for (const b of encoded) {
+    view.setUint32(at, b.length, false)
+    out.set(b, at + 4)
+    at += 4 + b.length
+  }
+  return out
+}
+
+/** SHA-256 (hex) peste părțile codificate cu `lengthPrefixed`. */
+export const hashParts = (parts: readonly string[]): string => sha256Hex(lengthPrefixed(parts))
+
+/**
+ * Amprenta CNP-ului păstrată de server la scrutinele vechi (protocolul 1): HMAC-SHA256(k, CNP). Fără cheia k,
+ * cele câteva milioane de CNP-uri posibile nu se pot încerca pe rând. Aceeași persoană are însă aceeași
+ * amprentă la toate scrutinele; de la protocolul 2 se folosește `cnpPseudonym`.
  */
 export function cnpHmac(keyHex: string, cnp: string): string {
   return hmacSha256Hex(hexToBytes(keyHex), cnp)
 }
+
+export const CNP_PSEUDONYM_DOMAIN = 'evoting/v2/cnp-pseudonym'
+
+/**
+ * Pseudonimul CNP-ului la un scrutin (protocolul 2): HMAC-SHA256(k, „evoting/v2/cnp-pseudonym” ‖ ID scrutin ‖ CNP),
+ * cu părțile codificate cu `lengthPrefixed`. Două scrutine dau pseudonime fără nicio legătură între ele pentru
+ * aceeași persoană, deci cine vede baza nu poate urmări pe cineva de la un scrutin la altul.
+ */
+export function cnpPseudonym(keyHex: string, electionId: string, cnp: string): string {
+  return bytesToHex(hmac(sha256, hexToBytes(keyHex), lengthPrefixed([CNP_PSEUDONYM_DOMAIN, electionId, cnp])))
+}
+
+/** Amprenta CNP-ului după versiunea protocolului scrutinului. */
+export const cnpFingerprint = (keyHex: string, election: { id: string; protocolVersion: number }, cnp: string) =>
+  election.protocolVersion >= 2 ? cnpPseudonym(keyHex, election.id, cnp) : cnpHmac(keyHex, cnp)
 
 /**
  * Provocarea Fiat-Shamir: un scalar derivat din eticheta dovezii și din toate

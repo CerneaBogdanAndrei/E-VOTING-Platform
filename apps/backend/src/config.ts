@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { availableParallelism } from 'node:os'
+import { DEFAULT_TSA_URL } from '@evoting/api/timestamp'
 import { credentialPublicKey, isCredentialPubkey } from '@evoting/crypto'
 
 /**
@@ -43,6 +44,20 @@ export interface AppConfig {
    * fiecare. 0 = în firul principal (implicit); cu mai multe nuclee, voturile simultane nu mai stau la coadă.
    */
   ballotWorkers: number
+  /**
+   * Autoritatea de marcare a timpului (RFC 3161) întrebată la închiderea votului: TSA_URL, implicit FreeTSA;
+   * `TSA_URL=off` o oprește (registrul rămâne fără marcă, iar verificatorul arată pasul ca sărit).
+   */
+  tsaUrl: string | null
+  /** Perioada de contestații: după câte ore de la rezultat (sau anulare) se pot șterge datele de identitate (GDPR). */
+  purgeAfterHours: number
+}
+
+/** PURGE_AFTER_HOURS: un număr de ore, implicit 72 (trei zile după rezultat). */
+export function purgeAfterHoursFrom(env: NodeJS.ProcessEnv): number {
+  const value = env.PURGE_AFTER_HOURS === undefined || env.PURGE_AFTER_HOURS === '' ? 72 : Number(env.PURGE_AFTER_HOURS)
+  if (!Number.isFinite(value) || value < 0) throw new Error('PURGE_AFTER_HOURS e un număr de ore, cel puțin 0')
+  return value
 }
 
 /** BALLOT_WORKERS: un număr de fire, „auto” (toate nucleele, mai puțin unul) sau 0. */
@@ -124,5 +139,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     role,
     ...registrar,
     ballotWorkers: parseBallotWorkers(env.BALLOT_WORKERS),
+    // autoritatea de înregistrare nu închide scrutine, deci nu cere mărci de timp
+    tsaUrl: role === 'registrar' || env.TSA_URL === 'off' ? null : env.TSA_URL || DEFAULT_TSA_URL,
+    purgeAfterHours: purgeAfterHoursFrom(env),
   }
 }

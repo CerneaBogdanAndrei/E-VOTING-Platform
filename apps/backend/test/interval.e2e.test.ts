@@ -5,8 +5,8 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { authenticate, generateCnp, prepareBallot, submitBallot } from '@evoting/api'
-import { generateCredential, generateTrusteeKey, verifyElection } from '@evoting/crypto'
+import { authenticate, generateCnp, prepareBallot, submitAllTrusteeKeys, submitBallot } from '@evoting/api'
+import { generateCredential, verifyElection } from '@evoting/crypto'
 import { boardTime } from '../src/ballots/ballots.service.js'
 import { databaseAvailable, electionInput, rejects, resetDatabase, startServer, type TestServer } from './helpers.js'
 
@@ -24,7 +24,7 @@ describe('backend: intervalul scrutinului și închiderea automată', { skip: !a
 
   async function ready(over: Parameters<typeof electionInput>[0]) {
     const { election, trusteeTokens } = await s.api.createElection(electionInput({ trustees: [{ name: 'T' }], ...over }))
-    await s.api.submitTrusteeKey(election.id, trusteeTokens[0].token, generateTrusteeKey(election.id, trusteeTokens[0].trusteeId).publicKey)
+    await submitAllTrusteeKeys(s.api, election.id, trusteeTokens)
     await s.api.importEligible(election.id, '5040312170018')
     return election
   }

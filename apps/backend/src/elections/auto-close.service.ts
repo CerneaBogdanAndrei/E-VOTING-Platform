@@ -3,6 +3,7 @@
 
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common'
 import { CONFIG, type AppConfig } from '../config.js'
+import { TimestampsService } from '../timestamps/timestamps.service.js'
 import { ElectionsService } from './elections.service.js'
 
 @Injectable()
@@ -12,6 +13,7 @@ export class AutoCloseService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     private readonly elections: ElectionsService,
+    private readonly timestamps: TimestampsService,
     @Inject(CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -33,5 +35,7 @@ export class AutoCloseService implements OnModuleInit, OnModuleDestroy {
     } catch (err) {
       this.logger.warn(`închiderea automată a eșuat: ${(err as Error).message}`)
     }
+    // mărcile de timp pe care autoritatea nu le-a dat la închidere
+    await this.timestamps.retryPending().catch((err: Error) => this.logger.warn(`reîncercarea mărcilor de timp a eșuat: ${err.message}`))
   }
 }

@@ -19,7 +19,8 @@ describe('verificatorul public', () => {
     )
     assert.deepEqual(
       report.steps.map((s) => s.status),
-      ['ok', 'ok', 'ok', 'ok', 'ok', 'ok'],
+      // protocolul 1 (fără marcă de timp și fără lanțul jurnalului): cei doi pași noi sunt săriți, nu picați
+      ['ok', 'ok', 'skipped', 'ok', 'ok', 'ok', 'ok', 'skipped'],
     )
     assert.deepEqual(
       sim.bundle.result!.counts.map((c) => c.votes),
@@ -224,7 +225,7 @@ describe('verificatorul public', () => {
     })
     assert.equal(report.ok, true)
     // fiecare pas își anunță începutul (0 din total), în ordine; pașii care parcurg board-ul raportează și cât au terminat
-    assert.deepEqual([...new Set(seen)], ['keys', 'chain', 'credentials', 'proofs', 'aggregate', 'decryption'])
+    assert.deepEqual([...new Set(seen)], ['keys', 'chain', 'timestamp', 'credentials', 'proofs', 'aggregate', 'decryption', 'audit'])
     assert.deepEqual([...new Set(perBallot)], ['chain', 'credentials', 'proofs', 'aggregate'])
   })
 })

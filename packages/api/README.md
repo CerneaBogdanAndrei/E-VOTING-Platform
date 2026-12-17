@@ -14,6 +14,9 @@ Stratul comun dintre clienți (web, mobil, CLI-uri) și server: contractul HTTP,
 | `src/format.ts` | Etichetele și formatările comune site-ului și aplicației: stări, metode, niveluri, roluri, „Vot alb”, date, hash-uri, procente, durate, `intervalPhase`. |
 | `src/contests.ts`, `quorum.ts`, `threshold.ts` | Scrutinele de pe buletin (`contestGroups`, `buildBallot`), cvorumul (`quorumState`), pragul t-din-n (`parseThreshold`), comune serverului, simulatorului și interfețelor. |
 | `src/electronic-voters.ts` | `electronicVotersRefusal`: cine a votat electronic se poate afla doar după închidere. |
+| `src/trustee/keyfile.ts`, `src/trustee/ceremony.ts` | Fișierul de cheie al trustee-ului v3 (AES-256-GCM cu metadatele ca AAD) și pașii trustees, comuni CLI-ului și panoului: angajamentul, cheia, ceremonia automată, decriptarea parțială cu verificarea registrului înainte. |
+| `src/timestamp/` | `@evoting/api/timestamp`: marca de timp RFC 3161 (cererea, verificarea până la rădăcina FreeTSA, inclusă) și o autoritate de test (`@evoting/api/timestamp/test-tsa`). Separat, pentru că aduce pkijs. |
+| `src/audited-ballot.ts` | Buletinele auditate (Benaloh pe alt dispozitiv): codurile scurte și forma buletinului. |
 | `src/benchmark.ts`, `use-async.ts` | Măsurătorile de pe telefon (`runBallotBenchmark`) și hook-ul comun de încărcare (`createUseAsync(React)`). |
 | `src/index.ts` | Exporturile publice (neschimbate de reorganizare). |
 
