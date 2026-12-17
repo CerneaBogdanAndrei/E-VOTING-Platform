@@ -10,6 +10,7 @@
 
 export * from './contract/index.js'
 export { PROTOCOL_VERSION, VERSION } from './version.js'
+export { finalCheck, type FinalCheck, type FinalCheckStatus } from './final-check.js'
 export {
   buildResultExport,
   resultExportCsv,
