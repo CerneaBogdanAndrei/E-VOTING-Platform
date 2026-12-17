@@ -14,6 +14,7 @@ import { VoteSuccess } from '../../../components/vote/VoteSuccess'
 import { formatDateTime, groupHash } from '../../../lib/format'
 import { useSession } from '../../../lib/session'
 import { makeStyles, mono, useTheme } from '../../../lib/theme'
+import { useSecureScreen } from '../../../lib/secure-screen'
 
 const MONTHS = ['IAN.', 'FEB.', 'MAR.', 'APR.', 'MAI', 'IUN.', 'IUL.', 'AUG.', 'SEPT.', 'OCT.', 'NOV.', 'DEC.']
 
@@ -24,6 +25,8 @@ const stampDate = (iso: string) => {
 }
 
 export default function ConfirmationScreen() {
+  // CNP-ul, cheile și chitanța nu apar în capturi de ecran sau în lista aplicațiilor recente
+  useSecureScreen()
   const styles = useStyles()
   const { colors } = useTheme()
   const { id } = useLocalSearchParams<{ id: string }>()

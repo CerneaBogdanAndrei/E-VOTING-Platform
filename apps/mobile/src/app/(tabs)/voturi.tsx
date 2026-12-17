@@ -12,8 +12,11 @@ import { formatDateTime, shortHash } from '../../lib/format'
 import { useAllSessions, type VoterSession } from '../../lib/session'
 import { makeStyles, mono, useTheme } from '../../lib/theme'
 import { useAsync } from '../../lib/useAsync'
+import { useSecureScreen } from '../../lib/secure-screen'
 
 export default function MyVotesScreen() {
+  // CNP-ul, cheile și chitanța nu apar în capturi de ecran sau în lista aplicațiilor recente
+  useSecureScreen()
   const styles = useStyles()
   const { colors } = useTheme()
   const sessions = useAllSessions()

@@ -9,6 +9,7 @@ import { APPEARANCE_KEY, LOCK_KEY, PROFILE_KEY, SERVER_CHOICE_KEY, SERVERS_KEY, 
 import { clearLocalServer } from './local-server'
 import { cancelAllReminders } from './notifications'
 import { secure } from './storage'
+import { deleteVault } from './vault'
 
 /** Scrutinele cu date păstrate pe un server (indexul sesiunilor). */
 async function sessionIds(server: string): Promise<string[]> {
@@ -33,6 +34,7 @@ export async function wipeAllData(): Promise<{ servers: string[]; sessions: numb
   }
   for (const key of [PROFILE_KEY, LOCK_KEY, APPEARANCE_KEY, SERVER_CHOICE_KEY, SERVERS_KEY]) await secure.remove(key)
   clearLocalServer()
+  deleteVault()
   await cancelAllReminders().catch(() => undefined)
   return { servers, sessions }
 }

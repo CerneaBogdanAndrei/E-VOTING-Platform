@@ -40,8 +40,11 @@ export async function deviceSecurity(): Promise<DeviceSecurity> {
 
 let authenticating = false
 
-/** Dialogul sistemului (amprentă, față sau PIN). `true` dacă alegătorul s-a identificat. */
-export async function authenticate(promptMessage: string): Promise<boolean> {
+/**
+ * Dialogul sistemului (amprentă, față sau PIN). `true` dacă alegătorul s-a identificat. `strong`: doar biometria
+ * puternică sau PIN-ul, singurele care deschid cheile din Android Keystore (seiful cheilor de vot).
+ */
+export async function authenticate(promptMessage: string, level: 'weak' | 'strong' = 'weak'): Promise<boolean> {
   if (Platform.OS === 'web') return true
   authenticating = true
   try {
@@ -50,7 +53,7 @@ export async function authenticate(promptMessage: string): Promise<boolean> {
       promptSubtitle: 'Vot verificabil',
       cancelLabel: 'Anulează',
       // „weak” lasă și fața (clasa 2 pe Android), acolo unde telefonul o oferă aplicațiilor
-      biometricsSecurityLevel: 'weak',
+      biometricsSecurityLevel: level,
       disableDeviceFallback: false,
     })
     return result.success

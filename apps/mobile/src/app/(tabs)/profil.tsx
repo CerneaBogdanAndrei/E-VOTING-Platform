@@ -12,15 +12,19 @@ import { IdentityCard } from '../../components/identity/IdentityCard'
 import { Button, Row, Screen, Section, Segmented, SwitchRow } from '../../components/ui'
 import { authenticate, deviceSecurity, type DeviceSecurity } from '../../lib/lock'
 import { useProfile } from '../../lib/profile'
-import { useClearSessions } from '../../lib/session'
+import { useClearSessions, useVaultSessions } from '../../lib/session'
 import { makeStyles, useTheme } from '../../lib/theme'
 import { wipeAllData } from '../../lib/wipe'
+import { useSecureScreen } from '../../lib/secure-screen'
 
 export default function ProfileScreen() {
+  // CNP-ul, cheile și chitanța nu apar în capturi de ecran sau în lista aplicațiilor recente
+  useSecureScreen()
   const styles = useStyles()
   const { pref, setPref } = useTheme()
   const { identity, lockEnabled, setLockEnabled, removeIdentity } = useProfile()
   const clearSessions = useClearSessions()
+  const { sealAll, unsealAll } = useVaultSessions()
   const [security, setSecurity] = useState<DeviceSecurity>()
 
   useEffect(() => {
@@ -31,7 +35,25 @@ export default function ProfileScreen() {
 
   const toggleLock = async (on: boolean) => {
     // și oprirea cere confirmarea: altfel oricine cu telefonul în mână ar putea scoate protecția
-    if (await authenticate(on ? 'Activează blocarea aplicației' : 'Oprește blocarea aplicației')) await setLockEnabled(on)
+    if (!(await authenticate(on ? 'Activează blocarea aplicației' : 'Oprește blocarea aplicației'))) return
+    try {
+      if (on) {
+        // seiful se creează întâi, apoi cheile de vot existente se sigilează în el
+        await setLockEnabled(true)
+        await sealAll()
+      } else {
+        // cheile se deschid înainte ca seiful să dispară
+        const { dropped } = await unsealAll(() => authenticate('Deschide cheile de vot', 'strong'))
+        await setLockEnabled(false)
+        if (dropped)
+          Alert.alert(
+            'Chei de vot pierdute',
+            `${dropped === 1 ? 'O cheie de vot nu mai putea' : `${dropped} chei de vot nu mai puteau`} fi deschise (Android le-a invalidat). Dacă n-ai votat încă, înscrie-te din nou la acel scrutin.`,
+          )
+      }
+    } catch (err) {
+      Alert.alert('Blocarea nu s-a schimbat', err instanceof Error ? err.message : String(err))
+    }
   }
 
   const remove = () =>

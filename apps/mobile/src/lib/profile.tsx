@@ -9,6 +9,7 @@ import { chipSummary, cnpBirthDate, type ApiClient, type ChipEvidence, type Elec
 import type { ChipRead } from './native'
 import { LOCK_KEY, PROFILE_KEY } from './keys'
 import { secure } from './storage'
+import { createVault, deleteVault } from './vault'
 
 export type IdentitySource = 'nfc' | 'camera' | 'mrz' | 'manual'
 
@@ -32,7 +33,6 @@ export interface Identity {
   chip: { dg1: string; sod: string; evidence?: ChipEvidence; can?: string } | null
   createdAt: string
 }
-
 
 export function identityFromMrz(mrz: MrzData, source: IdentitySource, chip: Identity['chip'] = null): Identity {
   if (!mrz.cnp) throw new Error('Din acest document nu s-a putut reconstitui CNP-ul.')
@@ -202,7 +202,11 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     setLock(false)
   }, [])
 
+  // cu blocarea pornită, cheile de vot noi se sigilează în seiful din Keystore (vault.ts); oprită, seiful dispare
+  // (cheile existente le deschide înainte `unsealAll`, din ecranul Profil)
   const setLockEnabled = useCallback(async (on: boolean) => {
+    if (on) createVault()
+    else deleteVault()
     await secure.set(LOCK_KEY, on ? 'on' : 'off')
     setLock(on)
   }, [])

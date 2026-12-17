@@ -8,8 +8,11 @@ import { IdentityCard } from '../../components/identity/IdentityCard'
 import { Button, H1, Notice, P, Screen } from '../../components/ui'
 import { clearPendingIdentity, pendingIdentity } from '../../lib/pending-identity'
 import { useProfile } from '../../lib/profile'
+import { useSecureScreen } from '../../lib/secure-screen'
 
 export default function ConfirmIdentityScreen() {
+  // CNP-ul, cheile și chitanța nu apar în capturi de ecran sau în lista aplicațiilor recente
+  useSecureScreen()
   const { upgrade, from } = useLocalSearchParams<{ upgrade?: string; from?: string }>()
   const { identity: current, saveIdentity } = useProfile()
   const [identity] = useState(pendingIdentity)

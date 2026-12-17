@@ -14,8 +14,11 @@ import { nfcModule } from '../../lib/native'
 import { setPendingIdentity } from '../../lib/pending-identity'
 import { identityFromMrz } from '../../lib/profile'
 import { makeStyles, mono } from '../../lib/theme'
+import { useSecureScreen } from '../../lib/secure-screen'
 
 export default function NfcProfileScreen() {
+  // CNP-ul, cheile și chitanța nu apar în capturi de ecran sau în lista aplicațiilor recente
+  useSecureScreen()
   const styles = useStyles()
   const params = useLocalSearchParams<{ upgrade?: string; from?: string }>()
   const [can, setCan] = useState('')

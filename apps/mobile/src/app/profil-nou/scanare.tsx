@@ -14,8 +14,11 @@ import { ocrModule } from '../../lib/native'
 import { setPendingIdentity } from '../../lib/pending-identity'
 import { identityFromMrz } from '../../lib/profile'
 import { mono } from '../../lib/theme'
+import { useSecureScreen } from '../../lib/secure-screen'
 
 export default function ScanProfileScreen() {
+  // CNP-ul, cheile și chitanța nu apar în capturi de ecran sau în lista aplicațiilor recente
+  useSecureScreen()
   const params = useLocalSearchParams<{ upgrade?: string; from?: string }>()
   const [permission, requestPermission] = useCameraPermissions()
   const camera = useRef<CameraView>(null)

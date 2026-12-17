@@ -13,8 +13,11 @@ import { VerifiedSteps } from '../../../components/vote/VerifiedSteps'
 import { errorMessage, formatDateTime, shortHash } from '../../../lib/format'
 import { useSession } from '../../../lib/session'
 import { makeStyles, mono, useTheme } from '../../../lib/theme'
+import { useSecureScreen } from '../../../lib/secure-screen'
 
 export default function VerifyScreen() {
+  // CNP-ul, cheile și chitanța nu apar în capturi de ecran sau în lista aplicațiilor recente
+  useSecureScreen()
   const { id } = useLocalSearchParams<{ id: string }>()
   const { session, update } = useSession(id)
   const receipt = session.receipt
