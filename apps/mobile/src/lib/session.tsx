@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { currentServerKey, type BallotReceipt, type Registration, type VoterCredential } from '../api'
-import { safeKey, secure } from './storage'
+import { sessionIndexKey, sessionKey } from './keys'
+import { secure } from './storage'
 
 // Starea alegătorului pe acest telefon, per scrutin: credentialul, înregistrarea și chitanța, niciodată
 // opțiunea aleasă. Se păstrează criptat (SecureStore, cu o cheie din Android Keystore), separat pentru
@@ -13,9 +14,8 @@ export interface VoterSession {
   verifiedAt?: string
 }
 
-const prefix = `evoting.${currentServerKey}`
-const INDEX_KEY = `${prefix}.sessions`
-const keyFor = (electionId: string) => `${prefix}.session.${safeKey(electionId)}`
+const INDEX_KEY = sessionIndexKey(currentServerKey)
+const keyFor = (electionId: string) => sessionKey(currentServerKey, electionId)
 
 interface SessionContextValue {
   sessions: Record<string, VoterSession>

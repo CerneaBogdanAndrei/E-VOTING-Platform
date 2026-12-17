@@ -7,6 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { generateCredential } from '@evoting/crypto'
 import { chipSummary, cnpBirthDate, type ApiClient, type ChipEvidence, type Election, type MrzData, type Registration, type VoterCredential } from '../api'
 import type { ChipRead } from './native'
+import { LOCK_KEY, PROFILE_KEY } from './keys'
 import { secure } from './storage'
 
 export type IdentitySource = 'nfc' | 'camera' | 'mrz' | 'manual'
@@ -32,8 +33,6 @@ export interface Identity {
   createdAt: string
 }
 
-const PROFILE_KEY = 'evoting.profile'
-const LOCK_KEY = 'evoting.lock'
 
 export function identityFromMrz(mrz: MrzData, source: IdentitySource, chip: Identity['chip'] = null): Identity {
   if (!mrz.cnp) throw new Error('Din acest document nu s-a putut reconstitui CNP-ul.')

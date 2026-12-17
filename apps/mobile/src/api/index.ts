@@ -1,12 +1,14 @@
 import { createHttpClient, createMockBackend, type ApiClient, type MockTools } from '@evoting/api'
 import { localServerStorage } from '../lib/local-server'
-import { loadServerChoice, serverKey } from './config'
+import { loadServerChoice, rememberServer, serverKey } from './config'
 
 /** Serverul ales la pornire (Profil → Server îl schimbă și repornește aplicația). */
 export const server = loadServerChoice()
 
 /** Cheia sub care se păstrează datele alegătorului pentru acest server. */
 export const currentServerKey = serverKey(server)
+// registrul serverelor folosite: „Șterge profilul” șterge datele de pe toate, nu doar de pe cel curent
+rememberServer(currentServerKey)
 
 // Serverul integrat: datele de demonstrație se generează la prima pornire, apoi se păstrează pe telefon.
 // Orice buletin valid se poate înregistra (pe un server real, lista alegătorilor o importă comisia).

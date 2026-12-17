@@ -1,5 +1,6 @@
 // Profilul: buletinul din aplicație, securitatea (blocarea), serverul, explicațiile și ștergerea datelor.
 
+import { reloadAppAsync } from 'expo'
 import Constants from 'expo-constants'
 import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
@@ -13,6 +14,7 @@ import { authenticate, deviceSecurity, type DeviceSecurity } from '../../lib/loc
 import { useProfile } from '../../lib/profile'
 import { useClearSessions } from '../../lib/session'
 import { makeStyles, useTheme } from '../../lib/theme'
+import { wipeAllData } from '../../lib/wipe'
 
 export default function ProfileScreen() {
   const styles = useStyles()
@@ -35,16 +37,20 @@ export default function ProfileScreen() {
   const remove = () =>
     Alert.alert(
       'Ștergi profilul?',
-      'Buletinul, cheile de vot și chitanțele se șterg de pe acest telefon. Voturile deja trimise rămân în registrul public și se numără.',
+      'Se șterg de pe acest telefon: buletinul (cu CNP-ul), cheile de vot și chitanțele de pe toate serverele folosite, datele serverului integrat, amintirile și setările aplicației. Voturile deja trimise rămân în registrul public și se numără.',
       [
         { text: 'Anulează', style: 'cancel' },
         {
-          text: 'Șterge',
+          text: 'Șterge tot',
           style: 'destructive',
           onPress: async () => {
-            await clearSessions()
-            await removeIdentity()
-            router.replace('/bun-venit')
+            await wipeAllData()
+            // repornirea golește și ce era în memorie (sesiunile, serverul integrat), apoi începe de la „Bun venit”
+            await reloadAppAsync('Profilul a fost șters').catch(async () => {
+              await clearSessions()
+              await removeIdentity()
+              router.replace('/bun-venit')
+            })
           },
         },
       ],
