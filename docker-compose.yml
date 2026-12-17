@@ -94,6 +94,13 @@ services:
       RATE_LIMIT: ${RATE_LIMIT:-on}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://localhost}
       TRUST_PROXY: '1'
+      # listele de revocare (CRL) ale CSCA-urilor, în volumul `crl`; le descarcă, din punctele de distribuție ale
+      # certificatelor: docker compose run --rm registrar node dist/src/nfc/crl-cli.js (serverul le recitește la o oră).
+      # CRL_REQUIRED=true refuză cipurile al căror emitent nu are un CRL valabil
+      CRL_DIR: /crl
+      CRL_REQUIRED: ${CRL_REQUIRED:-false}
+    volumes:
+      - crl:/crl
     healthcheck:
       test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/health || exit 1']
       interval: 5s
@@ -130,3 +137,4 @@ services:
 volumes:
   pgdata:
   caddy_data:
+  crl:

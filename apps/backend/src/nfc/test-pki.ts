@@ -21,6 +21,8 @@ export interface TestPki {
   cscaCertPem: string
   dscCertDer: Uint8Array
   dscPrivateKey: CryptoKey
+  /** Cheia CSCA-ului: doar în memorie, la PKI-ul abia creat (pentru alte DSC-uri și CRL-uri); nu se scrie pe disc. */
+  cscaPrivateKey?: CryptoKey
 }
 
 /** Organizația din certificatele PKI-ului de test: după ea le recunoaște serverul (și le refuză în producție). */
@@ -40,7 +42,16 @@ function name(cn: string) {
   return new pkijs.RelativeDistinguishedNames({ schema: asn1js.fromBER(seq.toBER()).result })
 }
 
-async function makeCert(opts: { subject: string; issuer: string; publicKey: CryptoKey; signingKey: CryptoKey; serial: number; ca: boolean; days: number }) {
+async function makeCert(opts: {
+  subject: string
+  issuer: string
+  publicKey: CryptoKey
+  signingKey: CryptoKey
+  serial: number
+  ca: boolean
+  days: number
+  crlUrl?: string
+}) {
   const cert = new pkijs.Certificate()
   cert.version = 2
   cert.serialNumber = new asn1js.Integer({ value: opts.serial })
@@ -51,6 +62,16 @@ async function makeCert(opts: { subject: string; issuer: string; publicKey: Cryp
   if (opts.ca) {
     const bc = new pkijs.BasicConstraints({ cA: true, pathLenConstraint: 0 })
     cert.extensions = [new pkijs.Extension({ extnID: '2.5.29.19', critical: true, extnValue: bc.toSchema().toBER(false), parsedValue: bc })]
+  }
+  if (opts.crlUrl) {
+    // punctul de distribuție al CRL-ului, ca la CSCA-urile reale (de aici îl descarcă `npm run crl`)
+    const cdp = new pkijs.CRLDistributionPoints({
+      distributionPoints: [new pkijs.DistributionPoint({ distributionPoint: [new pkijs.GeneralName({ type: 6, value: opts.crlUrl })] })],
+    })
+    cert.extensions = [
+      ...(cert.extensions ?? []),
+      new pkijs.Extension({ extnID: '2.5.29.31', critical: false, extnValue: cdp.toSchema().toBER(false), parsedValue: cdp }),
+    ]
   }
   await cert.subjectPublicKeyInfo.importKey(opts.publicKey)
   await cert.sign(opts.signingKey, 'SHA-256')
@@ -63,7 +84,8 @@ const toPem = (der: ArrayBuffer, label: string) =>
     .match(/.{1,64}/g)!
     .join('\n')}\n-----END ${label}-----\n`
 
-export async function createTestPki(): Promise<TestPki> {
+/** `crlUrl`: punctul de distribuție al CRL-ului, pus în certificatul CSCA (extensia CRL Distribution Points). */
+export async function createTestPki({ crlUrl }: { crlUrl?: string } = {}): Promise<TestPki> {
   const csca = await webcrypto.subtle.generateKey(EC, true, ['sign', 'verify'])
   const dsc = await webcrypto.subtle.generateKey(EC, true, ['sign', 'verify'])
   const cscaCert = await makeCert({
@@ -74,6 +96,7 @@ export async function createTestPki(): Promise<TestPki> {
     serial: 1,
     ca: true,
     days: 3650,
+    crlUrl,
   })
   const dscCert = await makeCert({
     subject: 'Document Signer TEST',
@@ -88,7 +111,67 @@ export async function createTestPki(): Promise<TestPki> {
     cscaCertPem: toPem(cscaCert.toSchema().toBER(), 'CERTIFICATE'),
     dscCertDer: new Uint8Array(dscCert.toSchema().toBER()),
     dscPrivateKey: dsc.privateKey,
+    cscaPrivateKey: csca.privateKey,
   }
+}
+
+function cscaKey(pki: TestPki): CryptoKey {
+  if (!pki.cscaPrivateKey) throw new Error('cheia CSCA-ului de test nu e în memorie (PKI citit de pe disc)')
+  return pki.cscaPrivateKey
+}
+
+/** Un alt Document Signer, emis de același CSCA de test, cu numărul de serie dat: PKI-ul întors semnează cu el. */
+export async function issueTestDsc(pki: TestPki, serial: number): Promise<TestPki> {
+  const dsc = await webcrypto.subtle.generateKey(EC, true, ['sign', 'verify'])
+  const cert = await makeCert({
+    subject: `Document Signer TEST ${serial}`,
+    issuer: 'CSCA TEST',
+    publicKey: dsc.publicKey,
+    signingKey: cscaKey(pki),
+    serial,
+    ca: false,
+    days: 1095,
+  })
+  return { ...pki, dscCertDer: new Uint8Array(cert.toSchema().toBER()), dscPrivateKey: dsc.privateKey }
+}
+
+/** Numărul de serie al DSC-ului cu care semnează PKI-ul (pentru a-l pune într-un CRL). */
+export function testDscSerial(pki: TestPki): number {
+  return new pkijs.Certificate({ schema: asn1js.fromBER(pki.dscCertDer.slice().buffer).result }).serialNumber.valueBlock.valueDec
+}
+
+/**
+ * Un CRL al CSCA-ului de test (DER), semnat cu cheia lui: numerele de serie revocate, data emiterii, valabilitatea
+ * (nextUpdate) și numărul CRL-ului. Ca la CRL-urile reale, lista goală nu are câmpul revokedCertificates.
+ */
+export async function issueTestCrl(
+  pki: TestPki,
+  {
+    revoked = [],
+    thisUpdate = new Date(Date.now() - 3600_000),
+    days = 30,
+    number = 1,
+  }: { revoked?: number[]; thisUpdate?: Date; days?: number; number?: number } = {},
+): Promise<Uint8Array> {
+  const crl = new pkijs.CertificateRevocationList()
+  crl.version = 1
+  crl.issuer = name('CSCA TEST')
+  crl.thisUpdate = new pkijs.Time({ type: 0, value: thisUpdate })
+  crl.nextUpdate = new pkijs.Time({ type: 0, value: new Date(thisUpdate.getTime() + days * 24 * 3600_000) })
+  if (revoked.length) {
+    crl.revokedCertificates = revoked.map(
+      (serial) =>
+        new pkijs.RevokedCertificate({
+          userCertificate: new asn1js.Integer({ value: serial }),
+          revocationDate: new pkijs.Time({ type: 0, value: thisUpdate }),
+        }),
+    )
+  }
+  crl.crlExtensions = new pkijs.Extensions({
+    extensions: [new pkijs.Extension({ extnID: '2.5.29.20', critical: false, extnValue: new asn1js.Integer({ value: number }).toBER(false) })],
+  })
+  await crl.sign(cscaKey(pki), 'SHA-256')
+  return new Uint8Array(crl.toSchema(true).toBER())
 }
 
 /** Scrie certificatul CSCA în `<dir>/csca/` (de pus în CSCA_DIR) și cheia DSC în `<dir>/test-dsc.json`. */

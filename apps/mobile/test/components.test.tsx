@@ -10,7 +10,7 @@ import type { ReactNode } from 'react'
 import { Text, Vibration } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { generateCredential } from '@evoting/crypto'
-import { api, buildTd1, bytesToBase64, contestGroups, demoTools, dg1FromMrz, parseMrz, prepareBallot, submitBallot, type Election } from '../src/api'
+import { ApiError, api, buildTd1, bytesToBase64, contestGroups, demoTools, dg1FromMrz, parseMrz, prepareBallot, submitBallot, type Election } from '../src/api'
 import { checkServerUrl, isPrivateHost } from '../src/api/config'
 import { CandidateList } from '../src/components/election/CandidateList'
 import { actionPlan } from '../src/components/election/PrimaryAction'
@@ -149,6 +149,9 @@ describe('aplicația', () => {
     const err = await api.registerOcr('consultare-liga-2026', { cnp: '5040312170018', credentialPubkey: generateCredential().publicKey }).catch((x) => x)
     expect(friendlyError(err)).toMatch(/nu mai e deschis/)
     expect(friendlyError(new NeedsChipError())).toMatch(/cartea electronică/)
+    // codurile stabile ale serverului: documentul revocat de stat (CRL) și CRL-ul lipsă
+    expect(friendlyError(new ApiError(400, 'Passive Authentication a eșuat: …', 'PA_DSC_REVOKED'))).toMatch(/statul a revocat certificatul/)
+    expect(friendlyError(new ApiError(400, 'Passive Authentication a eșuat: …', 'PA_CRL_MISSING'))).toMatch(/nu poate verifica acum/)
     expect(e.status).toBe('open')
   })
 

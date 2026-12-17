@@ -33,16 +33,18 @@ export function createHttpClient(baseUrl: string, options: HttpClientOptions = {
     }
     if (!res.ok) {
       let message = res.statusText || `Eroare ${res.status}`
+      let code: string | undefined
       try {
-        // Format NestJS: { statusCode, message, error }, cu message șir sau listă.
+        // Format NestJS: { statusCode, message, error }, cu message șir sau listă, și uneori un `code` stabil.
         const data = await res.json()
         if (Array.isArray(data?.message)) message = data.message.join('; ')
         else if (typeof data?.message === 'string') message = data.message
+        if (typeof data?.code === 'string') code = data.code
       } catch {
         // răspuns fără JSON
       }
       if (res.status === 429) message = 'Prea multe încercări. Așteaptă puțin și încearcă din nou.'
-      throw new ApiError(res.status, message)
+      throw new ApiError(res.status, message, code)
     }
     if (res.status === 204) return undefined as T
     return (await res.json()) as T

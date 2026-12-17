@@ -9,7 +9,7 @@ import { ConflictException, ForbiddenException, Inject, Injectable, ServiceUnava
 import { base64ToBytes, isValidCnp, mrzFromDg1, parseMrz, type ChipCheck, type Registration, type RegistrationMethod, type TrustLevel } from '@evoting/api'
 import { cnpFingerprint, isCredentialPubkey, signRegistration } from '@evoting/crypto'
 import { AuditService } from '../audit/audit.service.js'
-import { bad, obj, str } from '../common/validate.js'
+import { bad, badWithCode, obj, str } from '../common/validate.js'
 import { CONFIG, type AppConfig } from '../config.js'
 import { Database, isUniqueViolation } from '../db/database.service.js'
 import { ElectionsRepository } from '../elections/elections.repository.js'
@@ -57,7 +57,7 @@ export class RegistrationService {
     if (chip.dg14) extra[14] = chip.dg14
     if (chip.dg15) extra[15] = chip.dg15
     const pa = await this.passiveAuth.verify(dg1, sod, extra)
-    if (!pa.ok) throw bad(`Passive Authentication a eșuat: ${pa.reason}`)
+    if (!pa.ok) throw badWithCode(`Passive Authentication a eșuat: ${pa.reason}`, pa.code)
     const chipCheck = checkChip(chip)
     let mrz
     try {
@@ -68,7 +68,14 @@ export class RegistrationService {
     if (!mrz?.valid) throw bad('MRZ-ul din DG1 nu trece cifrele de control')
     if (mrz.expired) throw bad('Documentul este expirat')
     if (!mrz.cnp) throw bad('CNP-ul nu a putut fi extras din DG1')
-    return this.register(electionId, mrz.cnp, input.credentialPubkey, 'nfc', { dsc: pa.signer, chip: chipCheck ?? 'neverificat' }, chipCheck)
+    return this.register(
+      electionId,
+      mrz.cnp,
+      input.credentialPubkey,
+      'nfc',
+      { dsc: pa.signer, crl: pa.revocation, chip: chipCheck ?? 'neverificat' },
+      chipCheck,
+    )
   }
 
   private async register(

@@ -2,6 +2,9 @@ import { BadRequestException } from '@nestjs/common'
 
 export const bad = (message: string) => new BadRequestException(message)
 
+/** 400 cu un cod stabil în corpul răspunsului (`code`), pe care aplicația îl poate recunoaște. */
+export const badWithCode = (message: string, code: string) => new BadRequestException({ statusCode: 400, error: 'Bad Request', message, code })
+
 export function str(value: unknown, field: string, { max = 500, allowEmpty = false } = {}): string {
   if (typeof value !== 'string') throw bad(`${field}: se așteaptă text`)
   const v = value.trim()

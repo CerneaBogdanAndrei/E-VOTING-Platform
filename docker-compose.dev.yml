@@ -27,6 +27,8 @@ services:
     environment:
       ALLOW_TEST_PKI: 'true'
       CSCA_DIR: /pki/csca
+      # CRL-urile reale (volumul `crl`) și CRL-ul PKI-ului de test, fără revocări
+      CRL_DIR: /crl,/pki/crl
       CORS_ORIGINS: https://localhost,http://localhost:8080
 
     volumes:

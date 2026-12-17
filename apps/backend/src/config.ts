@@ -20,6 +20,13 @@ export interface AppConfig {
   /** Certificatele CSCA de încredere pentru Passive Authentication. */
   cscaDir: string | null
   /**
+   * Directoarele cu listele de revocare (CRL) ale emitenților, pe lângă apps/backend/crl/ (CRL_DIR, despărțite prin
+   * virgulă; `npm run crl` le descarcă în primul).
+   */
+  crlDirs: string[]
+  /** CRL_REQUIRED=true: un cip al cărui emitent nu are un CRL valabil e refuzat (implicit doar semnalat). */
+  crlRequired: boolean
+  /**
    * Se acceptă CSCA-ul de test (cipurile simulate)? Mereu în dezvoltare; în producție doar cu ALLOW_TEST_PKI=true,
    * pus explicit (docker-compose.dev.yml), altfel serverul refuză să pornească dacă îl găsește în CSCA_DIR.
    */
@@ -144,6 +151,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     adminToken,
     sessionSecret: env.SESSION_SECRET || randomBytes(32).toString('hex'),
     cscaDir: env.CSCA_DIR || null,
+    crlDirs: (env.CRL_DIR ?? '')
+      .split(',')
+      .map((d) => d.trim())
+      .filter(Boolean),
+    crlRequired: env.CRL_REQUIRED === 'true',
     allowTestPki: !production || env.ALLOW_TEST_PKI === 'true',
     port: Number(env.PORT || 3000),
     corsOrigins: env.CORS_ORIGINS ? env.CORS_ORIGINS.split(',').map((s) => s.trim()) : true,

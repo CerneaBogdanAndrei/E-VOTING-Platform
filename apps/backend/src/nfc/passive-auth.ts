@@ -7,10 +7,14 @@
 // Structurile se parsează cu asn1js/pkijs, iar semnăturile se verifică prin
 // node:crypto (OpenSSL), care suportă și curbele brainpool folosite de multe
 // documente europene, spre deosebire de WebCrypto.
+//
+// Revocarea: dacă serverul are CRL-ul emitentului (crl.ts), un DSC sau un CSCA
+// revocat e respins explicit, cu codul PA_DSC_REVOKED sau PA_CSCA_REVOKED.
 
 import { createHash, constants, verify as cryptoVerify, X509Certificate, type KeyObject } from 'node:crypto'
 import * as asn1js from 'asn1js'
 import * as pkijs from 'pkijs'
+import { revocationStatus, type RevocationList } from './crl.js'
 
 const OID = {
   signedData: '1.2.840.113549.1.7.2',
@@ -44,9 +48,21 @@ const SIGNATURES: Record<string, { hash?: string; kind: 'ecdsa' | 'rsa' }> = {
   [OID.rsaEncryption]: { kind: 'rsa' },
 }
 
-export type PassiveAuthResult = { ok: true; signer: string; issuer: string; hashAlgorithm: string; dataGroups: number[] } | { ok: false; reason: string }
+/**
+ * Codurile eșecurilor, pentru aplicație și jurnal: PA_INVALID (orice altă problemă: semnătură, hash, lanț),
+ * PA_DSC_REVOKED și PA_CSCA_REVOKED (certificat revocat în CRL-ul emitentului), PA_CRL_MISSING (CRL_REQUIRED și niciun
+ * CRL de încredere, valabil, pentru emitent).
+ */
+export type PassiveAuthCode = 'PA_INVALID' | 'PA_DSC_REVOKED' | 'PA_CSCA_REVOKED' | 'PA_CRL_MISSING'
 
-const fail = (reason: string): PassiveAuthResult => ({ ok: false, reason })
+/** Ce s-a aflat despre revocare: `ok` (CRL valabil, certificatul nu e pe listă), `vechi` (CRL expirat), `lipsă` (niciun CRL). */
+export type RevocationCheck = 'ok' | 'vechi' | 'lipsă'
+
+export type PassiveAuthResult =
+  | { ok: true; signer: string; issuer: string; hashAlgorithm: string; dataGroups: number[]; revocation: RevocationCheck }
+  | { ok: false; reason: string; code: PassiveAuthCode }
+
+const fail = (reason: string, code: PassiveAuthCode = 'PA_INVALID'): PassiveAuthResult => ({ ok: false, reason, code })
 export const toBuffer = (ab: ArrayBuffer | ArrayBufferView) => (ArrayBuffer.isView(ab) ? Buffer.from(ab.buffer, ab.byteOffset, ab.byteLength) : Buffer.from(ab))
 
 /** EF.SOD începe cu eticheta aplicației 23 (0x77) în jurul ContentInfo-ului CMS. */
@@ -92,36 +108,58 @@ export function attribute(signer: pkijs.SignerInfo, oid: string): asn1js.BaseBlo
   return signer.signedAttrs?.attributes.find((a) => a.type === oid)?.values[0] as asn1js.BaseBlock | undefined
 }
 
-export function verifyCmsSignature(signer: pkijs.SignerInfo, key: KeyObject, data: Buffer): boolean {
-  const sigOid = signer.signatureAlgorithm.algorithmId
-  const signature = toBuffer(signer.signature.valueBlock.valueHexView)
+/**
+ * O semnătură (ECDSA, RSA PKCS#1 v1.5 sau RSA-PSS) după identificatorul algoritmului, ca în CMS și X.509 (CRL-uri).
+ * `digestFallback`: hash-ul, când OID-ul spune doar „RSA” (rsaEncryption, folosit în unele SOD-uri).
+ */
+export function verifySignatureAlgorithm(
+  algorithm: pkijs.AlgorithmIdentifier,
+  key: KeyObject,
+  data: Buffer,
+  signature: Buffer,
+  digestFallback?: string,
+): boolean {
+  const sigOid = algorithm.algorithmId
   if (sigOid === OID.rsaPss) {
-    const params = pkijs.RSASSAPSSParams.fromBER(toBuffer(signer.signatureAlgorithm.algorithmParams.toBER()))
+    const params = pkijs.RSASSAPSSParams.fromBER(toBuffer(algorithm.algorithmParams.toBER()))
     const hash = HASHES[params.hashAlgorithm.algorithmId] ?? 'sha1'
     return cryptoVerify(hash, data, { key, padding: constants.RSA_PKCS1_PSS_PADDING, saltLength: params.saltLength }, signature)
   }
   const alg = SIGNATURES[sigOid]
   if (!alg) throw new Error(`algoritm de semnătură nesuportat (${sigOid})`)
-  const hash = alg.hash ?? HASHES[signer.digestAlgorithm.algorithmId]
+  const hash = alg.hash ?? digestFallback
   if (!hash) throw new Error('algoritmul de hash al semnăturii lipsește')
   return alg.kind === 'ecdsa' ? cryptoVerify(hash, data, { key, dsaEncoding: 'der' }, signature) : cryptoVerify(hash, data, key, signature)
+}
+
+export function verifyCmsSignature(signer: pkijs.SignerInfo, key: KeyObject, data: Buffer): boolean {
+  return verifySignatureAlgorithm(
+    signer.signatureAlgorithm,
+    key,
+    data,
+    toBuffer(signer.signature.valueBlock.valueHexView),
+    HASHES[signer.digestAlgorithm.algorithmId],
+  )
 }
 
 function withinValidity(cert: X509Certificate, now: Date) {
   return new Date(cert.validFrom) <= now && now <= new Date(cert.validTo)
 }
 
-/**
- * `extra`: alte grupuri de date citite de pe cip (de exemplu DG14 și DG15, pentru protecția anti-clonare);
- * fiecare trebuie să aibă hash-ul în SOD, altfel verificarea eșuează.
- */
-export function verifyPassiveAuth(
-  dg1: Uint8Array,
-  sod: Uint8Array,
-  trustStore: X509Certificate[],
-  now = new Date(),
-  extra: Record<number, Uint8Array> = {},
-): PassiveAuthResult {
+export interface PassiveAuthOptions {
+  now?: Date
+  /** Alte grupuri de date citite de pe cip (de exemplu DG14 și DG15, pentru protecția anti-clonare); fiecare trebuie să aibă hash-ul în SOD. */
+  extra?: Record<number, Uint8Array>
+  /** CRL-urile de încredere (deja verificate, semnate de un CSCA din trustStore). */
+  crls?: RevocationList[]
+  /** CRL_REQUIRED: fără un CRL valabil al emitentului, cipul e refuzat (altfel se acceptă, cu `revocation: 'lipsă'`). */
+  requireCrl?: boolean
+}
+
+const day = (d: Date) => d.toISOString().slice(0, 10)
+
+export function verifyPassiveAuth(dg1: Uint8Array, sod: Uint8Array, trustStore: X509Certificate[], options: PassiveAuthOptions = {}): PassiveAuthResult {
+  const { now = new Date(), extra = {}, crls = [], requireCrl = false } = options
   try {
     const parsed = asn1js.fromBER(toBuffer(unwrapSod(sod)))
     if (parsed.offset === -1) return fail('SOD-ul nu e ASN.1 valid')
@@ -183,7 +221,39 @@ export function verifyPassiveAuth(
     if (!withinValidity(csca, now)) return fail('certificatul CSCA e în afara perioadei de valabilitate')
     if (!withinValidity(dsc, now)) return fail('certificatul Document Signer e în afara perioadei de valabilitate')
 
-    return { ok: true, signer: dsc.subject, issuer: csca.subject, hashAlgorithm: lds.hashAlgorithm, dataGroups: [...lds.hashes.keys()].sort((a, b) => a - b) }
+    // 4. revocarea: CRL-ul emitentului (același CRL acoperă DSC-urile și certificatele CSCA emise sub acel nume)
+    const cscaStatus = revocationStatus(csca, crls, now)
+    if (cscaStatus.status === 'revoked') {
+      return fail(
+        `certificatul CSCA (seria ${csca.serialNumber}) a fost revocat de statul emitent pe ${day(cscaStatus.revokedAt)} (CRL din ${day(cscaStatus.crl.thisUpdate)})`,
+        'PA_CSCA_REVOKED',
+      )
+    }
+    const dscStatus = revocationStatus(dsc, crls, now)
+    if (dscStatus.status === 'revoked') {
+      return fail(
+        `certificatul Document Signer (seria ${dsc.serialNumber}) a fost revocat de statul emitent pe ${day(dscStatus.revokedAt)} (CRL din ${day(dscStatus.crl.thisUpdate)}); documentul nu mai poate fi folosit`,
+        'PA_DSC_REVOKED',
+      )
+    }
+    const revocation: RevocationCheck = dscStatus.status === 'unknown' ? 'lipsă' : dscStatus.stale ? 'vechi' : 'ok'
+    if (requireCrl && revocation !== 'ok') {
+      return fail(
+        revocation === 'lipsă'
+          ? 'serverul cere verificarea revocării (CRL_REQUIRED), dar nu are niciun CRL de încredere al emitentului; rulează npm run crl'
+          : `serverul cere verificarea revocării (CRL_REQUIRED), dar CRL-ul emitentului a expirat (nextUpdate ${day((dscStatus as { crl: RevocationList }).crl.nextUpdate!)}); rulează npm run crl`,
+        'PA_CRL_MISSING',
+      )
+    }
+
+    return {
+      ok: true,
+      signer: dsc.subject,
+      issuer: csca.subject,
+      hashAlgorithm: lds.hashAlgorithm,
+      dataGroups: [...lds.hashes.keys()].sort((a, b) => a - b),
+      revocation,
+    }
   } catch (err) {
     return fail(err instanceof Error ? err.message : String(err))
   }
