@@ -10,7 +10,21 @@ import type { ReactNode } from 'react'
 import { Text, Vibration } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { generateCredential } from '@evoting/crypto'
-import { ApiError, api, buildTd1, bytesToBase64, contestGroups, demoTools, dg1FromMrz, parseMrz, prepareBallot, submitBallot, type Election } from '../src/api'
+import {
+  ApiError,
+  api,
+  base64ToBytes,
+  buildTd1,
+  bytesToBase64,
+  contestGroups,
+  demoTools,
+  dg1FromMrz,
+  parseMrz,
+  prepareBallot,
+  submitBallot,
+  type ChipEvidence,
+  type Election,
+} from '../src/api'
 import { checkServerUrl, isPrivateHost } from '../src/api/config'
 import { CandidateList } from '../src/components/election/CandidateList'
 import { actionPlan } from '../src/components/election/PrimaryAction'
@@ -24,7 +38,18 @@ import { VoteSuccess } from '../src/components/vote/VoteSuccess'
 import { groupElections, timingText } from '../src/lib/election-view'
 import { friendlyError } from '../src/lib/errors'
 import { reminderTimes } from '../src/lib/notifications'
-import { fullName, identityFromMrz, manualIdentity, maskCnp, NeedsChipError, registerWithProfile } from '../src/lib/profile'
+import {
+  activeAuthBlocked,
+  fullName,
+  identityFromMrz,
+  manualIdentity,
+  maskCnp,
+  NeedsChipError,
+  NeedsLiveChipError,
+  needsLiveChip,
+  registerWithChipChallenge,
+  registerWithProfile,
+} from '../src/lib/profile'
 import { dark, fontFamilyFor, light, resolveScheme, ThemeProvider } from '../src/lib/theme'
 import { useAsync } from '../src/lib/useAsync'
 import { Text as AppText } from '../src/components/ui/Text'
@@ -69,9 +94,9 @@ async function twoContests(over: { requireNfc?: boolean } = {}): Promise<Electio
 const receipt = { seq: 1, trackingCode: 'a'.repeat(64), ballotHash: 'b'.repeat(64), receivedAt: new Date().toISOString() }
 
 /** Un buletin electronic (CEI) „citit de pe cip”: DG1 cu MRZ-ul; SOD-ul îl verifică doar serverul real. */
-const chipIdentity = (cnp: string) => {
+const chipIdentity = (cnp: string, evidence?: ChipEvidence) => {
   const mrz = buildTd1({ surname: 'Ionescu', givenNames: 'Maria Ana', documentNumber: 'XB123456', cnp, sex: 'F', expiry: '351231' })
-  return identityFromMrz(parseMrz(mrz)!, 'nfc', { dg1: bytesToBase64(dg1FromMrz(mrz)), sod: '' })
+  return identityFromMrz(parseMrz(mrz)!, 'nfc', { dg1: bytesToBase64(dg1FromMrz(mrz)), sod: '', can: '123456', ...(evidence ? { evidence } : {}) })
 }
 
 describe('aplicația', () => {
@@ -91,6 +116,10 @@ describe('aplicația', () => {
     expect(cancelled.notice?.text).toMatch(/anulat de comisie\. Motivul: Eroare pe buletin/)
     expect(cancelled.buttons).toHaveLength(0)
     expect(actionPlan({ ...e, status: 'tallied' }, { receipt }, false).notice?.text).toMatch(/a intrat la numărare/)
+    // Active Authentication obligatorie, iar cipul din profil nu are DG15: fără buton, cu explicația
+    const blocked = actionPlan({ ...e, requireNfc: true, activeAuthentication: 'required' }, {}, false, true)
+    expect(blocked.buttons).toHaveLength(0)
+    expect(blocked.notice?.text).toMatch(/DG15 lipsește/)
   })
 
   it('profilul din buletin: înscrierea dintr-o atingere, cu cip sau fără; „doar NFC” cere cipul', async () => {
@@ -104,9 +133,43 @@ describe('aplicația', () => {
 
     const nfcOnly = await twoContests({ requireNfc: true })
     await expect(registerWithProfile(api, nfcOnly, optical)).rejects.toBeInstanceOf(NeedsChipError)
-    // serverul integrat înscrie orice CNP valid, chiar dacă nu e în lista importată
-    const withChip = await registerWithProfile(api, nfcOnly, chipIdentity('6050101400023'))
+    // cip fără DG15 (din dovezile de la citire): ajung datele din profil; serverul integrat înscrie orice CNP valid
+    const withoutAa = chipIdentity('6050101400023', { dataGroups: [1, 2, 14], activeAuthentication: 'unsupported' })
+    expect(needsLiveChip(nfcOnly, withoutAa)).toBe(false)
+    const withChip = await registerWithProfile(api, nfcOnly, withoutAa)
     expect(withChip.registration.trustLevel).toBe('criptografic')
+    // cip cu DG15 sau profil vechi (fără dovezi): cipul trebuie citit din nou, la înscriere
+    expect(needsLiveChip(nfcOnly, chipIdentity('6050101400023'))).toBe(true)
+    await expect(registerWithProfile(api, nfcOnly, chipIdentity('6050101400023', { dataGroups: [1, 2, 15] }))).rejects.toBeInstanceOf(NeedsLiveChipError)
+    expect(needsLiveChip(e, chipIdentity('6050101400023'))).toBe(false)
+    expect(activeAuthBlocked({ ...nfcOnly, activeAuthentication: 'required' }, withoutAa)).toBe(true)
+    expect(activeAuthBlocked(nfcOnly, withoutAa)).toBe(false)
+  })
+
+  it('„doar NFC”: cipul semnează provocarea serverului la înscriere; provocarea nu se poate refolosi', async () => {
+    const nfcOnly = await twoContests({ requireNfc: true })
+    const id = chipIdentity('6050101400031', { dataGroups: [1, 2, 15], activeAuthentication: 'done' })
+    const seen: string[] = []
+    // cititorul simulat: semnătura n-o verifică serverul integrat, dar provocarea trebuie să fie cea dată de server
+    const reader = async (challenge: string) => {
+      seen.push(challenge)
+      return {
+        dg1: id.chip!.dg1,
+        sod: '',
+        chip: { dataGroups: [1, 2, 15], dg15: 'AA==', activeAuthentication: 'done' as const, aaChallenge: challenge, aaSignature: 'AA==' },
+      }
+    }
+    const { registration, read } = await registerWithChipChallenge(api, nfcOnly, reader)
+    expect(registration.trustLevel).toBe('criptografic')
+    expect(read.chip?.aaChallenge).toBe(seen[0])
+    expect(base64ToBytes(seen[0])).toHaveLength(8)
+    // a doua înscriere (alt CNP) primește altă provocare
+    const other = chipIdentity('6050101400041', { dataGroups: [1, 2, 15] })
+    await registerWithChipChallenge(api, nfcOnly, async (challenge) => ({ ...(await reader(challenge)), dg1: other.chip!.dg1 }))
+    expect(seen[1]).not.toBe(seen[0])
+    // erorile serverului despre provocare, pe înțeles
+    expect(friendlyError(new ApiError(400, '…', 'AA_UNSUPPORTED'))).toMatch(/DG15 lipsește/)
+    expect(friendlyError(new ApiError(400, '…', 'AA_CHALLENGE_INVALID'))).toMatch(/expirat sau a fost deja folosit/)
   })
 
   it('buletinul din profil: numele, CNP-ul ascuns și nivelul de verificare', async () => {

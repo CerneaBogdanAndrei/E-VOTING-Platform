@@ -44,6 +44,7 @@ export {
   type AuditedBallot,
   type AuditedBallotInput,
 } from './audited-ballot.js'
+export { ACTIVE_AUTHENTICATION_LABEL, ACTIVE_AUTHENTICATION_TEXT, parseActiveAuthentication } from './active-authentication.js'
 export { DEFAULT_QUORUM, QUORUM_PRESETS, parseQuorum, quorumLabel, quorumRequired, quorumState, sameQuorum } from './quorum.js'
 export {
   KEY_FILE_FORMAT,

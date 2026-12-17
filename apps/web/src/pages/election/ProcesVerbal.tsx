@@ -5,7 +5,17 @@
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import { verifyElection, type VerificationReport } from '@evoting/crypto'
-import { api, contestGroups, quorumLabel, quorumState, thresholdLabel, type BoardHead, type ElectionResult, type PublicRegistration } from '../../api'
+import {
+  ACTIVE_AUTHENTICATION_LABEL,
+  api,
+  contestGroups,
+  quorumLabel,
+  quorumState,
+  thresholdLabel,
+  type BoardHead,
+  type ElectionResult,
+  type PublicRegistration,
+} from '../../api'
 import { BackLink, ErrorBox, Loading } from '../../components/ui'
 import { usePageTitle } from '../../lib/usePageTitle'
 import { candidateLabel, decimal, formatFullDateTime, percent, plural, statusLabel } from '../../lib/format'
@@ -125,7 +135,11 @@ export function ProcesVerbal() {
             </tr>
             <tr>
               <th>Înregistrarea alegătorilor</th>
-              <td>{e.requireNfc ? 'doar cu cartea electronică (NFC)' : 'scanarea buletinului (OCR) sau cartea electronică (NFC)'}</td>
+              <td>
+                {e.requireNfc
+                  ? `doar cu cartea electronică (NFC); Active Authentication: ${ACTIVE_AUTHENTICATION_LABEL[e.activeAuthentication].toLowerCase()}`
+                  : 'scanarea buletinului (OCR) sau cartea electronică (NFC)'}
+              </td>
             </tr>
             {groups.map((g) => (
               <tr key={g.contest.id}>

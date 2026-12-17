@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { api, demoTools, quorumLabel, quorumState, thresholdLabel, type TrusteeToken } from '../../api'
+import { ACTIVE_AUTHENTICATION_LABEL, api, demoTools, quorumLabel, quorumState, thresholdLabel, type TrusteeToken } from '../../api'
 import { canEdit, useAdmin } from '../../api/admin'
 import { BackLink, ContestList, Countdown, ErrorBox, Hash, Loading, Message, Stat, StatusBadge, type MessageKind } from '../../components/ui'
 import { usePageTitle } from '../../lib/usePageTitle'
@@ -334,7 +334,10 @@ export function CommissionElection() {
           <h3>Opțiuni de vot</h3>
           <ContestList election={e} />
           <p className="hint mt-s">
-            Înregistrare: {e.requireNfc ? 'doar cu cartea electronică (NFC), scanarea optică e refuzată.' : 'prin scanarea buletinului (OCR) sau prin NFC.'}{' '}
+            Înregistrare:{' '}
+            {e.requireNfc
+              ? `doar cu cartea electronică (NFC), scanarea optică e refuzată; Active Authentication: ${ACTIVE_AUTHENTICATION_LABEL[e.activeAuthentication].toLowerCase()}.`
+              : 'prin scanarea buletinului (OCR) sau prin NFC.'}{' '}
             {e.allowRevote ? 'Revotul e permis: contează ultimul vot.' : 'Un singur vot per alegător.'}
           </p>
         </div>

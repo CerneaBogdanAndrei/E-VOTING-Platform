@@ -290,6 +290,13 @@ export class ElectionsController {
     return this.registration.registerOcr(id, body)
   }
 
+  /** Provocarea pentru Active Authentication: 8 octeți, de unică folosință, valabili 5 minute. */
+  @Post(':id/register/nfc/challenge')
+  @Sensitive()
+  nfcChallenge(@Param('id') id: string) {
+    return this.registration.nfcChallenge(id)
+  }
+
   @Post(':id/register/nfc')
   @Sensitive()
   registerNfc(@Param('id') id: string, @Body() body: unknown) {

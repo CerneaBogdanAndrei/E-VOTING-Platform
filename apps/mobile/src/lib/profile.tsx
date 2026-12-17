@@ -5,7 +5,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { generateCredential } from '@evoting/crypto'
-import { cnpBirthDate, type ApiClient, type ChipEvidence, type Election, type MrzData, type Registration, type VoterCredential } from '../api'
+import { chipSummary, cnpBirthDate, type ApiClient, type ChipEvidence, type Election, type MrzData, type Registration, type VoterCredential } from '../api'
+import type { ChipRead } from './native'
 import { secure } from './storage'
 
 export type IdentitySource = 'nfc' | 'camera' | 'mrz' | 'manual'
@@ -24,8 +25,10 @@ export interface Identity {
   /**
    * Datele de pe cip (base64), doar la citirea NFC: serverul verifică pe ele semnătura statului.
    * `evidence`: ce a aflat telefonul despre originalitatea cipului (lipsește la profilurile mai vechi).
+   * `can`: codul de acces de pe fața buletinului, păstrat (criptat, ca tot profilul) ca cipul să poată fi citit din nou
+   * la înscrierea într-un scrutin „doar NFC”, fără să fie cerut iar; lipsește la profilurile mai vechi.
    */
-  chip: { dg1: string; sod: string; evidence?: ChipEvidence } | null
+  chip: { dg1: string; sod: string; evidence?: ChipEvidence; can?: string } | null
   createdAt: string
 }
 
@@ -90,6 +93,13 @@ export class NeedsChipError extends Error {
   }
 }
 
+/** Scrutinul „doar NFC” cere ca cipul să semneze provocarea serverului chiar la înscriere (`registerWithChipChallenge`). */
+export class NeedsLiveChipError extends Error {
+  constructor() {
+    super('La acest scrutin, cipul buletinului confirmă înscrierea chiar acum: apropie buletinul de telefon.')
+  }
+}
+
 /**
  * Înregistrarea la un scrutin cu buletinul din profil: o pereche de chei nouă (doar pentru acest scrutin),
  * iar serverul leagă cheia publică de persoană. Cu cip, serverul verifică semnătura statului pe date.
@@ -100,6 +110,7 @@ export async function registerWithProfile(
   identity: Identity,
 ): Promise<{ credential: VoterCredential; registration: Registration }> {
   if (election.requireNfc && !identity.chip) throw new NeedsChipError()
+  if (needsLiveChip(election, identity)) throw new NeedsLiveChipError()
   const credential = generateCredential()
   const registration = identity.chip
     ? await api.registerNfc(election.id, {
@@ -110,6 +121,43 @@ export async function registerWithProfile(
       })
     : await api.registerOcr(election.id, { cnp: identity.cnp, credentialPubkey: credential.publicKey })
   return { credential, registration }
+}
+
+/**
+ * La un scrutin „doar NFC”, cipul trebuie citit din nou la înscriere, ca să semneze provocarea serverului (Active
+ * Authentication), dacă are DG15 sau dacă nu se știe (profil citit cu o versiune mai veche). Fără DG15, ajung datele
+ * din profil (doar dacă politica scrutinului nu cere Active Authentication; vezi `activeAuthBlocked`).
+ */
+export function needsLiveChip(election: Pick<Election, 'requireNfc'>, identity: Identity): boolean {
+  if (!election.requireNfc || !identity.chip) return false
+  return chipSummary(identity.chip.evidence).dg15 !== false
+}
+
+/** Scrutinul cere Active Authentication, iar cipul din profil nu o are (DG15 lipsește): înscrierea nu e posibilă din aplicație. */
+export function activeAuthBlocked(election: Pick<Election, 'requireNfc' | 'activeAuthentication'>, identity: Identity): boolean {
+  return election.requireNfc && election.activeAuthentication === 'required' && !!identity.chip && chipSummary(identity.chip.evidence).dg15 === false
+}
+
+/**
+ * Înscrierea la un scrutin „doar NFC” cu cipul citit chiar acum: serverul dă o provocare de 8 octeți, cipul o semnează
+ * la citire (Active Authentication), iar serverul verifică semnătura cu cheia din DG15. Provocarea e de unică folosință
+ * și expiră în câteva minute, deci o copie a datelor sau o semnătură veche nu trec.
+ */
+export async function registerWithChipChallenge(
+  api: ApiClient,
+  election: Pick<Election, 'id'>,
+  readChip: (challenge: string) => Promise<ChipRead>,
+): Promise<{ credential: VoterCredential; registration: Registration; read: ChipRead }> {
+  const challenge = await api.requestNfcChallenge(election.id)
+  const read = await readChip(challenge.challenge)
+  const credential = generateCredential()
+  const registration = await api.registerNfc(election.id, {
+    dg1: read.dg1,
+    sod: read.sod,
+    chip: { ...read.chip, aaChallengeId: challenge.id },
+    credentialPubkey: credential.publicKey,
+  })
+  return { credential, registration, read }
 }
 
 interface ProfileContextValue {

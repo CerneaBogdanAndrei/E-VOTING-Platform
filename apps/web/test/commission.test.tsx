@@ -246,10 +246,15 @@ describe('panoul comisiei', () => {
     const { user } = renderAt('/comisie/nou')
     await fillNewElection(user, 'Doar NFC')
     await user.click(screen.getByLabelText(/Doar cu cartea electronică/))
+    // politica Active Authentication apare doar la „doar NFC”; implicit „Dacă e disponibilă”
+    const policy = screen.getByLabelText(/Active Authentication/) as HTMLSelectElement
+    expect(policy.value).toBe('if-available')
+    await user.selectOptions(policy, 'Obligatorie')
     await user.click(screen.getByRole('button', { name: 'Creează scrutinul' }))
-    expect(await screen.findByText(/doar cu cartea electronică \(NFC\), scanarea optică e refuzată/)).toBeTruthy()
+    expect(await screen.findByText(/doar cu cartea electronică \(NFC\), scanarea optică e refuzată; Active Authentication: obligatorie/)).toBeTruthy()
     const e = (await api.listElections()).find((x) => x.title === 'Doar NFC')!
     expect(e.requireNfc).toBe(true)
+    expect(e.activeAuthentication).toBe('required')
 
     await demoTools!.simulateTrusteeKeys(e.id)
     await api.importEligible(e.id, '5040312170018')
@@ -261,6 +266,7 @@ describe('panoul comisiei', () => {
     const pub = renderAt(`/scrutin/${e.id}`)
     await pub.user.click(await screen.findByRole('tab', { name: 'Parametri publici' }))
     expect(screen.getByText(/Doar cu cartea electronică \(NFC\)/)).toBeTruthy()
+    expect(screen.getByText(/documentele fără Active Authentication \(DG15\) sunt refuzate/)).toBeTruthy()
   })
 })
 

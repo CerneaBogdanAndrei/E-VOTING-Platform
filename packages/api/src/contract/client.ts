@@ -14,7 +14,7 @@ import type {
   EligibleRemoveResult,
   UpdateElectionInput,
 } from './election.js'
-import type { AuthChallenge, AuthSession, BallotReceipt, PublicRegistration, RegisterNfcInput, RegisterOcrInput, Registration } from './voter.js'
+import type { AuthChallenge, AuthSession, BallotReceipt, NfcChallenge, PublicRegistration, RegisterNfcInput, RegisterOcrInput, Registration } from './voter.js'
 
 export interface ApiClient {
   // public
@@ -93,6 +93,11 @@ export interface ApiClient {
   // alegătorul
   registerOcr(id: string, input: RegisterOcrInput): Promise<Registration>
   registerNfc(id: string, input: RegisterNfcInput): Promise<Registration>
+  /**
+   * Provocarea pentru Active Authentication, cerută chiar înaintea citirii cipului: cipul o semnează, iar semnătura
+   * (cu `chip.aaChallengeId`) se trimite la `registerNfc`. Doar la scrutinele în configurare sau cu votul deschis.
+   */
+  requestNfcChallenge(id: string): Promise<NfcChallenge>
   authChallenge(id: string, credentialPubkey: string): Promise<AuthChallenge>
   authVerify(challengeId: string, signature: string): Promise<AuthSession>
   castBallot(id: string, ballot: Ballot, sessionToken: string): Promise<BallotReceipt>

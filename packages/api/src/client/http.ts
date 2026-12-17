@@ -116,6 +116,7 @@ export function createHttpClient(baseUrl: string, options: HttpClientOptions = {
     submitPartialDecryption: (id, token, partial) => request('POST', `${e(id)}/tally/partial`, { body: partial, token }),
 
     registerOcr: (id, input) => request('POST', `${e(id)}/register/ocr`, { body: input }),
+    requestNfcChallenge: (id) => request('POST', `${e(id)}/register/nfc/challenge`),
     registerNfc: (id, input) => request('POST', `${e(id)}/register/nfc`, { body: input }),
     authChallenge: (id, credentialPubkey) => request('POST', '/auth/challenge', { body: { electionId: id, credentialPubkey } }),
     authVerify: (challengeId, signature) => request('POST', '/auth/verify', { body: { challengeId, signature } }),

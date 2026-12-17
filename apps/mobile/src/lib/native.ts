@@ -10,9 +10,17 @@ interface EvotingNfcModule {
   /**
    * Deschide PACE cu CAN-ul, citește DG1 și SOD (fără DG2, poza), apoi încearcă protecția anti-copiere:
    * Active Authentication (DG15) și Chip Authentication (DG14). Întoarce base64.
+   * `challenge`: provocarea serverului (8 octeți, base64) pe care o semnează cipul la Active Authentication;
+   * null = o alege telefonul (la crearea profilului).
    */
-  readDocument(can: string): Promise<{ dg1: string; sod: string; chip?: ChipEvidence }>
+  readDocument(can: string, challenge: string | null): Promise<ChipRead>
   cancel(): void
+}
+
+export interface ChipRead {
+  dg1: string
+  sod: string
+  chip?: ChipEvidence
 }
 
 interface EvotingOcrModule {

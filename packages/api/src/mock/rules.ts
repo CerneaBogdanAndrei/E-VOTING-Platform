@@ -1,6 +1,7 @@
 // Regulile serverului, aplicate pe starea din memorie: aceleași verificări și
 // aceleași mesaje ca în apps/backend, cu criptografia reală din @evoting/crypto.
 
+import { parseActiveAuthentication } from '../active-authentication.js'
 import {
   appendEntry,
   ballotHash,
@@ -104,6 +105,7 @@ export function updateElection(ctx: MockContext, s: ElectionState, input: Update
   s.data.opensAt = opensAt
   s.data.closesAt = closesAt
   if (input.requireNfc !== undefined) s.data.requireNfc = input.requireNfc === true
+  if (input.activeAuthentication !== undefined) s.data.activeAuthentication = parseActiveAuthentication(input.activeAuthentication)
   if (input.quorum !== undefined) s.data.quorum = parseQuorum(input.quorum)
   if (input.allowRevote !== undefined) s.data.allowRevote = input.allowRevote === true
   ctx.log(s, 'comisie', 'election.update', { title, candidates: s.data.candidates.length, requireNfc: s.data.requireNfc })

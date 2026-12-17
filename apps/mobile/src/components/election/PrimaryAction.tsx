@@ -15,13 +15,18 @@ export interface ActionPlan {
 /**
  * Ce poate face alegătorul acum la un scrutin, după starea scrutinului și ce a făcut deja de pe acest
  * telefon. `needsChip`: scrutinul cere cartea electronică, iar profilul nu are datele de pe cip.
+ * `aaBlocked`: scrutinul cere Active Authentication, iar cipul din profil nu o are (DG15 lipsește).
  */
-export function actionPlan(e: Election, session: VoterSession, needsChip: boolean): ActionPlan {
+export function actionPlan(e: Election, session: VoterSession, needsChip: boolean, aaBlocked = false): ActionPlan {
   const verify = { title: 'Verifică votul', action: 'verify' as const }
   const chip = (title: string) => ({ title, action: 'chip' as const })
   const chipNotice = {
     tone: 'accent' as const,
     text: 'La acest scrutin comisia acceptă doar cartea electronică de identitate: datele de pe cip sunt semnate de stat. Citește cipul o singură dată și se păstrează în profil.',
+  }
+  const aaNotice = {
+    tone: 'warn' as const,
+    text: 'La acest scrutin, cipul buletinului trebuie să semneze un cod al serverului (Active Authentication), iar buletinul tău nu are această funcție (DG15 lipsește de pe cip). Te poți înscrie doar la secția de votare.',
   }
 
   if (e.cancellation) {
@@ -41,12 +46,14 @@ export function actionPlan(e: Election, session: VoterSession, needsChip: boolea
       }
     }
     if (needsChip && !session.registration) return { notice: chipNotice, buttons: [chip('Citește cipul buletinului')] }
+    if (aaBlocked && !session.registration) return { notice: aaNotice, buttons: [] }
     return { buttons: [{ title: 'Votează', action: 'vote' }] }
   }
 
   if (e.status === 'draft') {
     if (session.registration) return { notice: { tone: 'ok', text: `Ești înscris. Votul se deschide pe ${formatDateTime(e.opensAt)}.` }, buttons: [] }
     if (needsChip) return { notice: chipNotice, buttons: [chip('Citește cipul buletinului')] }
+    if (aaBlocked) return { notice: aaNotice, buttons: [] }
     return {
       notice: { tone: 'neutral', text: `Votul se deschide pe ${formatDateTime(e.opensAt)}. Te poți înscrie de acum, ca la deschidere să votezi direct.` },
       buttons: [{ title: 'Înscrie-te de acum', action: 'register', variant: 'secondary' }],

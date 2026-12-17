@@ -1,4 +1,4 @@
-import { thresholdLabel, type Election } from '../../../api'
+import { ACTIVE_AUTHENTICATION_TEXT, thresholdLabel, type Election } from '../../../api'
 import { ContestList, Hash } from '../../../components/ui'
 
 /**
@@ -63,7 +63,7 @@ export function ParametersTab({ election }: { election: Election }) {
         <h3 className="mt">Înregistrarea alegătorilor</h3>
         <p className="hint">
           {election.requireNfc
-            ? 'Doar cu cartea electronică (NFC): datele de pe cip, semnate de stat, verificate de server (Passive Authentication). Scanarea optică e refuzată.'
+            ? `Doar cu cartea electronică (NFC): datele de pe cip, semnate de stat, verificate de server (Passive Authentication). Scanarea optică e refuzată. Active Authentication: ${ACTIVE_AUTHENTICATION_TEXT[election.activeAuthentication]}.`
             : 'Cu scanarea optică a buletinului (OCR, nivel „optic”) sau cu citirea cipului cărții electronice (NFC, nivel „criptografic”).'}
         </p>
       </div>

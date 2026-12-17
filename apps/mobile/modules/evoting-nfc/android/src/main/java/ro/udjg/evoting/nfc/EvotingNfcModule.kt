@@ -32,7 +32,9 @@ import java.security.Security
  * pretinde orice.
  *
  * Apoi protecția împotriva cipurilor copiate (ICAO 9303, partea 11), dacă cipul o oferă:
- *   - Active Authentication (DG15): cipul semnează o provocare aleatoare; semnătura pleacă la server;
+ *   - Active Authentication (DG15): cipul semnează (INTERNAL AUTHENTICATE) o provocare de 8 octeți; semnătura pleacă
+ *     la server. La înscrierea într-un scrutin „doar NFC”, provocarea o dă serverul (`challenge`), chiar înaintea
+ *     citirii, deci o semnătură veche nu poate fi refolosită; la crearea profilului, o alege telefonul;
  *   - Chip Authentication (DG14): schimb de chei cu cheia statică a cipului, apoi o citire cu cheile noi,
  *     comparată cu DG1 citit înainte; doar cipul original are cheia privată care le dă.
  * Un eșec aici nu oprește citirea: datele (DG1, SOD) sunt deja citite, iar rezultatul ajunge în `chip`.
@@ -61,9 +63,19 @@ class EvotingNfcModule : Module() {
       NfcAdapter.getDefaultAdapter(activity)?.isEnabled == true
     }
 
-    AsyncFunction("readDocument") { can: String, promise: Promise ->
+    // `challenge`: provocarea serverului pentru Active Authentication (8 octeți, base64) sau null (o alege telefonul)
+    AsyncFunction("readDocument") { can: String, challenge: String?, promise: Promise ->
       if (!Regex("^\\d{6}$").matches(can)) {
         promise.reject(CodedException("INVALID_CAN", "CAN-ul are exact 6 cifre", null))
+        return@AsyncFunction
+      }
+      val serverChallenge = try {
+        challenge?.let { Base64.decode(it, Base64.DEFAULT) }
+      } catch (e: IllegalArgumentException) {
+        null
+      }
+      if (challenge != null && serverChallenge?.size != 8) {
+        promise.reject(CodedException("INVALID_CHALLENGE", "Provocarea serverului trebuie să aibă 8 octeți", null))
         return@AsyncFunction
       }
       val activity = appContext.currentActivity
@@ -76,7 +88,7 @@ class EvotingNfcModule : Module() {
       pending = promise
       val flags = NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK
       val extras = Bundle().apply { putInt(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 1000) }
-      adapter.enableReaderMode(activity, { tag -> onTag(tag, can) }, flags, extras)
+      adapter.enableReaderMode(activity, { tag -> onTag(tag, can, serverChallenge) }, flags, extras)
     }
 
     Function("cancel") {
@@ -107,7 +119,14 @@ class EvotingNfcModule : Module() {
    * (lista hash-urilor semnate de stat). Întâi Active Authentication (merge pe canalul PACE), apoi Chip
    * Authentication, care schimbă cheile canalului.
    */
-  private fun checkChip(service: PassportService, cardService: CardService, dg1: ByteArray, sod: ByteArray, pace: PACEInfo): Map<String, Any> {
+  private fun checkChip(
+    service: PassportService,
+    cardService: CardService,
+    dg1: ByteArray,
+    sod: ByteArray,
+    pace: PACEInfo,
+    serverChallenge: ByteArray?,
+  ): Map<String, Any> {
     val result = mutableMapOf<String, Any>()
     result["pace"] = pace.protocolOIDString ?: pace.objectIdentifier
     val groups = try {
@@ -117,13 +136,14 @@ class EvotingNfcModule : Module() {
     }
     result["dataGroups"] = groups
 
-    // Active Authentication: cipul semnează 8 octeți aleatori cu cheia lui privată; serverul verifică
+    // Active Authentication: cipul semnează 8 octeți cu cheia lui privată (ai serverului, dacă i-a dat; altfel
+    // aleatori); serverul verifică semnătura cu cheia din DG15
     if (15 in groups) {
       try {
         val dg15 = readFile(service, PassportService.EF_DG15)
         result["dg15"] = b64(dg15)
         val publicKey = DG15File(ByteArrayInputStream(dg15)).publicKey
-        val challenge = ByteArray(8).also { SecureRandom().nextBytes(it) }
+        val challenge = serverChallenge ?: ByteArray(8).also { SecureRandom().nextBytes(it) }
         val aa = service.doAA(publicKey, null, null, challenge)
         result["aaChallenge"] = b64(challenge)
         result["aaSignature"] = b64(aa.response)
@@ -168,7 +188,7 @@ class EvotingNfcModule : Module() {
     return result
   }
 
-  private fun onTag(tag: Tag, can: String) {
+  private fun onTag(tag: Tag, can: String, serverChallenge: ByteArray?) {
     val promise = pending ?: return
     try {
       val isoDep = IsoDep.get(tag) ?: throw IllegalStateException("Cipul nu este un document ISO 14443-4")
@@ -197,7 +217,7 @@ class EvotingNfcModule : Module() {
 
       val dg1 = readFile(service, PassportService.EF_DG1)
       val sod = readFile(service, PassportService.EF_SOD)
-      val chip = checkChip(service, cardService, dg1, sod, pace)
+      val chip = checkChip(service, cardService, dg1, sod, pace, serverChallenge)
       promise.resolve(
         mapOf(
           "dg1" to b64(dg1),
