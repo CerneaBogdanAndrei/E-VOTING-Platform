@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { currentServerKey, type BallotReceipt, type Registration } from '../api'
+import { currentServerKey, type BallotReceipt, type FinalCheck, type Registration } from '../api'
 import { knownServers } from '../api/config'
 import { sessionIndexKey, sessionKey } from './keys'
 import { secure } from './storage'
@@ -15,6 +15,8 @@ export interface VoterSession {
   receipt?: BallotReceipt
   /** Când a verificat ultima oară că votul e în registrul public, nemodificat. */
   verifiedAt?: string
+  /** Verificarea finală, făcută singură după numărare („Votul tău a fost numărat”). */
+  finalCheck?: FinalCheck
 }
 
 const INDEX_KEY = sessionIndexKey(currentServerKey)
@@ -146,6 +148,12 @@ export function useSession(electionId: string) {
   const updateAll = ctx.update
   const update = useCallback((patch: Partial<VoterSession>) => updateAll(electionId, patch), [updateAll, electionId])
   return { session, update, loaded: ctx.loaded }
+}
+
+/** Pentru verificările finale (final-checks.tsx): toate sesiunile, dacă s-au citit, și scrierea lor. */
+export function useSessionContextForChecks() {
+  const { sessions, loaded, update } = useSessionContext()
+  return { sessions, loaded, update }
 }
 
 export function useAllSessions() {

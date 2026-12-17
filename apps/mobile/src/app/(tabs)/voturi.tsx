@@ -90,7 +90,13 @@ function VoteReceipt({ election: e, session }: { election: Election; session: Vo
             </View>
           </View>
           <Text style={styles.link}>
-            {e.status === 'tallied' ? 'Votul tău a intrat la numărare. Verifică-l' : `Buletinul #${r.seq} din registrul public. Verifică-l`}
+            {e.status !== 'tallied'
+              ? `Buletinul #${r.seq} din registrul public. Verifică-l`
+              : session.finalCheck?.counted
+                ? 'Votul tău a fost numărat. Vezi detaliile'
+                : session.finalCheck && session.finalCheck.status !== 'not-tallied'
+                  ? 'Verificarea finală a găsit o problemă. Vezi detaliile'
+                  : 'Se verifică numărarea votului tău. Vezi detaliile'}
           </Text>
         </>
       }

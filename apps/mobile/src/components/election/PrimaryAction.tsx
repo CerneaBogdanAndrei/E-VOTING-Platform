@@ -61,12 +61,8 @@ export function actionPlan(e: Election, session: VoterSession, needsChip: boolea
   }
 
   if (e.status === 'tallied') {
-    return {
-      notice: session.receipt
-        ? { tone: 'ok', text: 'Votul tău a intrat la numărare. Rezultatul de mai jos îl poate recalcula oricine din registrul public.' }
-        : undefined,
-      buttons: session.receipt ? [{ ...verify, variant: 'secondary' }] : [],
-    }
+    // cu un vot de pe acest telefon, cardul verificării finale („Votul tău a fost numărat”) spune ce s-a aflat
+    return { buttons: session.receipt ? [{ ...verify, variant: 'secondary' }] : [] }
   }
 
   // închis, în așteptarea numărării
