@@ -8,10 +8,17 @@ export interface HttpClientOptions {
    * prima cerere a comisiei și din nou când sesiunea expiră (un 401), apoi repetă cererea o dată.
    */
   adminCredential?: string
+  /** După câte milisecunde o cerere fără răspuns e abandonată (eroarea are codul TIMEOUT); implicit 30 de secunde. */
+  timeoutMs?: number
 }
+
+/** Timeout-ul implicit al unei cereri. */
+export const DEFAULT_TIMEOUT_MS = 30_000
 
 export function createHttpClient(baseUrl: string, options: HttpClientOptions = {}): ApiClient {
   const root = baseUrl.replace(/\/+$/, '')
+
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
 
   async function request<T>(
     method: string,
@@ -21,33 +28,51 @@ export function createHttpClient(baseUrl: string, options: HttpClientOptions = {
     const headers: Record<string, string> = {}
     if (body !== undefined) headers['Content-Type'] = contentType
     if (token) headers.Authorization = `Bearer ${token}`
-    let res: Response
+    // timeout explicit: fără el, o cerere fără răspuns (rețea căzută pe drum) ar aștepta oricât
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), timeoutMs)
+    const failed = () =>
+      controller.signal.aborted
+        ? new ApiError(0, `Serverul nu a răspuns în ${Math.round(timeoutMs / 1000)} de secunde (${root})`, 'TIMEOUT')
+        : new ApiError(0, `Backend-ul nu răspunde (${root})`)
     try {
-      res = await fetch(root + path, {
-        method,
-        headers,
-        body: body === undefined ? undefined : contentType === 'application/json' ? JSON.stringify(body) : String(body),
-      })
-    } catch {
-      throw new ApiError(0, `Backend-ul nu răspunde (${root})`)
-    }
-    if (!res.ok) {
-      let message = res.statusText || `Eroare ${res.status}`
-      let code: string | undefined
+      let res: Response
       try {
-        // Format NestJS: { statusCode, message, error }, cu message șir sau listă, și uneori un `code` stabil.
-        const data = await res.json()
-        if (Array.isArray(data?.message)) message = data.message.join('; ')
-        else if (typeof data?.message === 'string') message = data.message
-        if (typeof data?.code === 'string') code = data.code
+        res = await fetch(root + path, {
+          method,
+          headers,
+          body: body === undefined ? undefined : contentType === 'application/json' ? JSON.stringify(body) : String(body),
+          signal: controller.signal,
+        })
       } catch {
-        // răspuns fără JSON
+        throw failed()
       }
-      if (res.status === 429) message = 'Prea multe încercări. Așteaptă puțin și încearcă din nou.'
-      throw new ApiError(res.status, message, code)
+      if (!res.ok) {
+        let message = res.statusText || `Eroare ${res.status}`
+        let code: string | undefined
+        try {
+          // Format NestJS: { statusCode, message, error }, cu message șir sau listă, și uneori un `code` stabil.
+          const data = await res.json()
+          if (Array.isArray(data?.message)) message = data.message.join('; ')
+          else if (typeof data?.message === 'string') message = data.message
+          if (typeof data?.code === 'string') code = data.code
+        } catch {
+          // răspuns fără JSON (sau timeout la citirea lui)
+          if (controller.signal.aborted) throw failed()
+        }
+        if (res.status === 429) message = 'Prea multe încercări. Așteaptă puțin și încearcă din nou.'
+        throw new ApiError(res.status, message, code)
+      }
+      if (res.status === 204) return undefined as T
+      try {
+        return (await res.json()) as T
+      } catch (err) {
+        if (controller.signal.aborted) throw failed()
+        throw err
+      }
+    } finally {
+      clearTimeout(timer)
     }
-    if (res.status === 204) return undefined as T
-    return (await res.json()) as T
   }
 
   const e = (id: string) => `/elections/${encodeURIComponent(id)}`

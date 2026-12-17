@@ -4,8 +4,8 @@
 
 import { router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { ballotHash, type EncryptedBallot } from '@evoting/crypto'
-import { api, contestGroups, prepareBallot, recoverReceipt, submitBallot, type BallotReceipt } from '../../../api'
+import type { EncryptedBallot } from '@evoting/crypto'
+import { ApiError, api, contestGroups, prepareBallot, type BallotReceipt } from '../../../api'
 import { Button, H1, Loading, Notice, P, Screen } from '../../../components/ui'
 import { BallotReview } from '../../../components/vote/BallotReview'
 import { BenalohAudit } from '../../../components/vote/BenalohAudit'
@@ -15,6 +15,7 @@ import { authenticate, useConfirmWithDevice } from '../../../lib/lock'
 import { cancelReminders } from '../../../lib/notifications'
 import { useSession } from '../../../lib/session'
 import { useSecureScreen } from '../../../lib/secure-screen'
+import { sendBallot } from '../../../lib/send-ballot'
 import { unseal, VaultInvalidatedError } from '../../../lib/vault'
 import type { VoterCredential } from '../../../api'
 import { useAsync } from '../../../lib/useAsync'
@@ -32,6 +33,8 @@ export default function VoteScreen() {
   const [prepared, setPrepared] = useState<{ ballot: EncryptedBallot; ms: number } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
+  // trimiterea anterioară a eșuat: „Reîncearcă” verifică întâi dacă votul a ajuns totuși
+  const [retry, setRetry] = useState(false)
   // cheia de vot deschisă din seif (cu blocarea pornită), doar în memorie, cât e deschis ecranul
   const [credential, setCredential] = useState<VoterCredential>()
   const [vaultError, setVaultError] = useState<{ invalidated: boolean; text: string }>()
@@ -128,15 +131,17 @@ export default function VoteScreen() {
       router.replace({ pathname: '/scrutin/[id]/confirmare', params: { id } })
     }
     try {
-      done(await submitBallot(api, e, credential, prepared.ballot))
+      // „Reîncearcă”: întâi verificarea, idempotentă; votul se trimite din nou doar dacă nu a ajuns. Un răspuns pierdut
+      // (votul primit, răspunsul nu) se recunoaște tot din registru, după credential (send-ballot.ts).
+      done(await sendBallot(api, e, credential, prepared.ballot, { checkFirst: retry }))
     } catch (err) {
-      // Răspunsul s-a pierdut după ce serverul a primit votul (rețeaua a căzut pe drum), iar o nouă
-      // încercare primește „a votat deja”: votul e pe board, deci chitanța se ia de acolo, după credential.
-      // Telefonul verifică local lanțul și semnătura intrării găsite înainte s-o păstreze, și că e chiar
-      // buletinul de acum (cu revotul, ultimul vot de pe board poate fi cel anterior, nu acesta).
-      const recovered = await recoverReceipt(api, e.id, credential.publicKey).catch(() => null)
-      if (recovered && recovered.ballotHash === ballotHash(prepared.ballot.ballot)) return done(recovered)
-      setError(friendlyError(err))
+      const unknown = err instanceof ApiError && err.status === 0
+      setError(
+        unknown
+          ? 'Serverul nu a răspuns, deci nu se știe dacă votul a ajuns. Apasă „Reîncearcă”: aplicația verifică întâi dacă votul e deja în registru și îl trimite din nou doar dacă nu e.'
+          : friendlyError(err),
+      )
+      setRetry(true)
       setBusy(false)
     }
   }
@@ -164,9 +169,11 @@ export default function VoteScreen() {
         busy={busy}
         error={error}
         revote={e.allowRevote}
+        retry={retry}
         onSubmit={submit}
         onAudit={() => setStage('audit')}
         onBack={() => {
+          setRetry(false)
           setPrepared(null)
           setStage('choose')
         }}

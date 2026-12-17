@@ -20,7 +20,7 @@ export {
   type ResultExport,
   type ResultExportOption,
 } from './result-export.js'
-export { createHttpClient, type HttpClientOptions } from './client/http.js'
+export { createHttpClient, DEFAULT_TIMEOUT_MS, type HttpClientOptions } from './client/http.js'
 export { fetchAuditBundleStream } from './client/stream.js'
 export { createMockBackend, type MockTools, type MockOptions, type MockStorage, type SavedState } from './mock/index.js'
 export { DEMO_ADMIN_TOKEN } from './mock/contract-helpers.js'
