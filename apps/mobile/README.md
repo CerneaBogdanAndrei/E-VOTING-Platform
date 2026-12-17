@@ -5,7 +5,7 @@ Aplicația alegătorului, gata de folosit singură: un profil din buletin (citit
 ```bash
 cd apps/mobile && npm ci               # instalare separată de restul monorepo-ului (Expo cere propria versiune de React)
 npm run typecheck                      # verificarea tipurilor (construiește întâi pachetele comune)
-npm test                               # 23 de teste (jest-expo, React Native Testing Library), pe serverul integrat
+npm test                               # 24 de teste (jest-expo, React Native Testing Library), pe serverul integrat
 python scripts/iconite.py              # redesenează iconițele din assets/ (Python cu Pillow)
 ```
 
@@ -27,7 +27,7 @@ Notele Release-ului „apk” spun din ce commit și de pe ce branch e construit
 | --- | --- |
 | `assets/`, `scripts/iconite.py` | Iconița (urna cu buletinul bifat), iconița adaptivă Android, logo-ul din aplicație, favicon-ul; scriptul care le desenează; `fonts/` (Atkinson Hyperlegible Next și Mono, licența OFL). |
 | `app.json`, `app.config.js`, `metro.config.js`, `plugins/` | Configurarea Expo (și deblocarea cu amprentă/față; `versionCode` calculat din versiune în `app.config.js`), Metro (urmărește și `packages/`), pluginurile Android: împachetarea, HTTP în rețeaua locală și semnarea release-ului doar cu cheia proprie (`with-release-signing.js`, variabilele `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). |
-| `src/app/` | Ecranele (Expo Router): `index.tsx` (pornirea), `bun-venit.tsx`, `profil-nou/` (cum citim buletinul, `nfc`, `ajutor-nfc`, `scanare`, `manual`, `confirma`, `securitate`), `(tabs)/` (`scrutine`, `voturi`, `profil`), `scrutin/[id]/` (`index` cu înscrierea automată, `vot` cu verificarea alegerii, `confirmare` cu verificarea automată, `verifica`), `setari/server.tsx`, `despre.tsx`, `masuratori.tsx`, `licente.tsx`, `_layout.tsx`. |
+| `src/app/` | Ecranele (Expo Router): `index.tsx` (pornirea), `bun-venit.tsx`, `profil-nou/` (cum citim buletinul, `nfc`, `ajutor-nfc`, `scanare`, `manual`, `confirma`, `securitate`), `(tabs)/` (`scrutine`, `voturi`, `profil`), `scrutin/[id]/` (`index` cu înscrierea automată, `cip` cu înscrierea la „doar NFC”, cipul semnând provocarea serverului, `vot` cu verificarea alegerii, `confirmare` cu verificarea automată, `verifica`), `setari/server.tsx`, `despre.tsx`, `masuratori.tsx`, `licente.tsx`, `_layout.tsx`. |
 | `src/components/ui/` | `Screen` (cu butoanele fixate jos), `Card`, `Button`, `Tag`, `Notice`, `Field`, `Typography` (`Display`, `H1`, `H2`, `P`), `Text`/`TextInput` (fontul), `CheckMark`, `Segmented`, `Loading`, `Icon`, `Layout.tsx` (`Section`, `Row`, `SwitchRow`, `Details`, `Footer`, `Step`, `Chevron`), `Motion.tsx` (`FadeIn`, `usePressScale`, `Meter`, `PulseDot`, `useReducedMotion`). |
 | `src/components/election/` | `ElectionCard` și `VoteNowCard`, `ProgressSteps`, `PrimaryAction` (`actionPlan`), `CandidateList`, `ResultCard`, `Turnout`, `Reminders`. |
 | `src/components/identity/` | `IdentityCard`, `ChipStatus` (originalitatea cipului: Chip Authentication sau Active Authentication, cu detaliile tehnice), `MrzSummary`, `KeyValueRow`. |
@@ -35,7 +35,7 @@ Notele Release-ului „apk” spun din ce commit și de pe ce branch e construit
 | `src/lib/` | `profile.tsx` (profilul, `registerWithProfile`), `lock.tsx` (blocarea, `expo-local-authentication`), `session.tsx` (credential, înregistrare, chitanță, separat pe server), `storage.ts` (SecureStore), `local-server.ts` (datele serverului integrat, `expo-file-system`), `election-view.ts`, `errors.ts`, `pending-identity.ts`, `polyfills.ts`, `crash.tsx` (ecranul de eroare), `native.ts`, `notifications.ts`, `theme.tsx` (paletele de zi și de noapte, `makeStyles`, `useTheme`, fontul), `format.ts`, `useAsync.ts`, `useNow.ts`. |
 | `src/api/` | Serverul ales (`config.ts`: setarea din aplicație, `EXPO_PUBLIC_API_URL` sau cel integrat; adresa verificată; `/health`) și clientul (`index.ts`). |
 | `index.ts` | Intrarea aplicației: întâi `src/lib/polyfills.ts` (crypto pentru Hermes, ecranul de eroare), apoi Expo Router. |
-| `test/` | `components.test.tsx` (15), `accessibility.test.tsx` (5: textul mărit, TalkBack, ajutorul pentru cip) și `crash.test.tsx` (3: ecranul de eroare): 23 de teste (jest-expo). |
+| `test/` | `components.test.tsx` (16, și înscrierea la „doar NFC” cu provocarea serverului), `accessibility.test.tsx` (5: textul mărit, TalkBack, ajutorul pentru cip) și `crash.test.tsx` (3: ecranul de eroare): 24 de teste (jest-expo). |
 | `modules/evoting-nfc/` | Kotlin + JMRTD: PACE cu CAN, citirea DG1 și SOD, apoi protecția anti-copiere: Active Authentication (DG15, semnătura cipului, verificată pe server) și Chip Authentication (DG14, cheile noi verificate printr-o citire). |
 | `modules/evoting-ocr/` | Kotlin + ML Kit: textul din fotografia MRZ-ului. |
 

@@ -49,10 +49,10 @@ scripts/            versiunea (version.mjs), CHANGELOG-ul, licențele terților,
 ```bash
 npm install && npm run build
 npm run lint && npm run format:check
-npm test                                   # 84 + 61 de teste unitare, 81 pentru server (57 end-to-end pe PostgreSQL), 30 pentru site
+npm test                                   # 84 + 66 de teste unitare, 97 pentru server (66 end-to-end pe PostgreSQL), 31 pentru site
 
 npm run dev -w @evoting/web                # site-ul, cu serverul integrat: http://localhost:5173
-cd apps/mobile && npm ci && npm test             # aplicația mobilă: 23 de teste (pe telefon, APK-ul de mai jos)
+cd apps/mobile && npm ci && npm test             # aplicația mobilă: 24 de teste (pe telefon, APK-ul de mai jos)
 
 cp .env.example .env && docker compose up --build # tot sistemul, ca în producție: https://localhost (API la /api)
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build   # demo: și web :8080, API :3000, cipuri de test
@@ -77,7 +77,7 @@ Fără `TEST_DATABASE_URL`, testele serverului sunt sărite, nu picate. Pașii d
 
 1. Creezi proiectul pe [supabase.com](https://supabase.com). Parola bazei de date o păstrezi doar la tine, nu o trimiți nimănui.
 2. **Tabelele:** în panoul Supabase, **SQL Editor** → **New query** → lipești tot fișierul
-   [`apps/backend/sql/schema.sql`](apps/backend/sql/schema.sql) → **Run**. E toată schema (cele 15 tabele, constrângerile,
+   [`apps/backend/sql/schema.sql`](apps/backend/sql/schema.sql) → **Run**. E toată schema (cele 18 tabele, constrângerile,
    trigger-ele append-only, Row Level Security), generată din migrări cu `npm run sql -w @evoting/backend`. Pasul e
    opțional: la prima pornire, serverul creează singur aceleași tabele (sau `npm run migrate -w @evoting/backend`).
 3. Butonul **Connect** → **Direct** → **Session pooler** → copiezi adresa (portul 5432).

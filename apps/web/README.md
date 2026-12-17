@@ -1,6 +1,6 @@
 # @evoting/web
 
-Panoul comisiei (creare, modificare și ștergere de scrutine, membri cu roluri, token-uri trustees, import eligibili, deschidere/închidere, jurnal de audit) și pagina publică (registrul public, rezultat, verificare publică în browser, audit Benaloh, procesul-verbal de tipărit). React 19 + Vite + React Router; teste cu Vitest, jsdom și Testing Library.
+Panoul comisiei (intrarea pe sesiuni, creare, modificare și ștergere de scrutine, membri cu roluri, token-uri trustees, import eligibili, deschidere/închidere cu confirmarea dublă, „Export rezultate” în CSV și JSON, jurnal de audit) și pagina publică (registrul public, rezultat, verificare publică în browser, audit Benaloh, procesul-verbal de tipărit). React 19 + Vite + React Router; teste cu Vitest, jsdom și Testing Library.
 
 Aspectul e cel al aplicației de telefon: fontul Atkinson Hyperlegible, paleta „cerneală pe hârtie”, tema luminoasă și cea întunecată (după Material Design: #121212, albastrul desaturat; butonul din bara de sus), amprenta de culoare a hash-urilor (`Fingerprint`, aceeași ca în aplicație), varianta de telefon (de la 720 px în jos) și ștampila „VERIFICAT” când verificarea publică trece. Accesibilitate: „Sari la conținut”, focus vizibil, tab-uri WAI-ARIA cu săgețile, contrast WCAG AA în ambele teme.
 
@@ -8,7 +8,7 @@ Aspectul e cel al aplicației de telefon: fontul Atkinson Hyperlegible, paleta �
 npm run dev -w @evoting/web                                  # serverul integrat, http://localhost:5173
 VITE_API_URL=http://localhost:3000 npm run dev -w @evoting/web   # backend real (sau pune VITE_API_URL în .env.local)
 npm run build -w @evoting/web && npm run lint -w @evoting/web
-npm test -w @evoting/web                                     # 30 de teste, pe serverul integrat (după npm run build:packages)
+npm test -w @evoting/web                                     # 31 de teste, pe serverul integrat (după npm run build:packages)
 ```
 
 ## Structura
