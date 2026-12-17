@@ -2,6 +2,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { server } from '../../api'
 import { themeLabel, useTheme } from '../../lib/theme'
 import { Icon } from '../ui'
+import { ErrorBoundary } from './ErrorBoundary'
 
 /** Marca: urna cu buletinul bifat, același desen ca iconița aplicației de telefon. */
 function BrandMark({ size = 26 }: { size?: number }) {
@@ -33,7 +34,8 @@ function ThemeToggle() {
 
 export function Layout() {
   // pagina unui scrutin (și procesul-verbal) ține de „Scrutine”: meniul arată în ce parte a site-ului ești
-  const inElection = useLocation().pathname.startsWith('/scrutin/')
+  const { pathname } = useLocation()
+  const inElection = pathname.startsWith('/scrutin/')
   return (
     <div className="app">
       <a href="#continut" className="skip">
@@ -65,8 +67,18 @@ export function Layout() {
         </div>
       </header>
       <main className="page" id="continut" tabIndex={-1}>
-        <Outlet />
+        {/* pe fiecare pagină (panoul comisiei, scrutinul, verificarea): o eroare rămâne în pagina ei, iar navigarea merge */}
+        <ErrorBoundary resetKey={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
+      <footer className="footer">
+        <div className="footer-inner">
+          <Link to="/confidentialitate">Confidențialitate</Link>
+          <Link to="/despre#licente">Licențe</Link>
+          <span>Vot verificabil end-to-end</span>
+        </div>
+      </footer>
     </div>
   )
 }

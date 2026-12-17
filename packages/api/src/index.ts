@@ -9,7 +9,8 @@
 //   format.ts   etichete și formatări (date, hash-uri, procente, durate)
 
 export * from './contract/index.js'
-export { PROTOCOL_VERSION, VERSION } from './version.js'
+export { PRIVACY_SECTIONS, type PrivacySection } from './privacy.js'
+export { appCompatibility, compareVersions, LATEST_APK_URL, PROTOCOL_VERSION, VERSION, type AppCompatibility } from './version.js'
 export { finalCheck, type FinalCheck, type FinalCheckStatus } from './final-check.js'
 export {
   buildResultExport,
