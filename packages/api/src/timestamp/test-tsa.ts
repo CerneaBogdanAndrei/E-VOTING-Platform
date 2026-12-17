@@ -44,7 +44,9 @@ async function certificate(opts: { subject: string; issuer: string; publicKey: C
   cert.serialNumber = new asn1js.Integer({ value: opts.serial })
   cert.subject = name(opts.subject)
   cert.issuer = name(opts.issuer)
-  cert.notBefore.value = new Date(Date.now() - 24 * 3600_000)
+  // valabil de la o dată fixă din trecut: testele folosesc și ore semnate fixe (de exemplu 16 decembrie 2026), care
+  // trebuie să cadă în perioada de valabilitate oricând rulează (un început relativ la „acum” le făcea să pice a doua zi)
+  cert.notBefore.value = new Date('2020-01-01T00:00:00Z')
   cert.notAfter.value = new Date(Date.now() + 3650 * 24 * 3600_000)
   const extensions: pkijs.Extension[] = []
   const basic = new pkijs.BasicConstraints({ cA: opts.ca })
