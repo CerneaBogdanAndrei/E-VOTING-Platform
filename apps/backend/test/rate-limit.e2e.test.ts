@@ -9,6 +9,10 @@ import { databaseAvailable, resetDatabase, startServer, TEST_DB, type TestServer
 
 const available = await databaseAvailable()
 
+/** O încercare de intrare în panou cu un token ghicit (ruta cu limita strictă). */
+const login = (url: string, token: string) =>
+  fetch(`${url}/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) })
+
 describe('backend: limitarea de rată', { skip: !available }, () => {
   let s: TestServer
   before(async () => {
@@ -19,10 +23,10 @@ describe('backend: limitarea de rată', { skip: !available }, () => {
     await s?.close()
   })
 
-  it('ghicirea token-ului comisiei e oprită după câteva încercări (429)', async () => {
+  it('ghicirea token-ului comisiei la intrare e oprită după câteva încercări (429)', async () => {
     const statuses: number[] = []
     for (let i = 0; i < 8; i++) {
-      const res = await fetch(`${s.url}/admin/check`, { headers: { Authorization: `Bearer ghicit-${i}` } })
+      const res = await login(s.url, `ghicit-${i}`)
       statuses.push(res.status)
     }
     assert.deepEqual(statuses.slice(0, 5), [401, 401, 401, 401, 401])
@@ -38,10 +42,10 @@ describe('backend: limitarea de rată', { skip: !available }, () => {
   })
 
   it('contorul strict e în bază: blocarea rămâne după repornire, iar o a doua instanță o vede', async () => {
-    // adresa a fost blocată mai sus pe /admin/check; un server nou, pe aceeași bază, o știe
+    // adresa a fost blocată mai sus pe /admin/login; un server nou, pe aceeași bază, o știe
     const other = await startServer({ rateLimit: true, sensitiveLimit: 5 })
     try {
-      const res = await fetch(`${other.url}/admin/check`, { headers: { Authorization: 'Bearer altul' } })
+      const res = await login(other.url, 'altul')
       assert.equal(res.status, 429)
     } finally {
       await other.close()
@@ -68,7 +72,7 @@ describe('backend: limitarea de rată', { skip: !available }, () => {
       const statuses: number[] = []
       for (let i = 0; i < 6; i++) {
         const target = i % 2 === 0 ? a : b
-        const res = await fetch(`${target.url}/admin/check`, { headers: { Authorization: `Bearer ghicit-${i}` } })
+        const res = await login(target.url, `ghicit-${i}`)
         statuses.push(res.status)
       }
       assert.deepEqual(statuses, [401, 401, 401, 401, 401, 429])

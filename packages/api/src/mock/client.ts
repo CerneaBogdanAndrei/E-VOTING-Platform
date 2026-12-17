@@ -12,7 +12,6 @@ import { clone, randomToken } from './random.js'
 import {
   cancelElection,
   cast,
-  close,
   confirmShares,
   deleteElection,
   enrollOnRegistration,
@@ -20,6 +19,10 @@ import {
   removeCsv,
   electronicVotersCsv,
   purgeIdentity,
+  closeByCommission,
+  requestAction,
+  approveAction,
+  rejectAction,
   openElection,
   register,
   submitDealing,
@@ -43,15 +46,29 @@ export interface MockClientOptions {
    * administratorului (DEMO_ADMIN_TOKEN) sau al unui membru nerevocat, altfel 401. Fără el, intrarea e liberă.
    */
   getAdminToken?: () => string | null
+  /**
+   * Confirmarea dublă (doi membri diferiți) pentru închidere, anulare și ștergerea datelor. Pe serverul real e pornită;
+   * în demonstrație, implicit oprită, ca o singură persoană să poată arăta tot fluxul.
+   */
+  dualControl?: boolean
 }
 
-export function createMockClient(ctx: MockContext, run: Run, { openEnrollment = false, getAdminToken }: MockClientOptions = {}): ApiClient {
+export function createMockClient(
+  ctx: MockContext,
+  run: Run,
+  { openEnrollment = false, getAdminToken, dualControl = false }: MockClientOptions = {},
+): ApiClient {
   /** Cine e autentificat, ca /admin/check pe serverul real. */
   const adminFor = (token: string | null) => {
     if (token === DEMO_ADMIN_TOKEN) return { ...ROOT_ADMIN }
     const member = [...ctx.members.values()].find((m) => !m.revokedAt && m.token === token)
     if (member) return { id: member.id, name: member.name, role: member.role }
     throw new ApiError(401, 'Token de comisie lipsă sau greșit')
+  }
+  /** Cine face cererea: identitatea token-ului trimis de site, sau administratorul (fără verificarea token-urilor). */
+  const me = () => (getAdminToken ? adminFor(getAdminToken()) : { ...ROOT_ADMIN })
+  const direct = () => {
+    if (dualControl) throw new ApiError(409, 'Acțiunea cere confirmarea unui al doilea membru al comisiei: cere-o din panou, iar alt membru o aprobă')
   }
   const registerCnp = (id: string, cnp: string, credentialPubkey: string, method: 'ocr' | 'nfc') => {
     const s = ctx.get(id)
@@ -159,27 +176,40 @@ export function createMockClient(ctx: MockContext, run: Run, { openEnrollment = 
       }),
     closeElection: (id) =>
       run(() => {
+        direct()
         const s = ctx.get(id)
-        if (s.data.status !== 'open') throw new ApiError(409, 'Scrutinul nu este deschis')
-        close(s)
-        ctx.log(s, 'comisie', 'election.close', { ballots: s.board.length })
+        closeByCommission(ctx, s)
         return ctx.snapshot(s)
       }),
     cancelElection: (id, reason) =>
       run(() => {
+        direct()
         const s = ctx.get(id)
         cancelElection(ctx, s, reason)
         return ctx.snapshot(s)
       }),
     purgeIdentityData: (id, confirm) =>
       run(() => {
+        direct()
         const s = ctx.get(id)
         if (confirm !== id) throw new ApiError(400, 'Ca să confirmi ștergerea definitivă, scrie ID-ul scrutinului')
         purgeIdentity(ctx, s)
         return ctx.snapshot(s)
       }),
+    listActions: (id) => run(() => clone(ctx.get(id).actions)),
+    requestAction: (id, input) => run(() => clone(requestAction(ctx, ctx.get(id), input, me()))),
+    approveAction: (id, actionId) =>
+      run(() => {
+        const s = ctx.get(id)
+        approveAction(ctx, s, actionId, me())
+        return ctx.snapshot(s)
+      }),
+    rejectAction: (id, actionId) => run(() => clone(rejectAction(ctx, ctx.get(id), actionId, me()))),
     getAuditLog: (id) => run(() => clone(ctx.get(id).audit)),
-    checkAdmin: () => run(() => (getAdminToken ? adminFor(getAdminToken()) : { ...ROOT_ADMIN })),
+    // serverul integrat nu emite sesiuni separate: token-ul verificat e chiar „sesiunea” (demonstrație, un singur browser)
+    adminLogin: (token) => run(() => ({ token, expiresAt: new Date(Date.now() + 12 * 3600_000).toISOString(), admin: adminFor(token) })),
+    adminLogout: () => run(() => undefined),
+    checkAdmin: () => run(() => ({ ...me(), dualControl, sessionExpiresAt: null })),
     listMembers: () => run(() => [...ctx.members.values()].map(publicMember)),
     createMember: (input) =>
       run(() => {

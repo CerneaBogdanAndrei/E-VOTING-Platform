@@ -27,7 +27,7 @@ export function CommissionList() {
           <Link to="/comisie/membri" className="btn">
             Membri
           </Link>
-          <button type="button" className="btn" onClick={logoutAdmin}>
+          <button type="button" className="btn" onClick={() => void logoutAdmin(api.adminLogout)}>
             Ieșire
           </button>
           {canEdit(admin) && (

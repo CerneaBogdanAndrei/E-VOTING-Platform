@@ -18,6 +18,7 @@ import {
   type AuditLogEntry,
   type CommissionMember,
   type CreateElectionInput,
+  type PendingAction,
   type Election,
   type ElectionResult,
   type Registration,
@@ -51,6 +52,8 @@ export interface ElectionState {
   audited: AuditedBallot[]
   /** Câți eligibili erau înainte de ștergerea datelor de identitate (GDPR); lipsă până atunci. */
   purgedEligible?: number
+  /** Confirmarea dublă: cererile de închidere, anulare sau ștergere a datelor. */
+  actions: PendingAction[]
   /** Doar în mock: CNP-uri eligibile în clar, pentru uneltele de test. */
   testCnps: string[]
 }
@@ -268,6 +271,7 @@ export function createMockContext(): MockContext {
         audit: [],
         auditChain: [],
         audited: [],
+        actions: [],
         testCnps: [],
       }
       const tokens = state.data.trustees.map((t) => {

@@ -1,9 +1,11 @@
 // Rutele /elections: citirile publice, acțiunile comisiei, trustees și alegătorul.
 // Controller-ul doar leagă rutele de servicii și pune protecțiile (token, rol, limită de rată).
 
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, Res, UseGuards } from '@nestjs/common'
+import { Body, ConflictException, Controller, Delete, Get, Headers, HttpCode, Inject, Param, Patch, Post, Query, Res, UseGuards } from '@nestjs/common'
 import type { AdminIdentity } from '@evoting/api'
+import { ActionsService } from '../actions/actions.service.js'
 import { Admin, AdminGuard, CommissionGuard, adminActor } from '../admin/admin.guard.js'
+import { CONFIG, type AppConfig } from '../config.js'
 import { AuditService } from '../audit/audit.service.js'
 import { AuditedBallotsService } from '../audited/audited.service.js'
 import { BallotsService } from '../ballots/ballots.service.js'
@@ -37,7 +39,16 @@ export class ElectionsController {
     private readonly tally: TallyService,
     private readonly audit: AuditService,
     private readonly audited: AuditedBallotsService,
+    private readonly actions: ActionsService,
+    @Inject(CONFIG) private readonly config: AppConfig,
   ) {}
+
+  /** Cu confirmarea dublă pornită, acțiunile ireversibile se cer și se aprobă (rutele /actions), nu se fac direct. */
+  private direct() {
+    if (this.config.dualControl) {
+      throw new ConflictException('Acțiunea cere confirmarea unui al doilea membru al comisiei: cere-o din panou, iar alt membru o aprobă')
+    }
+  }
 
   // ───────────── public ─────────────
 
@@ -173,6 +184,7 @@ export class ElectionsController {
   @HttpCode(200)
   @UseGuards(CommissionGuard)
   close(@Param('id') id: string, @Admin() admin: AdminIdentity) {
+    this.direct()
     return this.commission.close(id, adminActor(admin))
   }
 
@@ -181,7 +193,38 @@ export class ElectionsController {
   @HttpCode(200)
   @UseGuards(CommissionGuard)
   purge(@Param('id') id: string, @Body() body: unknown, @Admin() admin: AdminIdentity) {
+    this.direct()
     return this.commission.purge(id, body, admin)
+  }
+
+  // ───────────── confirmarea dublă ─────────────
+
+  @Get(':id/actions')
+  @UseGuards(AdminGuard)
+  listActions(@Param('id') id: string) {
+    return this.actions.list(id)
+  }
+
+  /** { action: 'close' | 'cancel' | 'purge', reason?, confirm? }: cererea unui membru. */
+  @Post(':id/actions')
+  @UseGuards(CommissionGuard)
+  requestAction(@Param('id') id: string, @Body() body: unknown, @Admin() admin: AdminIdentity) {
+    return this.actions.request(id, body, admin)
+  }
+
+  /** Aprobarea, de alt membru decât cel care a cerut: acțiunea se execută. */
+  @Post(':id/actions/:actionId/approve')
+  @HttpCode(200)
+  @UseGuards(CommissionGuard)
+  approveAction(@Param('id') id: string, @Param('actionId') actionId: string, @Admin() admin: AdminIdentity) {
+    return this.actions.approve(id, actionId, admin)
+  }
+
+  @Post(':id/actions/:actionId/reject')
+  @HttpCode(200)
+  @UseGuards(CommissionGuard)
+  rejectAction(@Param('id') id: string, @Param('actionId') actionId: string, @Admin() admin: AdminIdentity) {
+    return this.actions.reject(id, actionId, admin)
   }
 
   /** Anularea, cu motivul în corp: { reason }. */
@@ -189,6 +232,7 @@ export class ElectionsController {
   @HttpCode(200)
   @UseGuards(CommissionGuard)
   cancel(@Param('id') id: string, @Body() body: unknown, @Admin() admin: AdminIdentity) {
+    this.direct()
     return this.commission.cancel(id, body, admin)
   }
 

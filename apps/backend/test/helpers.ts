@@ -89,6 +89,9 @@ export async function startServer(overrides: Partial<AppConfig> = {}): Promise<T
     tsaUrl: null,
     // testele șterg datele de identitate imediat după rezultat
     purgeAfterHours: 0,
+    adminSessionMinutes: 30,
+    // o singură persoană în majoritatea testelor; confirmarea dublă are testele ei
+    dualControl: false,
     ...overrides,
   }
   const app = await createApp(config, { logger: false })
@@ -97,9 +100,9 @@ export async function startServer(overrides: Partial<AppConfig> = {}): Promise<T
   const url = `http://127.0.0.1:${address.port}`
   return {
     url,
-    api: createHttpClient(url, { getAdminToken: () => config.adminToken }),
+    api: createHttpClient(url, { adminCredential: config.adminToken }),
     anonymous: createHttpClient(url),
-    as: (token) => createHttpClient(url, { getAdminToken: () => token }),
+    as: (token) => createHttpClient(url, { adminCredential: token }),
     config,
     pki,
     close: () => app.close(),

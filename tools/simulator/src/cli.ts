@@ -49,7 +49,7 @@ const CONC = Number(values.concurrency)
 const WORKERS = values.workers ? Number(values.workers) : defaultThreads()
 const NFC_SHARE = Number(values.nfc)
 const adminToken = values['admin-token'] ?? (console.error('Lipsește --admin-token (sau ADMIN_TOKEN)'), process.exit(2))
-const api = createHttpClient(values.api!, { getAdminToken: () => adminToken })
+const api = createHttpClient(values.api!, { adminCredential: adminToken })
 
 async function main() {
   const metrics: Record<string, unknown> = { voters: N, candidates: C, trustees: T, concurrency: CONC, nfcShare: NFC_SHARE }

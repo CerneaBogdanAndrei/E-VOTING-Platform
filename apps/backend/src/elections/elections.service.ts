@@ -410,7 +410,7 @@ export class ElectionsService {
    * rezultat. Nu se mai votează, nu se decriptează și nu se publică rezultat; board-ul și înregistrările rămân publice,
    * ca anularea să poată fi verificată. Motivul e obligatoriu și apare public și în jurnal. Starea nu se mai schimbă.
    */
-  async cancel(id: string, body: unknown, by: AdminIdentity): Promise<Election> {
+  async cancel(id: string, body: unknown, by: AdminIdentity, extra: Record<string, unknown> = {}): Promise<Election> {
     const reason = str(obj(body, 'anularea').reason, 'Motivul anulării', { max: 500 })
     if (reason.length < 5) throw bad('Motivul anulării trebuie explicat (cel puțin 5 caractere)')
     await this.db.transaction(async (client) => {
@@ -422,7 +422,7 @@ export class ElectionsService {
       }
       await client.query("UPDATE elections SET status = 'cancelled', cancelled_at = now(), cancel_reason = $2 WHERE id = $1", [id, reason])
       const head = await this.elections.head(id, client)
-      await this.audit.log(adminActor(by), 'election.cancel', id, { reason, from: e.status, head: head.seq ? head : null }, client)
+      await this.audit.log(adminActor(by), 'election.cancel', id, { reason, from: e.status, head: head.seq ? head : null, ...extra }, client)
     })
     return this.elections.get(id)
   }
@@ -432,13 +432,13 @@ export class ElectionsService {
    * definitiv lista de eligibili și legătura persoană–credential. Registrul și tot ce se verifică public rămân.
    * Cererea repetă ID-ul scrutinului (`confirm`), ca ștergerea să nu se poată face dintr-o greșeală de clic.
    */
-  async purge(id: string, body: unknown, by: AdminIdentity): Promise<Election> {
+  async purge(id: string, body: unknown, by: AdminIdentity, extra: Record<string, unknown> = {}): Promise<Election> {
     const confirm = obj(body, 'confirmarea').confirm
     if (confirm !== id) throw bad('Ca să confirmi ștergerea definitivă, scrie ID-ul scrutinului')
     await this.db.transaction(async (client) => {
       await this.elections.lock(client, id)
       try {
-        await purgeIdentity(client, id, { actor: adminActor(by), purgeAfterHours: this.config.purgeAfterHours })
+        await purgeIdentity(client, id, { actor: adminActor(by), purgeAfterHours: this.config.purgeAfterHours, extra })
       } catch (err) {
         if (err instanceof PurgeRefused) throw new ConflictException(err.message)
         throw err

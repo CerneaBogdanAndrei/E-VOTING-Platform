@@ -59,6 +59,8 @@ services:
       # marca de timp RFC 3161 pe registru, la închidere (off = fără); perioada de contestații înainte de ștergerea datelor
       TSA_URL: ${TSA_URL:-https://freetsa.org/tsr}
       PURGE_AFTER_HOURS: ${PURGE_AFTER_HOURS:-72}
+      # sesiunea unui membru al comisiei expiră după atâtea minute fără activitate; confirmarea dublă e mereu pornită aici
+      ADMIN_SESSION_MINUTES: ${ADMIN_SESSION_MINUTES:-30}
       REGISTRAR_PUBLIC_KEY: ${REGISTRAR_PUBLIC_KEY:?setează REGISTRAR_PUBLIC_KEY în .env (npm run registrar-key -w @evoting/backend)}
     # doar în rețeaua internă: Caddy e singura intrare (porturile directe sunt în docker-compose.dev.yml)
     expose:

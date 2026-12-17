@@ -30,6 +30,8 @@ export interface MockOptions {
   /** Câți alegători votează în scrutinele de demonstrație. Pe telefon, mai puțini (criptarea e mai lentă). */
   seedVoters?: SeedVoters
   latency?: boolean
+  /** Confirmarea dublă (doi membri) pentru închidere, anulare și ștergerea datelor; implicit oprită în demonstrație. */
+  dualControl?: boolean
   /** Fără el, datele se pierd la închiderea aplicației; cu el, se reiau la următoarea pornire. */
   storage?: MockStorage
   /** Orice buletin valid devine eligibil la înregistrare (modul demonstrativ; pe serverul real lista o importă comisia). */
@@ -93,7 +95,7 @@ export function createMockBackend(options: MockOptions = {}): { client: ApiClien
     }
   }
 
-  const client = createMockClient(ctx, run, { openEnrollment: options.openEnrollment, getAdminToken: options.getAdminToken })
+  const client = createMockClient(ctx, run, { openEnrollment: options.openEnrollment, getAdminToken: options.getAdminToken, dualControl: options.dualControl })
   const tools = createMockTools(ctx, client, run)
   return { client, tools }
 }

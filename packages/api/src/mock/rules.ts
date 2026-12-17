@@ -34,11 +34,14 @@ import {
 } from '@evoting/crypto'
 import {
   ApiError,
+  type AdminIdentity,
   type Election,
   type EligibleImportResult,
   type EligibleRemoveResult,
   type ElectronicVotersResult,
+  type PendingAction,
   type Registration,
+  type RequestActionInput,
   type RegistrationMethod,
   type TrustLevel,
   type UpdateElectionInput,
@@ -49,7 +52,7 @@ import { parseQuorum } from '../quorum.js'
 import { electronicVotersRefusal } from '../electronic-voters.js'
 import { isValidCnp, parseCnpList, parseCnpRows } from '../identity/cnp.js'
 import { electionParams, prepareBallot } from '../voter.js'
-import { pickWeighted } from './random.js'
+import { pickWeighted, randomToken } from './random.js'
 import { contestInputs, type ElectionState, type MockContext } from './state.js'
 
 const TRUST_RANK: Record<TrustLevel, number> = { optic: 1, criptografic: 2 }
@@ -343,6 +346,100 @@ export function removeCsv(ctx: MockContext, s: ElectionState, csv: string): Elig
   }
   ctx.log(s, 'comisie', 'eligible.remove', { ...result, invalid: invalid.length })
   return result
+}
+
+// ───────────── confirmarea dublă (doi membri diferiți) ─────────────
+
+/** Cât rămâne valabilă o cerere neaprobată. */
+export const ACTION_TTL_MS = 30 * 60_000
+
+/** Închiderea de către comisie (direct sau după aprobare). */
+export function closeByCommission(ctx: MockContext, s: ElectionState, actor = 'comisie', extra: Record<string, unknown> = {}) {
+  if (s.data.status !== 'open') throw new ApiError(409, 'Scrutinul nu este deschis')
+  close(s)
+  ctx.log(s, actor, 'election.close', { ballots: s.board.length, ...extra })
+}
+
+/** Cererea unei acțiuni ireversibile, ca la serverul real: validată acum, executată la aprobare. */
+export function requestAction(ctx: MockContext, s: ElectionState, input: RequestActionInput, by: AdminIdentity): PendingAction {
+  if (by.role !== 'comisie') throw new ApiError(403, 'Doar membrii comisiei pot cere această acțiune; observatorii doar citesc')
+  const action = input?.action
+  let reason: string | null = null
+  if (action === 'close') {
+    if (s.data.status !== 'open') throw new ApiError(409, 'Scrutinul nu este deschis')
+  } else if (action === 'cancel') {
+    reason = String(input.reason ?? '').trim()
+    if (reason.length < 5) throw new ApiError(400, 'Motivul anulării trebuie explicat (cel puțin 5 caractere)')
+    if (s.data.status !== 'open' && s.data.status !== 'closed') throw new ApiError(409, 'Scrutinul nu mai poate fi anulat')
+  } else if (action === 'purge') {
+    if (input.confirm !== s.data.id) throw new ApiError(400, 'Ca să confirmi ștergerea definitivă, scrie ID-ul scrutinului')
+    if (s.data.purgedAt) throw new ApiError(409, 'Datele de identitate ale scrutinului au fost deja șterse')
+    if (s.data.status !== 'tallied' && s.data.status !== 'cancelled')
+      throw new ApiError(409, 'Datele de identitate se șterg doar după rezultat (sau după anulare)')
+  } else throw new ApiError(400, 'Acțiunea e „close”, „cancel” sau „purge”')
+  expireActions(s)
+  if (s.actions.some((a) => a.status === 'pending' && a.action === action)) throw new ApiError(409, 'Există deja o cerere în așteptare pentru această acțiune')
+  const now = Date.now()
+  const pending: PendingAction = {
+    id: `act-${randomToken().slice(0, 8)}`,
+    electionId: s.data.id,
+    action,
+    reason,
+    requestedBy: { id: by.id, name: by.name },
+    requestedAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + ACTION_TTL_MS).toISOString(),
+    status: 'pending',
+    decidedBy: null,
+    decidedAt: null,
+    error: null,
+  }
+  s.actions.unshift(pending)
+  ctx.log(s, `comisie:${by.name}`, 'action.requested', { id: pending.id, action, reason })
+  return pending
+}
+
+function expireActions(s: ElectionState) {
+  for (const a of s.actions) if (a.status === 'pending' && Date.parse(a.expiresAt) <= Date.now()) a.status = 'expired'
+}
+
+function pendingAction(s: ElectionState, actionId: string): PendingAction {
+  expireActions(s)
+  const a = s.actions.find((x) => x.id === actionId)
+  if (!a) throw new ApiError(404, 'Cererea nu există')
+  if (a.status !== 'pending') throw new ApiError(409, a.status === 'expired' ? 'Cererea a expirat; trebuie făcută din nou' : 'Cererea a fost deja hotărâtă')
+  return a
+}
+
+/** Al doilea membru aprobă: acțiunea se execută, cu ambii membri în jurnal. */
+export function approveAction(ctx: MockContext, s: ElectionState, actionId: string, by: AdminIdentity) {
+  if (by.role !== 'comisie') throw new ApiError(403, 'Doar membrii comisiei pot aproba; observatorii doar citesc')
+  const a = pendingAction(s, actionId)
+  if (a.requestedBy.id === by.id) throw new ApiError(403, 'Cererea trebuie aprobată de alt membru al comisiei decât cel care a făcut-o')
+  a.status = 'approved'
+  a.decidedBy = { id: by.id, name: by.name }
+  a.decidedAt = new Date().toISOString()
+  ctx.log(s, `comisie:${by.name}`, 'action.approved', { id: a.id, action: a.action, requestedBy: a.requestedBy.name })
+  const extra = { requestedBy: a.requestedBy.name, approvedBy: by.name }
+  try {
+    if (a.action === 'close') closeByCommission(ctx, s, `comisie:${by.name}`, extra)
+    else if (a.action === 'cancel') cancelElection(ctx, s, a.reason ?? '')
+    else purgeIdentity(ctx, s)
+  } catch (err) {
+    a.status = 'failed'
+    a.error = err instanceof Error ? err.message : String(err)
+    throw err
+  }
+}
+
+/** Respingerea (de alt membru) sau retragerea (de cel care a cerut). */
+export function rejectAction(ctx: MockContext, s: ElectionState, actionId: string, by: AdminIdentity): PendingAction {
+  if (by.role !== 'comisie') throw new ApiError(403, 'Doar membrii comisiei pot respinge; observatorii doar citesc')
+  const a = pendingAction(s, actionId)
+  a.status = a.requestedBy.id === by.id ? 'withdrawn' : 'rejected'
+  a.decidedBy = { id: by.id, name: by.name }
+  a.decidedAt = new Date().toISOString()
+  ctx.log(s, `comisie:${by.name}`, a.status === 'withdrawn' ? 'action.withdrawn' : 'action.rejected', { id: a.id, action: a.action })
+  return a
 }
 
 /**

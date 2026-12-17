@@ -23,7 +23,7 @@ export function purgeAvailableAt(row: { status: string; cancelled_at: Date | nul
 export async function purgeIdentity(
   client: Queryable,
   electionId: string,
-  { actor, purgeAfterHours, now = new Date() }: { actor: string; purgeAfterHours: number; now?: Date },
+  { actor, purgeAfterHours, now = new Date(), extra = {} }: { actor: string; purgeAfterHours: number; now?: Date; extra?: Record<string, unknown> },
 ): Promise<PurgeOutcome> {
   const { rows } = await client.query<{ status: string; cancelled_at: Date | null; purged_at: Date | null; published_at: Date | null }>(
     `SELECT e.status, e.cancelled_at, e.purged_at, (SELECT published_at FROM results r WHERE r.election_id = e.id) AS published_at
@@ -56,7 +56,7 @@ export async function purgeIdentity(
     electionId,
     actor,
     'election.purge',
-    JSON.stringify({ eligibleDeleted: outcome.eligibleDeleted, registrationsUnlinked: outcome.registrationsUnlinked }),
+    JSON.stringify({ eligibleDeleted: outcome.eligibleDeleted, registrationsUnlinked: outcome.registrationsUnlinked, ...extra }),
   ])
   return outcome
 }

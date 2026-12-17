@@ -19,6 +19,7 @@ import { IdentityPurge } from './parts/IdentityPurge'
 import { DemoToolsPanel } from './parts/DemoToolsPanel'
 import { Steps } from './parts/Steps'
 import { AutoDecrypt } from './parts/AutoDecrypt'
+import { PendingActions } from './parts/PendingActions'
 import { TrusteeTokens } from './parts/TrusteeTokens'
 
 export function CommissionElection() {
@@ -49,6 +50,8 @@ export function CommissionElection() {
   const [confirmClose, setConfirmClose] = useState(false)
   // anularea: tot ireversibilă, cu motivul scris de comisie (apare public și în jurnal)
   const [cancelReason, setCancelReason] = useState<string>()
+  // confirmarea dublă: cererile se reîncarcă după fiecare acțiune
+  const [actionsVersion, setActionsVersion] = useState(0)
 
   /** Rulează o acțiune, afișează rezultatul și reîncarcă scrutinul. */
   const act = async (name: string, fn: () => Promise<unknown>, ok?: (value: unknown) => string) => {
@@ -58,6 +61,7 @@ export function CommissionElection() {
       const value = await fn()
       if (ok) setMessage({ kind: 'ok', text: ok(value) })
       election.reload()
+      setActionsVersion((n) => n + 1)
     } catch (err) {
       setMessage({ kind: 'bad', text: err instanceof Error ? err.message : String(err) })
     } finally {
@@ -156,14 +160,21 @@ export function CommissionElection() {
                 className="btn btn-danger"
                 disabled={!!busy}
                 onClick={() =>
-                  act(
-                    'close',
-                    () => api.closeElection(e.id),
-                    () => 'Votul este închis. Urmează decriptarea de către trustees.',
+                  (admin.dualControl
+                    ? act(
+                        'close',
+                        () => api.requestAction(e.id, { action: 'close' }),
+                        () => 'Cererea de închidere a fost trimisă. Votul se închide când o aprobă alt membru al comisiei.',
+                      )
+                    : act(
+                        'close',
+                        () => api.closeElection(e.id),
+                        () => 'Votul este închis. Urmează decriptarea de către trustees.',
+                      )
                   ).finally(() => setConfirmClose(false))
                 }
               >
-                Da, închide votul acum
+                {admin.dualControl ? 'Da, cere închiderea' : 'Da, închide votul acum'}
               </button>
               <button type="button" className="btn" onClick={() => setConfirmClose(false)}>
                 Nu
@@ -183,10 +194,17 @@ export function CommissionElection() {
           className="card card-danger"
           onSubmit={(ev) => {
             ev.preventDefault()
-            act(
-              'cancel',
-              () => api.cancelElection(e.id, cancelReason),
-              () => 'Scrutinul a fost anulat. Nu se mai votează și nu se publică rezultat.',
+            ;(admin.dualControl
+              ? act(
+                  'cancel',
+                  () => api.requestAction(e.id, { action: 'cancel', reason: cancelReason }),
+                  () => 'Cererea de anulare a fost trimisă. Scrutinul se anulează când o aprobă alt membru al comisiei.',
+                )
+              : act(
+                  'cancel',
+                  () => api.cancelElection(e.id, cancelReason),
+                  () => 'Scrutinul a fost anulat. Nu se mai votează și nu se publică rezultat.',
+                )
             ).finally(() => setCancelReason(undefined))
           }}
         >
@@ -209,7 +227,7 @@ export function CommissionElection() {
           </label>
           <div className="row gap-s">
             <button className="btn btn-danger" disabled={!!busy || cancelReason.trim().length < 5}>
-              Da, anulează definitiv
+              {admin.dualControl ? 'Da, cere anularea' : 'Da, anulează definitiv'}
             </button>
             <button type="button" className="btn" onClick={() => setCancelReason(undefined)}>
               Nu
@@ -228,6 +246,17 @@ export function CommissionElection() {
       )}
 
       <Steps election={e} />
+
+      {editable && (
+        <PendingActions
+          election={e}
+          version={actionsVersion}
+          onChange={() => {
+            election.reload()
+            setActionsVersion((n) => n + 1)
+          }}
+        />
+      )}
 
       {trusteeTokens && <TrusteeTokens election={e} tokens={trusteeTokens} onDone={forgetTokens} onKeysReady={election.reload} />}
 
@@ -317,7 +346,16 @@ export function CommissionElection() {
 
       {(e.status === 'closed' || e.status === 'tallied') && editable && !e.purgedAt && <ElectronicVoters election={e} />}
 
-      {(e.status === 'tallied' || e.status === 'cancelled') && editable && <IdentityPurge election={e} onPurged={election.reload} />}
+      {(e.status === 'tallied' || e.status === 'cancelled') && editable && (
+        <IdentityPurge
+          election={e}
+          dualControl={admin.dualControl}
+          onPurged={() => {
+            election.reload()
+            setActionsVersion((n) => n + 1)
+          }}
+        />
+      )}
 
       {e.status !== 'draft' && <BoardHead election={e} />}
 

@@ -27,6 +27,25 @@ const ACTIONS: Record<string, string> = {
   'member.create': 'Membru al comisiei creat',
   'member.revoke': 'Membru al comisiei revocat',
   'voters.electronic': 'Verificat cine a votat electronic (lista de la secție)',
+  'trustee.commit': 'Angajamentul cheii unui trustee primit',
+  'board.timestamp': 'Marca de timp a registrului primită',
+  'election.purge': 'Datele de identitate șterse (GDPR)',
+  'action.requested': 'Cerere a unui membru',
+  'action.approved': 'Cerere aprobată de alt membru',
+  'action.rejected': 'Cerere respinsă de alt membru',
+  'action.withdrawn': 'Cerere retrasă',
+  'action.failed': 'Cerere aprobată, dar neexecutată',
+}
+
+/** Acțiunile care cer confirmarea dublă, cum apar în jurnal. */
+const DUAL: Record<string, string> = { close: 'închiderea votului', cancel: 'anularea scrutinului', purge: 'ștergerea datelor de identitate' }
+
+/** „închiderea votului”, plus cine a cerut și cine a aprobat, la cererile confirmate de doi membri. */
+function dualSummary(action: string, payload: unknown) {
+  const p = (payload ?? {}) as { action?: string; requestedBy?: string; approvedBy?: string; error?: string }
+  if (action.startsWith('action.')) return [p.action ? (DUAL[p.action] ?? p.action) : null, p.error].filter(Boolean).join(': ')
+  if (p.requestedBy && p.approvedBy) return `cerută de ${p.requestedBy}, aprobată de ${p.approvedBy}`
+  return ''
 }
 
 /** „2 scoși, 1 cu înregistrarea ștearsă”: ce a făcut o scoatere din listă, doar ca numere. */
@@ -71,6 +90,7 @@ export function AuditLog({ election }: { election: Election }) {
                 )}
                 {x.action === 'eligible.remove' && <span className="muted small"> ({removedSummary(x.payload)})</span>}
                 {x.action === 'voters.electronic' && <span className="muted small"> ({electronicSummary(x.payload)})</span>}
+                {dualSummary(x.action, x.payload) && <span className="muted small"> ({dualSummary(x.action, x.payload)})</span>}
                 {x.action === 'election.cancel' && (x.payload as { reason?: string } | null)?.reason && (
                   <span className="muted small"> (motivul: {(x.payload as { reason: string }).reason})</span>
                 )}
