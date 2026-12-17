@@ -2,7 +2,17 @@
 
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { contestGroups, DEFAULT_QUORUM, MAX_CONTESTS, QUORUM_PRESETS, sameQuorum, type CreateElectionInput, type Election } from '../../api'
+import {
+  ACTIVE_AUTHENTICATION_LABEL,
+  contestGroups,
+  DEFAULT_QUORUM,
+  MAX_CONTESTS,
+  QUORUM_PRESETS,
+  sameQuorum,
+  type ActiveAuthenticationPolicy,
+  type CreateElectionInput,
+  type Election,
+} from '../../api'
 import { Icon } from '../../components/ui'
 
 interface Row {
@@ -65,6 +75,7 @@ export function ElectionForm({
   const [threshold, setThreshold] = useState(0)
   const [allowBlank, setAllowBlank] = useState(() => initial?.candidates.some((c) => c.kind === 'blank') ?? false)
   const [requireNfc, setRequireNfc] = useState(() => initial?.requireNfc ?? false)
+  const [activeAuthentication, setActiveAuthentication] = useState<ActiveAuthenticationPolicy>(() => initial?.activeAuthentication ?? 'if-available')
   // indexul din QUORUM_PRESETS; un cvorum setat altfel (din API) rămâne neschimbat cât timp nu se alege altul
   const [quorumIndex, setQuorumIndex] = useState(() => QUORUM_PRESETS.findIndex((p) => sameQuorum(p.quorum, initial?.quorum ?? DEFAULT_QUORUM)))
   const [trustees, setTrustees] = useState<Row[]>([row('Comisia electorală'), row('Observatori independenți'), row('Reprezentanții candidaților')])
@@ -101,6 +112,7 @@ export function ElectionForm({
         trustees: trustees.filter((t) => t.name.trim()).map((t) => ({ name: t.name.trim() })),
         allowBlank,
         requireNfc,
+        activeAuthentication,
         allowRevote,
         ...(!editing && effectiveThreshold ? { threshold: effectiveThreshold } : {}),
         ...(quorumIndex >= 0 ? { quorum: QUORUM_PRESETS[quorumIndex].quorum } : {}),
@@ -258,6 +270,25 @@ export function ElectionForm({
           Scanarea optică (OCR) merge cu orice carte de identitate, dar acceptă orice MRZ cu cifre de control corecte, inclusiv unul printat. Citirea cipului
           (NFC) verifică semnătura statului (Passive Authentication), deci nu poate fi falsificată, dar cere o carte electronică (CEI) și un telefon cu NFC.
         </p>
+        {requireNfc && (
+          <>
+            <label className="field mt-s">
+              <span>Active Authentication (cipul semnează provocarea serverului la înscriere)</span>
+              <select className="input" value={activeAuthentication} onChange={(e) => setActiveAuthentication(e.target.value as ActiveAuthenticationPolicy)}>
+                {(Object.keys(ACTIVE_AUTHENTICATION_LABEL) as ActiveAuthenticationPolicy[]).map((p) => (
+                  <option key={p} value={p}>
+                    {ACTIVE_AUTHENTICATION_LABEL[p]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="hint">
+              Chiar înaintea înscrierii, serverul dă telefonului 8 octeți aleatori, iar cipul îi semnează cu cheia lui secretă, pusă de stat. O copie a datelor
+              pe alt cip, sau o semnătură veche înregistrată, nu trece. „Dacă e disponibilă”: o cere doar documentelor care o au (DG15 pe cip); celelalte rămân
+              acceptate. „Obligatorie”: documentele fără Active Authentication sunt refuzate.
+            </p>
+          </>
+        )}
       </div>
 
       <div className="card">

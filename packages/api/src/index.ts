@@ -9,6 +9,16 @@
 //   format.ts   etichete și formatări (date, hash-uri, procente, durate)
 
 export * from './contract/index.js'
+export { PROTOCOL_VERSION, VERSION } from './version.js'
+export {
+  buildResultExport,
+  resultExportCsv,
+  resultExportFileName,
+  resultExportJson,
+  RESULT_EXPORT_FORMAT,
+  type ResultExport,
+  type ResultExportOption,
+} from './result-export.js'
 export { createHttpClient, type HttpClientOptions } from './client/http.js'
 export { fetchAuditBundleStream } from './client/stream.js'
 export { createMockBackend, type MockTools, type MockOptions, type MockStorage, type SavedState } from './mock/index.js'
@@ -44,6 +54,7 @@ export {
   type AuditedBallot,
   type AuditedBallotInput,
 } from './audited-ballot.js'
+export { ACTIVE_AUTHENTICATION_LABEL, ACTIVE_AUTHENTICATION_TEXT, parseActiveAuthentication } from './active-authentication.js'
 export { DEFAULT_QUORUM, QUORUM_PRESETS, parseQuorum, quorumLabel, quorumRequired, quorumState, sameQuorum } from './quorum.js'
 export {
   KEY_FILE_FORMAT,

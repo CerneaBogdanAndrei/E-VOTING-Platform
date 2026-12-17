@@ -13,3 +13,7 @@ dist-test/
 
 # cheile secrete ale trustees (generate de CLI)
 *.trustee-key.json
+
+# listele de revocare descărcate cu `npm run crl` (se actualizează des; vezi apps/backend/crl/README.md)
+apps/backend/crl/*.crl
+apps/backend/crl/*.tmp

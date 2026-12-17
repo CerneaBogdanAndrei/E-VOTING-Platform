@@ -80,6 +80,7 @@ function App() {
               <Stack.Screen name="profil-nou/confirma" options={{ title: 'Verifică datele' }} />
               <Stack.Screen name="profil-nou/securitate" options={{ title: 'Protejează aplicația', headerBackVisible: false, gestureEnabled: false }} />
               <Stack.Screen name="scrutin/[id]/index" options={{ title: 'Scrutin' }} />
+              <Stack.Screen name="scrutin/[id]/cip" options={{ title: 'Confirmă cu cipul' }} />
               <Stack.Screen name="scrutin/[id]/vot" options={{ title: 'Votează' }} />
               <Stack.Screen name="scrutin/[id]/confirmare" options={{ title: 'Vot trimis', headerBackVisible: false, gestureEnabled: false }} />
               <Stack.Screen name="scrutin/[id]/verifica" options={{ title: 'Verifică votul' }} />

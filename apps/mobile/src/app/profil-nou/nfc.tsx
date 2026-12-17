@@ -8,6 +8,7 @@ import { View } from 'react-native'
 import { Text } from '../../components/ui/Text'
 import { base64ToBytes, mrzFromDg1, parseMrz } from '../../api'
 import { Button, Details, Field, LinkButton, Notice, Screen, Step } from '../../components/ui'
+import { friendlyNfcError } from '../../lib/errors'
 import { errorMessage } from '../../lib/format'
 import { nfcModule } from '../../lib/native'
 import { setPendingIdentity } from '../../lib/pending-identity'
@@ -28,10 +29,11 @@ export default function NfcProfileScreen() {
     setError(undefined)
     try {
       if (!nfcModule.isEnabled()) throw new Error('NFC-ul e oprit. Pornește-l din setările rapide ale telefonului și încearcă din nou.')
-      const { dg1, sod, chip } = await nfcModule.readDocument(can)
+      const { dg1, sod, chip } = await nfcModule.readDocument(can, null)
       const mrz = parseMrz(mrzFromDg1(base64ToBytes(dg1)))
       if (!mrz?.valid || !mrz.cnp) throw new Error('Datele de pe cip nu conțin un CNP valid.')
-      setPendingIdentity(identityFromMrz(mrz, 'nfc', { dg1, sod, ...(chip ? { evidence: chip } : {}) }))
+      // CAN-ul rămâne în profil (criptat), ca la scrutinele „doar NFC” cipul să se poată citi din nou fără să-l mai ceară
+      setPendingIdentity(identityFromMrz(mrz, 'nfc', { dg1, sod, can, ...(chip ? { evidence: chip } : {}) }))
       router.push({ pathname: '/profil-nou/confirma', params })
     } catch (err) {
       setError(friendlyNfcError(errorMessage(err)))
@@ -109,14 +111,6 @@ export default function NfcProfileScreen() {
       </Details>
     </Screen>
   )
-}
-
-/** Mesajele modulului nativ, pe înțeles. */
-function friendlyNfcError(message: string): string {
-  if (/tag was lost|TagLost|connection/i.test(message)) return 'Legătura cu cipul s-a întrerupt. Ține telefonul nemișcat pe buletin și încearcă din nou.'
-  if (/PACE|access denied|security status|authentication/i.test(message)) return 'Cipul nu a acceptat codul. Verifică cele 6 cifre CAN de pe fața buletinului.'
-  if (/timeout|timed out/i.test(message)) return 'Nu am găsit cipul. Mută ușor telefonul pe buletin până simți vibrația.'
-  return message
 }
 
 const useStyles = makeStyles((colors) => ({

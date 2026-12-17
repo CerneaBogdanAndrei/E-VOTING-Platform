@@ -129,6 +129,35 @@ describe('panoul comisiei', () => {
     click.mockRestore()
   })
 
+  it('„Export rezultate”: după numărare, CSV și JSON cu voturile, procentele și hash-ul registrului', async () => {
+    const e = await openElection('Export rezultate', ['5040312170018', '6050101400015'])
+    const voter = generateCredential()
+    await api.registerOcr(e.id, { cnp: '5040312170018', credentialPubkey: voter.publicKey })
+    await submitBallot(api, e, voter, prepareBallot(e, voter, 1))
+    await demoTools!.closeAndTally(e.id)
+    const head = await api.getBoardHead(e.id)
+
+    const created: Blob[] = []
+    Object.assign(URL, { createObjectURL: vi.fn((b: Blob) => (created.push(b), 'blob:rezultat')), revokeObjectURL: vi.fn() })
+    const names: string[] = []
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download)
+    })
+    const { user } = renderAt(`/comisie/${e.id}`)
+    await user.click(await screen.findByRole('button', { name: 'Export rezultate (CSV)' }))
+    await waitFor(() => expect(created).toHaveLength(1))
+    const csv = await created[0].text()
+    expect(csv).toContain(`registru_hash,${head.hash}`)
+    expect(csv).toContain('Export rezultate,Bogdan,candidat,1,100.00')
+    await user.click(screen.getByRole('button', { name: 'Export rezultate (JSON)' }))
+    await waitFor(() => expect(created).toHaveLength(2))
+    const json = JSON.parse(await created[1].text())
+    expect(json.format).toBe('evoting-result/v1')
+    expect(json.contests[0].options.map((o: { votes: number }) => o.votes)).toEqual([0, 1])
+    expect(names).toEqual([`rezultat-${e.id}.csv`, `rezultat-${e.id}.json`])
+    click.mockRestore()
+  })
+
   it('modul rapid: panoul generează cheile tuturor trustees (angajamente, apoi chei), descarcă fișierul criptat, apoi decriptează automat din el', async () => {
     const { election, trusteeTokens } = await api.createElection({
       title: 'Chei automate',
@@ -246,10 +275,15 @@ describe('panoul comisiei', () => {
     const { user } = renderAt('/comisie/nou')
     await fillNewElection(user, 'Doar NFC')
     await user.click(screen.getByLabelText(/Doar cu cartea electronică/))
+    // politica Active Authentication apare doar la „doar NFC”; implicit „Dacă e disponibilă”
+    const policy = screen.getByLabelText(/Active Authentication/) as HTMLSelectElement
+    expect(policy.value).toBe('if-available')
+    await user.selectOptions(policy, 'Obligatorie')
     await user.click(screen.getByRole('button', { name: 'Creează scrutinul' }))
-    expect(await screen.findByText(/doar cu cartea electronică \(NFC\), scanarea optică e refuzată/)).toBeTruthy()
+    expect(await screen.findByText(/doar cu cartea electronică \(NFC\), scanarea optică e refuzată; Active Authentication: obligatorie/)).toBeTruthy()
     const e = (await api.listElections()).find((x) => x.title === 'Doar NFC')!
     expect(e.requireNfc).toBe(true)
+    expect(e.activeAuthentication).toBe('required')
 
     await demoTools!.simulateTrusteeKeys(e.id)
     await api.importEligible(e.id, '5040312170018')
@@ -261,6 +295,7 @@ describe('panoul comisiei', () => {
     const pub = renderAt(`/scrutin/${e.id}`)
     await pub.user.click(await screen.findByRole('tab', { name: 'Parametri publici' }))
     expect(screen.getByText(/Doar cu cartea electronică \(NFC\)/)).toBeTruthy()
+    expect(screen.getByText(/documentele fără Active Authentication \(DG15\) sunt refuzate/)).toBeTruthy()
   })
 })
 
@@ -292,9 +327,9 @@ describe('accesul la panoul comisiei', () => {
     expect(check).toHaveBeenCalledTimes(2)
 
     cleanup()
-    check.mockRejectedValueOnce(new ApiError(401, 'Token de comisie lipsă sau greșit'))
+    check.mockRejectedValueOnce(new ApiError(401, 'Sesiunea comisiei lipsește sau a expirat: intră din nou cu token-ul tău'))
     renderAt('/comisie')
-    expect(await screen.findByText('Token de comisie lipsă sau greșit')).toBeTruthy()
+    expect(await screen.findByText('Sesiunea comisiei lipsește sau a expirat: intră din nou cu token-ul tău')).toBeTruthy()
     // din nou formularul de intrare, cu câmpul pentru token (la fel pe serverul real și pe cel integrat)
     expect(screen.getByLabelText('Token de acces')).toBeTruthy()
     expect(sessionStorage.getItem('evoting.adminToken')).toBeNull()
@@ -309,7 +344,7 @@ describe('accesul la panoul comisiei', () => {
     await user.clear(field)
     await user.type(field, 'token-gresit')
     await user.click(screen.getByRole('button', { name: 'Intră' }))
-    expect(await screen.findByText('Token de comisie lipsă sau greșit')).toBeTruthy()
+    expect(await screen.findByText('Token-ul nu e valid sau membrul a fost revocat.')).toBeTruthy()
     const again = screen.getByLabelText('Token de acces')
     await user.clear(again)
     await user.type(again, DEMO_ADMIN_TOKEN)

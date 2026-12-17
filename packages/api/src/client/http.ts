@@ -1,8 +1,13 @@
 import { ApiError, type ApiClient } from '../contract/index.js'
 
 export interface HttpClientOptions {
-  /** Token-ul comisiei, citit la fiecare cerere (se poate schimba după autentificare). */
+  /** Token-ul sesiunii comisiei, citit la fiecare cerere (site-ul îl păstrează după `adminLogin`). */
   getAdminToken?: () => string | null | undefined
+  /**
+   * Pentru CLI-uri, simulator și teste: token-ul membrului (sau ADMIN_TOKEN). Clientul intră singur (`adminLogin`) la
+   * prima cerere a comisiei și din nou când sesiunea expiră (un 401), apoi repetă cererea o dată.
+   */
+  adminCredential?: string
 }
 
 export function createHttpClient(baseUrl: string, options: HttpClientOptions = {}): ApiClient {
@@ -28,25 +33,45 @@ export function createHttpClient(baseUrl: string, options: HttpClientOptions = {
     }
     if (!res.ok) {
       let message = res.statusText || `Eroare ${res.status}`
+      let code: string | undefined
       try {
-        // Format NestJS: { statusCode, message, error }, cu message șir sau listă.
+        // Format NestJS: { statusCode, message, error }, cu message șir sau listă, și uneori un `code` stabil.
         const data = await res.json()
         if (Array.isArray(data?.message)) message = data.message.join('; ')
         else if (typeof data?.message === 'string') message = data.message
+        if (typeof data?.code === 'string') code = data.code
       } catch {
         // răspuns fără JSON
       }
       if (res.status === 429) message = 'Prea multe încercări. Așteaptă puțin și încearcă din nou.'
-      throw new ApiError(res.status, message)
+      throw new ApiError(res.status, message, code)
     }
     if (res.status === 204) return undefined as T
     return (await res.json()) as T
   }
 
   const e = (id: string) => `/elections/${encodeURIComponent(id)}`
-  const admin = () => options.getAdminToken?.() ?? null
+  // sesiunea obținută singur, cu `adminCredential`
+  let session: string | null = null
+  const login = async () => {
+    session = (await request<{ token: string }>('POST', '/admin/login', { body: { token: options.adminCredential } })).token
+    return session
+  }
+
+  /** O cerere a comisiei, cu token-ul sesiunii; cu `adminCredential`, intrarea (și reintrarea la expirare) e automată. */
+  async function adminRequest<T>(method: string, path: string, opts: { body?: unknown; contentType?: string } = {}): Promise<T> {
+    if (!options.adminCredential) return request<T>(method, path, { ...opts, token: options.getAdminToken?.() ?? null })
+    const token = session ?? (await login())
+    try {
+      return await request<T>(method, path, { ...opts, token })
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.status !== 401) throw err
+      return request<T>(method, path, { ...opts, token: await login() })
+    }
+  }
 
   return {
+    health: () => request('GET', '/health'),
     listElections: () => request('GET', '/elections'),
     getElection: (id) => request('GET', e(id)),
     getBoard: (id) => request('GET', `${e(id)}/board`),
@@ -60,21 +85,30 @@ export function createHttpClient(baseUrl: string, options: HttpClientOptions = {
     getAuditBundle: (id) => request('GET', `${e(id)}/audit-bundle`),
     getAuditedBallot: (id, code) => request('GET', `${e(id)}/audited-ballots/${encodeURIComponent(code)}`),
 
-    createElection: (input) => request('POST', '/elections', { body: input, token: admin() }),
-    updateElection: (id, input) => request('PATCH', e(id), { body: input, token: admin() }),
-    deleteElection: (id) => request('DELETE', e(id), { token: admin() }),
-    importEligible: (id, csv) => request('POST', `${e(id)}/eligible`, { body: csv, contentType: 'text/csv', token: admin() }),
-    removeEligible: (id, csv) => request('POST', `${e(id)}/eligible/remove`, { body: csv, contentType: 'text/csv', token: admin() }),
-    checkElectronicVoters: (id, csv) => request('POST', `${e(id)}/electronic-voters`, { body: csv, contentType: 'text/csv', token: admin() }),
-    openElection: (id) => request('POST', `${e(id)}/open`, { token: admin() }),
-    closeElection: (id) => request('POST', `${e(id)}/close`, { token: admin() }),
-    cancelElection: (id, reason) => request('POST', `${e(id)}/cancel`, { token: admin(), body: { reason } }),
-    purgeIdentityData: (id, confirm) => request('POST', `${e(id)}/purge`, { token: admin(), body: { confirm } }),
-    getAuditLog: (id) => request('GET', `${e(id)}/audit-log`, { token: admin() }),
-    checkAdmin: () => request('GET', '/admin/check', { token: admin() }),
-    listMembers: () => request('GET', '/admin/members', { token: admin() }),
-    createMember: (input) => request('POST', '/admin/members', { body: input, token: admin() }),
-    revokeMember: (id) => request('DELETE', `/admin/members/${encodeURIComponent(id)}`, { token: admin() }),
+    createElection: (input) => adminRequest('POST', '/elections', { body: input }),
+    updateElection: (id, input) => adminRequest('PATCH', e(id), { body: input }),
+    deleteElection: (id) => adminRequest('DELETE', e(id)),
+    importEligible: (id, csv) => adminRequest('POST', `${e(id)}/eligible`, { body: csv, contentType: 'text/csv' }),
+    removeEligible: (id, csv) => adminRequest('POST', `${e(id)}/eligible/remove`, { body: csv, contentType: 'text/csv' }),
+    checkElectronicVoters: (id, csv) => adminRequest('POST', `${e(id)}/electronic-voters`, { body: csv, contentType: 'text/csv' }),
+    openElection: (id) => adminRequest('POST', `${e(id)}/open`),
+    closeElection: (id) => adminRequest('POST', `${e(id)}/close`),
+    cancelElection: (id, reason) => adminRequest('POST', `${e(id)}/cancel`, { body: { reason } }),
+    purgeIdentityData: (id, confirm) => adminRequest('POST', `${e(id)}/purge`, { body: { confirm } }),
+    listActions: (id) => adminRequest('GET', `${e(id)}/actions`),
+    requestAction: (id, input) => adminRequest('POST', `${e(id)}/actions`, { body: input }),
+    approveAction: (id, actionId) => adminRequest('POST', `${e(id)}/actions/${encodeURIComponent(actionId)}/approve`),
+    rejectAction: (id, actionId) => adminRequest('POST', `${e(id)}/actions/${encodeURIComponent(actionId)}/reject`),
+    getAuditLog: (id) => adminRequest('GET', `${e(id)}/audit-log`),
+    adminLogin: (token) => request('POST', '/admin/login', { body: { token } }),
+    adminLogout: async () => {
+      await adminRequest('POST', '/admin/logout')
+      session = null
+    },
+    checkAdmin: () => adminRequest('GET', '/admin/check'),
+    listMembers: () => adminRequest('GET', '/admin/members'),
+    createMember: (input) => adminRequest('POST', '/admin/members', { body: input }),
+    revokeMember: (id) => adminRequest('DELETE', `/admin/members/${encodeURIComponent(id)}`),
 
     commitTrusteeKey: (id, token, input) => request('POST', `${e(id)}/trustees/commit`, { body: input, token }),
     submitTrusteeKey: (id, token, key) => request('POST', `${e(id)}/trustees`, { body: key, token }),
@@ -83,6 +117,7 @@ export function createHttpClient(baseUrl: string, options: HttpClientOptions = {
     submitPartialDecryption: (id, token, partial) => request('POST', `${e(id)}/tally/partial`, { body: partial, token }),
 
     registerOcr: (id, input) => request('POST', `${e(id)}/register/ocr`, { body: input }),
+    requestNfcChallenge: (id) => request('POST', `${e(id)}/register/nfc/challenge`),
     registerNfc: (id, input) => request('POST', `${e(id)}/register/nfc`, { body: input }),
     authChallenge: (id, credentialPubkey) => request('POST', '/auth/challenge', { body: { electionId: id, credentialPubkey } }),
     authVerify: (challengeId, signature) => request('POST', '/auth/verify', { body: { challengeId, signature } }),

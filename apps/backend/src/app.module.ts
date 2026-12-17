@@ -7,6 +7,7 @@
 //   auth/          provocarea semnată (în bază) și sesiunea alegătorului
 //   ballots/       primirea buletinului pe board, în intervalul scrutinului
 //   audited/       buletinele auditate (Benaloh), verificate pe alt dispozitiv după un cod scurt
+//   actions/       confirmarea dublă: închiderea, anularea și ștergerea datelor cerute de un membru, aprobate de altul
 //   tally/         decriptările parțiale și rezultatul
 //   nfc/           Passive Authentication și PKI-ul de test
 //   audit/         jurnalul de audit
@@ -16,6 +17,7 @@
 import { Module, type DynamicModule } from '@nestjs/common'
 import { APP_GUARD } from '@nestjs/core'
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler'
+import { ActionsService } from './actions/actions.service.js'
 import { AdminController } from './admin/admin.controller.js'
 import { AdminGuard, CommissionGuard } from './admin/admin.guard.js'
 import { MembersService } from './admin/members.service.js'
@@ -77,6 +79,7 @@ export class AppModule {
         AuthService,
         BallotsService,
         AuditedBallotsService,
+        ActionsService,
         TallyService,
       ],
     }

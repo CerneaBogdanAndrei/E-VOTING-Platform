@@ -11,6 +11,7 @@ import { ApiError, createHttpClient, type ApiClient, type CreateElectionInput } 
 import { credentialPublicKey } from '@evoting/crypto'
 import { createApp } from '../src/app.js'
 import type { AppConfig } from '../src/config.js'
+import { PassiveAuthService } from '../src/nfc/passive-auth.service.js'
 import { createTestPki, type TestPki } from '../src/nfc/test-pki.js'
 
 export const TEST_DB = process.env.TEST_DATABASE_URL ?? 'postgres://evoting:evoting@localhost:5432/evoting_test'
@@ -53,6 +54,8 @@ export interface TestServer {
   as(token: string): ApiClient
   config: AppConfig
   pki: TestPki
+  /** Recitește CRL-urile din `config.crlDirs` (un director temporar, gol la pornire). */
+  reloadCrls(): Promise<unknown>
   close(): Promise<void>
 }
 
@@ -67,12 +70,15 @@ export async function startServer(overrides: Partial<AppConfig> = {}): Promise<T
   const dir = await mkdtemp(join(tmpdir(), 'evoting-csca-'))
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, 'test-csca.pem'), pki.cscaCertPem)
+  const crlDir = await mkdtemp(join(tmpdir(), 'evoting-crl-'))
   const config: AppConfig = {
     databaseUrl: TEST_DB,
     cnpHmacKey: randomBytes(32).toString('hex'),
     adminToken: ADMIN_TOKEN,
     sessionSecret: randomBytes(32).toString('hex'),
     cscaDir: dir,
+    crlDirs: [crlDir],
+    crlRequired: false,
     allowTestPki: true,
     port: 0,
     corsOrigins: true,
@@ -89,6 +95,10 @@ export async function startServer(overrides: Partial<AppConfig> = {}): Promise<T
     tsaUrl: null,
     // testele șterg datele de identitate imediat după rezultat
     purgeAfterHours: 0,
+    adminSessionMinutes: 30,
+    minAppVersion: '1.0.0',
+    // o singură persoană în majoritatea testelor; confirmarea dublă are testele ei
+    dualControl: false,
     ...overrides,
   }
   const app = await createApp(config, { logger: false })
@@ -97,11 +107,12 @@ export async function startServer(overrides: Partial<AppConfig> = {}): Promise<T
   const url = `http://127.0.0.1:${address.port}`
   return {
     url,
-    api: createHttpClient(url, { getAdminToken: () => config.adminToken }),
+    api: createHttpClient(url, { adminCredential: config.adminToken }),
     anonymous: createHttpClient(url),
-    as: (token) => createHttpClient(url, { getAdminToken: () => token }),
+    as: (token) => createHttpClient(url, { adminCredential: token }),
     config,
     pki,
+    reloadCrls: () => app.get(PassiveAuthService).loadRevocationLists(),
     close: () => app.close(),
   }
 }

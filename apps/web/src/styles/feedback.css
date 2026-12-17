@@ -25,6 +25,12 @@
   border-color: var(--warn-line);
   color: var(--warn);
 }
+/* butoanele din dreapta unei alerte (de exemplu aprobarea unei cereri): nu se rup pe mai multe rânduri */
+.alert-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
 /* rezultatul unui import: câte un rând pentru fiecare număr */
 .outcome {
   margin: 0;

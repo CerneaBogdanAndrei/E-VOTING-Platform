@@ -2,6 +2,8 @@
 // verificarea publică, cu toate încercările de fraudă pe care serverul trebuie să le respingă.
 
 import assert from 'node:assert/strict'
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
 import {
   ApiError,
@@ -13,6 +15,9 @@ import {
   recoverReceipt,
   submitBallot,
   verifyOwnBallot,
+  buildResultExport,
+  resultExportCsv,
+  VERSION,
   type Election,
 } from '@evoting/api'
 import {
@@ -29,7 +34,7 @@ import {
   verifyElection,
   type TrusteeKeyPair,
 } from '@evoting/crypto'
-import { createTestChip, createTestPki } from '../src/nfc/test-pki.js'
+import { createTestChip, createTestPki, issueTestCrl, issueTestDsc } from '../src/nfc/test-pki.js'
 import { databaseAvailable, electionInput, rejects, resetDatabase, sql, startServer, type TestServer } from './helpers.js'
 
 const available = await databaseAvailable()
@@ -143,6 +148,17 @@ describe('backend: scrutin complet pe PostgreSQL', { skip: !available }, () => {
     // cip semnat de un CSCA în care serverul nu are încredere
     const rogue = await createTestChip(await createTestPki(), mrz)
     await assert.rejects(s.api.registerNfc(election.id, { ...rogue, credentialPubkey: voters[1].publicKey }), rejects(400, /CSCA/))
+
+    // cip semnat de un Document Signer revocat în CRL-ul CSCA-ului: refuzat explicit, cu codul PA_DSC_REVOKED
+    const revokedPki = await issueTestDsc(s.pki, 77)
+    await writeFile(join(s.config.crlDirs[0], 'test-csca.crl'), await issueTestCrl(s.pki, { revoked: [77] }))
+    await s.reloadCrls()
+    const revoked = await createTestChip(revokedPki, mrz)
+    await assert.rejects(s.api.registerNfc(election.id, { ...revoked, credentialPubkey: voters[1].publicKey }), (err) => {
+      rejects(400, /Document Signer \(seria 4D\) a fost revocat/)(err)
+      assert.equal((err as ApiError).code, 'PA_DSC_REVOKED')
+      return true
+    })
 
     // SOD cu semnătura alterată
     const sod = base64ToBytes(chip.sod)
@@ -278,6 +294,24 @@ describe('backend: scrutin complet pe PostgreSQL', { skip: !available }, () => {
         2,
       ),
     )
+  })
+
+  it('exportul rezultatului (din pachetul de audit) și /health, cu versiunile, pe serverul real', async () => {
+    const b = await s.anonymous.getAuditBundle(election.id)
+    const x = buildResultExport(b)
+    assert.equal(x.result?.totalBallots, b.result!.totalBallots)
+    assert.deepEqual(x.board, { seq: b.head.seq, head: b.head.hash })
+    const votes = new Map(b.result!.counts.map((c) => [c.candidateId, c.votes]))
+    assert.deepEqual(
+      x.contests.flatMap((c) => c.options.map((o) => o.votes)),
+      b.election.candidates.map((c) => votes.get(c.id) ?? 0),
+    )
+    assert.match(resultExportCsv(x), new RegExp(`registru_hash,${b.head.hash}`))
+    const health = await s.anonymous.health()
+    assert.equal(health.ok, true)
+    assert.equal(health.protocolVersion, 2)
+    assert.equal(health.minAppVersion, '1.0.0')
+    assert.equal(health.serverVersion, VERSION)
   })
 
   it('CNP-urile nu apar nicăieri în clar în baza de date', async () => {

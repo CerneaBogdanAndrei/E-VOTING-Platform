@@ -2,6 +2,7 @@
 // serverului real, plus câteva lucruri care există doar în simulator (cheile secrete
 // ale trustees și CNP-urile de test în clar, pentru uneltele de test).
 
+import { parseActiveAuthentication } from '../active-authentication.js'
 import {
   appendAuditEntry,
   cnpFingerprint,
@@ -18,6 +19,7 @@ import {
   type AuditLogEntry,
   type CommissionMember,
   type CreateElectionInput,
+  type PendingAction,
   type Election,
   type ElectionResult,
   type Registration,
@@ -51,6 +53,8 @@ export interface ElectionState {
   audited: AuditedBallot[]
   /** Câți eligibili erau înainte de ștergerea datelor de identitate (GDPR); lipsă până atunci. */
   purgedEligible?: number
+  /** Confirmarea dublă: cererile de închidere, anulare sau ștergere a datelor. */
+  actions: PendingAction[]
   /** Doar în mock: CNP-uri eligibile în clar, pentru uneltele de test. */
   testCnps: string[]
 }
@@ -60,6 +64,15 @@ export interface PendingChallenge {
   credentialPubkey: string
   nonce: string
   expiresAt: number
+}
+
+/** Provocarea pentru Active Authentication (`requestNfcChallenge`): de unică folosință, legată de scrutin. */
+export interface PendingNfcChallenge {
+  electionId: string
+  /** base64, 8 octeți */
+  challenge: string
+  expiresAt: number
+  used: boolean
 }
 
 export interface MockSession {
@@ -76,6 +89,7 @@ export interface MockMember extends CommissionMember {
 export interface MockContext {
   store: Map<string, ElectionState>
   challenges: Map<string, PendingChallenge>
+  nfcChallenges: Map<string, PendingNfcChallenge>
   sessions: Map<string, MockSession>
   members: Map<string, MockMember>
   /** Cheia autorității de înregistrare a simulatorului (pe serverul real, REGISTRAR_SECRET_KEY). */
@@ -135,6 +149,7 @@ export function createMockContext(): MockContext {
   const store = new Map<string, ElectionState>()
   const members = new Map<string, MockMember>()
   const challenges = new Map<string, PendingChallenge>()
+  const nfcChallenges = new Map<string, PendingNfcChallenge>()
   const sessions = new Map<string, MockSession>()
   let hmacKey = randomToken() + randomToken().slice(0, 16)
   let registrar = generateCredential()
@@ -143,6 +158,7 @@ export function createMockContext(): MockContext {
   return {
     store,
     challenges,
+    nfcChallenges,
     sessions,
     members,
     get registrar() {
@@ -180,11 +196,14 @@ export function createMockContext(): MockContext {
       members.clear()
       for (const m of copy.members) members.set(m.id, m)
       challenges.clear()
+      nfcChallenges.clear()
       sessions.clear()
       store.clear()
       for (const e of copy.elections) {
         store.set(e.data.id, {
           ...e,
+          // datele salvate de o versiune mai veche a aplicației nu au politica Active Authentication
+          data: { ...e.data, activeAuthentication: e.data.activeAuthentication ?? 'if-available' },
           trusteeTokens: new Map(e.trusteeTokens),
           trusteeSecrets: new Map(e.trusteeSecrets),
           eligible: new Set(e.eligible),
@@ -234,6 +253,7 @@ export function createMockContext(): MockContext {
           closesAt: input.closesAt,
           publicKey: null,
           requireNfc: input.requireNfc === true,
+          activeAuthentication: input.activeAuthentication === undefined ? 'if-available' : parseActiveAuthentication(input.activeAuthentication),
           quorum: input.quorum === undefined ? { ...DEFAULT_QUORUM } : parseQuorum(input.quorum),
           cancellation: null,
           allowRevote: input.allowRevote === true,
@@ -268,6 +288,7 @@ export function createMockContext(): MockContext {
         audit: [],
         auditChain: [],
         audited: [],
+        actions: [],
         testCnps: [],
       }
       const tokens = state.data.trustees.map((t) => {

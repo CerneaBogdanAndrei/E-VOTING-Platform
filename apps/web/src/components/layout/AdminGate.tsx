@@ -1,13 +1,14 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Outlet } from 'react-router'
-import { ApiError, DEMO_ADMIN_TOKEN, api, server, type AdminIdentity } from '../../api'
+import { ApiError, DEMO_ADMIN_TOKEN, api, server, type AdminCheck } from '../../api'
 import { AdminContext, getAdminToken, setAdminToken } from '../../api/admin'
 import { usePageTitle } from '../../lib/usePageTitle'
 import { Icon, Loading } from '../ui'
 
 /**
- * Rutele comisiei cer un token: ADMIN_TOKEN al serverului sau token-ul unui membru (afișat o singură dată, la
- * crearea lui). Intrarea arată și funcționează la fel pe serverul real și pe cel integrat (modul demonstrativ):
+ * Rutele comisiei cer o sesiune: la intrare, ADMIN_TOKEN al serverului sau token-ul unui membru (afișat o singură
+ * dată, la crearea lui) se schimbă pe un token de sesiune (`adminLogin`), care expiră după o perioadă fără activitate;
+ * în browser rămâne doar el, în sessionStorage. Intrarea arată și funcționează la fel pe serverul real și pe cel integrat (modul demonstrativ):
  * acolo, token-ul administratorului e DEMO_ADMIN_TOKEN, deja completat, iar membrii creați în panou intră cu
  * token-ul lor. Identitatea (nume, rol) ajunge în AdminContext.
  *
@@ -18,7 +19,8 @@ import { Icon, Loading } from '../ui'
  */
 export function AdminGate({ children }: { children?: ReactNode }) {
   const [state, setState] = useState<'checking' | 'ok' | 'login' | 'error'>(() => (getAdminToken() ? 'checking' : 'login'))
-  const [identity, setIdentity] = useState<AdminIdentity>()
+  const [identity, setIdentity] = useState<AdminCheck>()
+  const [loggingIn, setLoggingIn] = useState(false)
   const [token, setToken] = useState(server.kind === 'local' ? DEMO_ADMIN_TOKEN : '')
   const [error, setError] = useState<string>()
   usePageTitle('Panoul comisiei', state !== 'ok')
@@ -46,11 +48,22 @@ export function AdminGate({ children }: { children?: ReactNode }) {
     }
   }, [state])
 
-  const submit = (ev: FormEvent) => {
+  const submit = async (ev: FormEvent) => {
     ev.preventDefault()
     setError(undefined)
-    setAdminToken(token.trim())
-    setState('checking')
+    setLoggingIn(true)
+    try {
+      // token-ul membrului pleacă o singură dată; în browser rămâne doar sesiunea
+      const session = await api.adminLogin(token.trim())
+      setAdminToken(session.token)
+      setState('checking')
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.status === 401 ? 'Token-ul nu e valid sau membrul a fost revocat.' : err instanceof Error ? err.message : String(err),
+      )
+    } finally {
+      setLoggingIn(false)
+    }
   }
 
   const retry = () => {
@@ -112,7 +125,7 @@ export function AdminGate({ children }: { children?: ReactNode }) {
             {error}
           </div>
         )}
-        <button className="btn btn-primary btn-lg login-submit" disabled={!token.trim()}>
+        <button className="btn btn-primary btn-lg login-submit" disabled={!token.trim() || loggingIn}>
           Intră
         </button>
         <p className="hint mt-s" id="login-help">

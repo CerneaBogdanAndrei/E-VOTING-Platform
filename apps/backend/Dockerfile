@@ -20,8 +20,9 @@ COPY --from=build /repo/apps/backend/dist /repo/apps/backend/dist
 COPY --from=build /repo/apps/backend/migrations /repo/apps/backend/migrations
 COPY --from=build /repo/apps/backend/certs /repo/apps/backend/certs
 COPY --from=build /repo/apps/backend/csca /repo/apps/backend/csca
+COPY --from=build /repo/apps/backend/crl /repo/apps/backend/crl
 COPY apps/backend/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN mkdir -p /pki && chown node:node /pki
+RUN mkdir -p /pki /crl && chown node:node /pki /crl
 WORKDIR /repo/apps/backend
 EXPOSE 3000
 USER node

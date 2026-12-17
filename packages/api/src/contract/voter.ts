@@ -29,14 +29,27 @@ export interface ChipEvidence {
   /** Provocarea de 8 octeți și semnătura cipului peste ea. */
   aaChallenge?: string
   aaSignature?: string
+  /**
+   * ID-ul provocării cerute serverului înaintea citirii (`requestNfcChallenge`): atunci `aaChallenge` e provocarea
+   * serverului, nu una aleasă de telefon. De unică folosință; nu se păstrează în profil.
+   */
+  aaChallengeId?: string
+}
+
+/** Provocarea serverului pentru Active Authentication: 8 octeți aleatori (base64), legați de scrutin, valabili câteva minute. */
+export interface NfcChallenge {
+  id: string
+  challenge: string
+  expiresAt: string
 }
 
 /**
  * Cum s-a arătat că datele vin de pe cipul original, nu de pe o copie:
- * `active-authentication` = semnătura cipului, verificată de server;
+ * `active-authentication-server` = cipul a semnat provocarea serverului, chiar la înscriere (verificat de server);
+ * `active-authentication` = semnătura cipului peste o provocare aleasă de telefon la citire (verificată de server);
  * `chip-authentication` = verificată de aplicație (cheia cipului din DG14, semnată de stat).
  */
-export type ChipCheck = 'active-authentication' | 'chip-authentication'
+export type ChipCheck = 'active-authentication-server' | 'active-authentication' | 'chip-authentication'
 
 export interface RegisterNfcInput {
   /** DG1 și SOD citite de pe cip, base64. Serverul face Passive Authentication. */

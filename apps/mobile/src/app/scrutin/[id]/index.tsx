@@ -15,7 +15,7 @@ import { Turnout } from '../../../components/election/Turnout'
 import { Button, Card, H1, LinkButton, Loading, Notice, Screen, StatusTag, Tag } from '../../../components/ui'
 import { timingText } from '../../../lib/election-view'
 import { friendlyError } from '../../../lib/errors'
-import { registerWithProfile, useProfile } from '../../../lib/profile'
+import { activeAuthBlocked, needsLiveChip, registerWithProfile, useProfile } from '../../../lib/profile'
 import { useSession } from '../../../lib/session'
 import { makeStyles } from '../../../lib/theme'
 import { useAsync } from '../../../lib/useAsync'
@@ -48,7 +48,7 @@ export default function ElectionScreen() {
   if (!election.data || !identity) return <Loading />
   const e = election.data
   const needsChip = e.requireNfc && !identity.chip
-  const plan = actionPlan(e, session, needsChip)
+  const plan = actionPlan(e, session, needsChip, activeAuthBlocked(e, identity))
 
   /** Înscrierea cu buletinul din profil (o cheie nouă, doar pentru acest scrutin). */
   const register = async () => {
@@ -61,6 +61,10 @@ export default function ElectionScreen() {
     if (action === 'verify') return router.push({ pathname: '/scrutin/[id]/verifica', params: { id } })
     if (action === 'chip') return router.push({ pathname: '/profil-nou/nfc', params: { upgrade: '1', from: id } })
     if (action === 'revote') return router.push({ pathname: '/scrutin/[id]/vot', params: { id } })
+    // „doar NFC”: cipul semnează provocarea serverului chiar la înscriere, pe ecranul lui
+    if ((action === 'vote' || action === 'register') && (!session.registration || !session.credential) && needsLiveChip(e, identity)) {
+      return router.push({ pathname: '/scrutin/[id]/cip', params: { id, ...(action === 'vote' ? { next: 'vote' } : {}) } })
+    }
     setBusy(action)
     try {
       if (!session.registration || !session.credential) await register()
@@ -122,6 +126,7 @@ function Facts({ election: e }: { election: Election }) {
     ...(e.candidates.some((c) => c.kind === 'blank') ? ['Vot alb permis'] : []),
     ...(e.allowRevote ? ['Poți vota din nou'] : []),
     ...(e.requireNfc ? ['Doar cu cartea electronică'] : []),
+    ...(e.requireNfc && e.activeAuthentication === 'required' ? ['Cipul confirmă înscrierea'] : []),
   ]
   return (
     <View style={styles.facts}>

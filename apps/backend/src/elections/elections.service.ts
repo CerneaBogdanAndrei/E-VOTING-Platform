@@ -14,6 +14,7 @@ import {
   parseQuorum,
   parseThreshold,
   plural,
+  type ActiveAuthenticationPolicy,
   type CandidateInput,
   type Quorum,
   type AdminIdentity,
@@ -79,6 +80,12 @@ function quorumOf(value: unknown): Quorum {
   }
 }
 
+/** Politica Active Authentication a unui scrutin „doar NFC”. */
+function aaPolicy(value: unknown): ActiveAuthenticationPolicy {
+  if (value !== 'if-available' && value !== 'required') throw bad('Politica Active Authentication e „if-available” sau „required”')
+  return value
+}
+
 /** Liniile invalide din CSV, cu valoarea mascată, ca un CNP greșit să nu ajungă în loguri. */
 function masked(invalid: { line: number; value: string }[]) {
   return invalid.slice(0, MAX_INVALID_REPORTED).map(({ line, value }) => ({ line, value: value.length > 4 ? `${value.slice(0, 2)}…${value.slice(-2)}` : '…' }))
@@ -110,6 +117,7 @@ export class ElectionsService {
     if (trustees.length < 1) throw bad('Este necesar cel puțin un trustee')
     const allowBlank = input.allowBlank === true
     const requireNfc = input.requireNfc === true
+    const activeAuthentication = input.activeAuthentication === undefined ? 'if-available' : aaPolicy(input.activeAuthentication)
     const allowRevote = input.allowRevote === true
     const quorum = input.quorum === undefined ? DEFAULT_QUORUM : quorumOf(input.quorum)
     const threshold = validated(() => parseThreshold(input.threshold, trustees.length), 'Prag invalid')
@@ -119,9 +127,21 @@ export class ElectionsService {
     const tokens = trustees.map((t, i) => ({ trusteeId: `${id}-t${i + 1}`, name: t.name, token: randomToken() }))
     await this.db.transaction(async (client) => {
       await client.query(
-        `INSERT INTO elections (id, title, opens_at, closes_at, require_nfc, quorum_numerator, quorum_denominator, allow_revote, threshold, registrar_pubkey)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-        [id, title, opensAt, closesAt, requireNfc, quorum.numerator, quorum.denominator, allowRevote, threshold, this.config.registrarPublicKey],
+        `INSERT INTO elections (id, title, opens_at, closes_at, require_nfc, quorum_numerator, quorum_denominator, allow_revote, threshold, registrar_pubkey, active_auth)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        [
+          id,
+          title,
+          opensAt,
+          closesAt,
+          requireNfc,
+          quorum.numerator,
+          quorum.denominator,
+          allowRevote,
+          threshold,
+          this.config.registrarPublicKey,
+          activeAuthentication,
+        ],
       )
       await this.insertBallot(client, id, ballot)
       for (const [i, t] of tokens.entries()) {
@@ -144,6 +164,7 @@ export class ElectionsService {
           candidates: ballot.candidates.length,
           allowBlank,
           requireNfc,
+          activeAuthentication,
           quorum,
           allowRevote,
           threshold,
@@ -185,13 +206,14 @@ export class ElectionsService {
       const closesAt = input.closesAt === undefined ? e.closes_at : isoDate(input.closesAt, 'Închiderea')
       if (closesAt <= opensAt) throw bad('Închiderea trebuie să fie după deschidere')
       const requireNfc = input.requireNfc === undefined ? null : input.requireNfc === true
+      const activeAuthentication = input.activeAuthentication === undefined ? null : aaPolicy(input.activeAuthentication)
       const quorum = input.quorum === undefined ? null : quorumOf(input.quorum)
       const allowRevote = input.allowRevote === undefined ? null : input.allowRevote === true
       await client.query(
         `UPDATE elections SET title = COALESCE($2, title), opens_at = $3, closes_at = $4, require_nfc = COALESCE($5, require_nfc),
            quorum_numerator = COALESCE($6, quorum_numerator), quorum_denominator = COALESCE($7, quorum_denominator),
-           allow_revote = COALESCE($8, allow_revote) WHERE id = $1`,
-        [id, title ?? null, opensAt, closesAt, requireNfc, quorum?.numerator ?? null, quorum?.denominator ?? null, allowRevote],
+           allow_revote = COALESCE($8, allow_revote), active_auth = COALESCE($9, active_auth) WHERE id = $1`,
+        [id, title ?? null, opensAt, closesAt, requireNfc, quorum?.numerator ?? null, quorum?.denominator ?? null, allowRevote, activeAuthentication],
       )
       const finalTitle = title ?? (await client.query<{ title: string }>('SELECT title FROM elections WHERE id = $1', [id])).rows[0].title
       if (input.candidates !== undefined || input.contests !== undefined || input.allowBlank !== undefined) {
@@ -410,7 +432,7 @@ export class ElectionsService {
    * rezultat. Nu se mai votează, nu se decriptează și nu se publică rezultat; board-ul și înregistrările rămân publice,
    * ca anularea să poată fi verificată. Motivul e obligatoriu și apare public și în jurnal. Starea nu se mai schimbă.
    */
-  async cancel(id: string, body: unknown, by: AdminIdentity): Promise<Election> {
+  async cancel(id: string, body: unknown, by: AdminIdentity, extra: Record<string, unknown> = {}): Promise<Election> {
     const reason = str(obj(body, 'anularea').reason, 'Motivul anulării', { max: 500 })
     if (reason.length < 5) throw bad('Motivul anulării trebuie explicat (cel puțin 5 caractere)')
     await this.db.transaction(async (client) => {
@@ -422,7 +444,7 @@ export class ElectionsService {
       }
       await client.query("UPDATE elections SET status = 'cancelled', cancelled_at = now(), cancel_reason = $2 WHERE id = $1", [id, reason])
       const head = await this.elections.head(id, client)
-      await this.audit.log(adminActor(by), 'election.cancel', id, { reason, from: e.status, head: head.seq ? head : null }, client)
+      await this.audit.log(adminActor(by), 'election.cancel', id, { reason, from: e.status, head: head.seq ? head : null, ...extra }, client)
     })
     return this.elections.get(id)
   }
@@ -432,13 +454,13 @@ export class ElectionsService {
    * definitiv lista de eligibili și legătura persoană–credential. Registrul și tot ce se verifică public rămân.
    * Cererea repetă ID-ul scrutinului (`confirm`), ca ștergerea să nu se poată face dintr-o greșeală de clic.
    */
-  async purge(id: string, body: unknown, by: AdminIdentity): Promise<Election> {
+  async purge(id: string, body: unknown, by: AdminIdentity, extra: Record<string, unknown> = {}): Promise<Election> {
     const confirm = obj(body, 'confirmarea').confirm
     if (confirm !== id) throw bad('Ca să confirmi ștergerea definitivă, scrie ID-ul scrutinului')
     await this.db.transaction(async (client) => {
       await this.elections.lock(client, id)
       try {
-        await purgeIdentity(client, id, { actor: adminActor(by), purgeAfterHours: this.config.purgeAfterHours })
+        await purgeIdentity(client, id, { actor: adminActor(by), purgeAfterHours: this.config.purgeAfterHours, extra })
       } catch (err) {
         if (err instanceof PurgeRefused) throw new ConflictException(err.message)
         throw err

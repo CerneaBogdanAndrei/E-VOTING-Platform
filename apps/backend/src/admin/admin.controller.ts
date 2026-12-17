@@ -1,20 +1,43 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, UseGuards } from '@nestjs/common'
-import type { AdminIdentity } from '@evoting/api'
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, UseGuards } from '@nestjs/common'
+import type { AdminCheck, AdminIdentity, AdminSession } from '@evoting/api'
 import { Sensitive } from '../common/throttle.js'
-import { Admin, AdminGuard, CommissionGuard } from './admin.guard.js'
+import { obj } from '../common/validate.js'
+import { CONFIG, type AppConfig } from '../config.js'
+import { Admin, AdminGuard, AdminSessionHash, CommissionGuard } from './admin.guard.js'
 import { MembersService } from './members.service.js'
 
-/** Rutele comisiei care nu țin de un scrutin anume: cine sunt și membrii. */
+/** Rutele comisiei care nu țin de un scrutin anume: intrarea și ieșirea, cine sunt și membrii. */
 @Controller('admin')
 export class AdminController {
-  constructor(private readonly members: MembersService) {}
+  constructor(
+    private readonly members: MembersService,
+    private readonly guard: AdminGuard,
+    @Inject(CONFIG) private readonly config: AppConfig,
+  ) {}
 
-  /** Panoul comisiei verifică token-ul înainte să afișeze acțiunile; încercările greșite sunt limitate. */
-  @Get('check')
+  /** Intrarea: token-ul membrului (sau ADMIN_TOKEN) pentru o sesiune; încercările greșite sunt limitate. */
+  @Post('login')
+  @HttpCode(200)
   @Sensitive()
+  async login(@Body() body: unknown): Promise<AdminSession> {
+    const token = obj(body, 'intrarea').token
+    const admin = await this.guard.identify(typeof token === 'string' ? token : null)
+    return this.members.openSession(admin)
+  }
+
+  /** Ieșirea: sesiunea curentă nu mai e acceptată. */
+  @Post('logout')
+  @HttpCode(204)
   @UseGuards(AdminGuard)
-  check(@Admin() admin: AdminIdentity): AdminIdentity {
-    return admin
+  async logout(@AdminSessionHash() hash: string, @Admin() admin: AdminIdentity) {
+    await this.members.closeSession(hash, admin)
+  }
+
+  /** Panoul comisiei verifică sesiunea înainte să afișeze acțiunile; află și dacă serverul cere confirmarea dublă. */
+  @Get('check')
+  @UseGuards(AdminGuard)
+  async check(@Admin() admin: AdminIdentity, @AdminSessionHash() hash: string): Promise<AdminCheck> {
+    return { ...admin, dualControl: this.config.dualControl, sessionExpiresAt: await this.members.sessionExpiry(hash) }
   }
 
   @Get('members')

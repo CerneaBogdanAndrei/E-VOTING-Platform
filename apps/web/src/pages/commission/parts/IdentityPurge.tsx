@@ -8,7 +8,7 @@ import { formatFullDateTime, plural } from '../../../lib/format'
  * de timp rămân, deci verificarea publică dă același rezultat. Confirmarea e dublă: ID-ul scrutinului scris de mână
  * și bifa „înțeleg că e definitiv”.
  */
-export function IdentityPurge({ election, onPurged }: { election: Election; onPurged: () => void }) {
+export function IdentityPurge({ election, dualControl, onPurged }: { election: Election; dualControl: boolean; onPurged: () => void }) {
   const [typed, setTyped] = useState('')
   const [understood, setUnderstood] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -37,8 +37,13 @@ export function IdentityPurge({ election, onPurged }: { election: Election; onPu
     setBusy(true)
     setError(undefined)
     try {
-      await api.purgeIdentityData(election.id, typed.trim())
-      setDone('Datele personale au fost șterse. Verificarea publică trece în continuare.')
+      if (dualControl) {
+        await api.requestAction(election.id, { action: 'purge', confirm: typed.trim() })
+        setDone('Cererea de ștergere a fost trimisă. Datele se șterg când o aprobă alt membru al comisiei.')
+      } else {
+        await api.purgeIdentityData(election.id, typed.trim())
+        setDone('Datele personale au fost șterse. Verificarea publică trece în continuare.')
+      }
       onPurged()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -73,10 +78,15 @@ export function IdentityPurge({ election, onPurged }: { election: Election; onPu
           </label>
           <div className="row gap-s mt-s">
             <button type="button" className="btn btn-danger" disabled={busy || !understood || typed.trim() !== election.id} onClick={purge}>
-              Șterge definitiv datele personale
+              {dualControl ? 'Cere ștergerea definitivă a datelor personale' : 'Șterge definitiv datele personale'}
             </button>
           </div>
         </>
+      )}
+      {done && (
+        <div className="alert alert-ok mt-s" role="status">
+          {done}
+        </div>
       )}
       {error && (
         <div role="alert" className="alert alert-bad mt-s">

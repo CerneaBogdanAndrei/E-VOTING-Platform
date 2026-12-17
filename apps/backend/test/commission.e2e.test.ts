@@ -22,7 +22,12 @@ describe('backend: comisia', { skip: !available }, () => {
   })
 
   it('membrii comisiei: token propriu, rol observator doar cu citire, revocare', async () => {
-    assert.deepEqual(await s.api.checkAdmin(), { id: 'root', name: 'Administrator', role: 'comisie' })
+    const me = await s.api.checkAdmin()
+    assert.deepEqual(
+      { id: me.id, name: me.name, role: me.role, dualControl: me.dualControl },
+      { id: 'root', name: 'Administrator', role: 'comisie', dualControl: false },
+    )
+    assert.ok(Date.parse(me.sessionExpiresAt!) > Date.now())
     await assert.rejects(s.anonymous.checkAdmin(), rejects(401))
 
     const member = await s.api.createMember({ name: 'Maria Pop', role: 'comisie' })

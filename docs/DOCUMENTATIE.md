@@ -107,8 +107,8 @@ Tehnologiile, conform planului:
 npm install                 # instalează toate pachetele monorepo-ului (fără aplicația mobilă)
 npm run build               # construiește pachetele, backend-ul, CLI-urile și site-ul
 npm run lint && npm run format:check
-npm test                    # 84 + 61 de teste unitare, 81 pentru server (57 end-to-end pe PostgreSQL), 30 pentru site (Vitest)
-(cd apps/mobile && npm ci && npm test)  # 23 pentru aplicația mobilă (jest-expo)
+npm test                    # 84 + 66 de teste unitare, 97 pentru server (66 end-to-end pe PostgreSQL), 31 pentru site (Vitest)
+(cd apps/mobile && npm ci && npm test)  # 24 pentru aplicația mobilă (jest-expo)
 ```
 
 Testele end-to-end folosesc baza `postgres://evoting:evoting@localhost:5432/evoting_test`, sau variabila `TEST_DATABASE_URL`. Dacă baza nu e disponibilă, sunt sărite cu un mesaj. Testele **golesc** baza la fiecare rulare. Cel mai simplu, cu Docker:
@@ -497,13 +497,13 @@ Fiecare eroare are un loc exact: „buletinul #42”, „trustee-ul t2, candidat
 
 ## 7. Backend-ul: tabele, rute, reguli
 
-### 7.1 Cele cincisprezece tabele (`apps/backend/migrations/`)
+### 7.1 Cele optsprezece tabele (`apps/backend/migrations/`)
 
-Migrările `006`–`010` (3 dec.) adaugă cvorumul și anularea, tabela `contests`, revotul, pragul t-din-n și autoritatea de înregistrare. Migrarea `001_init.sql` creează primele nouă tabele și trigger-ul append-only, `002_rls.sql` pornește Row Level Security, `003_settings_members_challenges.sql` adaugă coloana `candidates.kind` și tabelele `commission_members` și `auth_challenges`, `004_require_nfc.sql` adaugă setarea „doar NFC”, iar `005_append_only.sql` oprește `TRUNCATE` pe board și face append-only și decriptările parțiale și rezultatul. Migrările se aplică automat la pornire, o singură dată fiecare (`schema_migrations`, cu un lock de tranzacție, deci merg și prin pooler-ul Supabase). Toată schema, într-un singur script de lipit în SQL Editor-ul Supabase, e `apps/backend/sql/schema.sql` (generat cu `npm run sql -w @evoting/backend`; un test verifică să fie identic cu migrările).
+Migrările `006`–`010` (3 dec.) adaugă cvorumul și anularea, tabela `contests`, revotul, pragul t-din-n și autoritatea de înregistrare; `011`–`016` limitarea de rată și protocolul 2 (jurnalul cu lanț, marca de timp, buletinele auditate, ștergerea datelor de identitate); `017` sesiunile comisiei și confirmarea dublă; `018` politica Active Authentication și provocările pentru cip. Migrarea `001_init.sql` creează primele nouă tabele și trigger-ul append-only, `002_rls.sql` pornește Row Level Security, `003_settings_members_challenges.sql` adaugă coloana `candidates.kind` și tabelele `commission_members` și `auth_challenges`, `004_require_nfc.sql` adaugă setarea „doar NFC”, iar `005_append_only.sql` oprește `TRUNCATE` pe board și face append-only și decriptările parțiale și rezultatul. Migrările se aplică automat la pornire, o singură dată fiecare (`schema_migrations`, cu un lock de tranzacție, deci merg și prin pooler-ul Supabase). Toată schema, într-un singur script de lipit în SQL Editor-ul Supabase, e `apps/backend/sql/schema.sql` (generat cu `npm run sql -w @evoting/backend`; un test verifică să fie identic cu migrările).
 
 | Tabelă | Conținut | Observații |
 | --- | --- | --- |
-| `elections` | titlu, stare, interval, cheia publică Y, `require_nfc`, cvorumul, `allow_revote`, `threshold`, `registrar_pubkey`, anularea, agregatul | stări: draft → open → closed → tallied, plus `cancelled` (finală, trigger) |
+| `elections` | titlu, stare, interval, cheia publică Y, `require_nfc`, `active_auth` (politica Active Authentication), cvorumul, `allow_revote`, `threshold`, `registrar_pubkey`, anularea, agregatul, `protocol_version`, ștergerea datelor de identitate | stări: draft → open → closed → tallied, plus `cancelled` (finală, trigger) |
 | `contests` | titlul și poziția scrutinelor de pe buletin | unul singur la un scrutin obișnuit |
 | `candidates` | nume, descriere, poziție, `kind` (`candidate` sau `blank`), `contest` | poziția = indicele în vectorul de vot; votul alb e ultimul în fiecare scrutin |
 | `trustees` | nume, hash-ul token-ului, angajamentul cheii (protocolul 2), Yᵢ, dovada Schnorr; la t-din-n angajamentele, părțile criptate, confirmarea, Y′ⱼ | niciodată xᵢ sau o parte în clar |
@@ -515,6 +515,9 @@ Migrările `006`–`010` (3 dec.) adaugă cvorumul și anularea, tabela `contest
 | `audit_log` | actor, acțiune, payload, oră, lanțul de hash-uri (`seq`, `prev_hash`, `entry_hash`) | acțiunile comisiei (cu numele membrului), ale trustees și ale serverului; append-only, cu lanțul calculat de un trigger (migrarea 013) |
 | `commission_members` | nume, rol (`comisie` / `observator`), hash-ul token-ului, data revocării | token-ul în clar se arată o singură dată |
 | `auth_challenges` | credentialul, nonce-ul, expirarea | provocările de autentificare, consumate la prima folosire |
+| `commission_sessions` | SHA-256 al token-ului de sesiune, membrul, rolul, expirarea, închiderea | sesiunile panoului: 30 de minute fără activitate (`ADMIN_SESSION_MINUTES`), cel mult 12 ore (migrarea 017) |
+| `pending_actions` | scrutinul, acțiunea (`close`, `cancel`, `purge`), motivul, cine a cerut, cine a hotărât, starea, expirarea | confirmarea dublă: cine aprobă nu poate fi cel care a cerut (`CHECK`); o cerere în așteptare pe acțiune (migrarea 017) |
+| `nfc_challenges` | scrutinul, nonce-ul de 8 octeți, expirarea, folosirea | provocările pentru Active Authentication: de unică folosință, 5 minute, fără date despre persoană (migrarea 018) |
 | `board_timestamps` | marca de timp RFC 3161 a registrului de la închidere | definitivă odată primită (migrarea 014) |
 | `audited_ballots` | buletinele auditate (Benaloh), după codul scurt | fără credential și fără identitate (migrarea 015) |
 | `rate_limits` | cheia (SHA-256 al rutei și al IP-ului), numărul de cereri, fereastra, blocarea | limitarea strictă de rată, comună instanțelor (migrarea 011, 15 dec.) |
@@ -527,19 +530,21 @@ Migrările `006`–`010` (3 dec.) adaugă cvorumul și anularea, tabela `contest
 | GET | `/elections/:id/board`, `/board/page?page=&size=`, `/board/:hash`, `/board/credential/:cheie`, `/board-head` | oricine | – |
 | GET | `/elections/:id/registrations`, `/tally`, `/result`, `/audit-bundle`, `/audit-bundle/stream` (NDJSON; cu jurnalul și marca de timp) | oricine | – |
 | GET | `/elections/:id/audited-ballots/:cod` (buletinul auditat, Benaloh) | oricine | – |
-| POST | `/elections` (cu `candidates` sau `contests`, `allowBlank`, `requireNfc`, `quorum`, `allowRevote`, `threshold`) | comisia | rolul `comisie` |
+| POST | `/elections` (cu `candidates` sau `contests`, `allowBlank`, `requireNfc`, `activeAuthentication`, `quorum`, `allowRevote`, `threshold`) | comisia | rolul `comisie` |
 | PATCH, DELETE | `/elections/:id` (doar în `draft`) | comisia | rolul `comisie` |
-| POST | `/elections/:id/eligible` (text/csv), `/eligible/remove` (text/csv), `/electronic-voters` (text/csv, doar după închidere), `/open`, `/close`, `/cancel`, `/purge` (GDPR, după perioada de contestații, cu `{ confirm }`) | comisia | rolul `comisie` |
+| POST | `/elections/:id/eligible` (text/csv), `/eligible/remove` (text/csv), `/electronic-voters` (text/csv, doar după închidere), `/open`, `/close`, `/cancel`, `/purge` (GDPR, după perioada de contestații, cu `{ confirm }`; `/close`, `/cancel` și `/purge` dau 409 cu confirmarea dublă pornită) | comisia | rolul `comisie` |
+| GET, POST | `/elections/:id/actions` (cererile confirmării duble; cererea `{ action, reason?, confirm? }`), `/actions/:actionId/approve`, `/actions/:actionId/reject` | comisia | citirea: orice rol; restul: rolul `comisie`, iar aprobarea doar alt membru decât cel care a cerut |
 | GET | `/elections/:id/audit-log`, `/admin/members` | comisia | orice rol (și observatorii) |
-| GET | `/admin/check` | comisia | orice rol, limită strictă |
+| POST | `/admin/login` (token-ul membrului sau `ADMIN_TOKEN` → sesiunea `cs_…`), `/admin/logout` | comisia | intrarea cu limită strictă; ieșirea cu sesiunea |
+| GET | `/admin/check` (identitatea, `dualControl`, expirarea sesiunii) | comisia | orice rol (sesiunea) |
 | POST, DELETE | `/admin/members`, `/admin/members/:id` | comisia | rolul `comisie` (creare cu limită strictă) |
 | POST | `/elections/:id/trustees/commit` (angajamentul, protocolul 2), `/trustees`, `/trustees/dealing`, `/trustees/confirm` (t-din-n) | CLI trustee sau panoul (modul rapid) | token trustee, limită strictă |
 | POST | `/elections/:id/tally/partial` | CLI trustee | token trustee, limită strictă |
-| POST | `/elections/:id/register/ocr`, `/register/nfc` | aplicația (la autoritatea de înregistrare, dacă rulează separat) | limită strictă |
+| POST | `/elections/:id/register/ocr`, `/register/nfc`, `/register/nfc/challenge` (provocarea pentru Active Authentication) | aplicația (la autoritatea de înregistrare, dacă rulează separat) | limită strictă |
 | POST | `/auth/challenge`, `/auth/verify` | aplicația | limită strictă |
 | POST | `/elections/:id/ballots` | aplicația | sesiune semnată |
 | POST | `/elections/:id/audited-ballots` (buletinul auditat, doar cu votul deschis) | aplicația | limită strictă |
-| GET | `/health` (verifică și baza; 503 dacă nu răspunde) | monitorizare | – |
+| GET | `/health` (verifică și baza; 503 dacă nu răspunde; versiunile: `protocolVersion`, `minAppVersion`, `serverVersion`) | monitorizare, aplicația | – |
 
 Limitarea de rată:
 
@@ -582,13 +587,15 @@ Răspunsurile au antetele de securitate puse de `helmet` (HSTS, `nosniff`, `X-Fr
 | Un trustee trimite o decriptare falsă | dovadă Chaum-Pedersen per Dᵢⱼ | e2e, `trustee.test.ts` |
 | Furtul bazei expune CNP-uri | HMAC cu cheie în afara bazei | e2e „CNP-urile nu apar”, demonstrația 1 |
 | Buletin fals (MRZ printat) | nivel „optic” marcat separat; NFC cu Passive Authentication | e2e NFC (DG1 modificat, CSCA străin, semnătură alterată) |
-| Cip clonat | Active Authentication (DG15, semnătura cipului verificată de server) și Chip Authentication (DG14, făcută de telefon) | implementat pe 15 dec. (`nfc/chip-auth.ts`, modulul NFC); de confirmat ce oferă CEI-ul real; certificatele CSCA ale României sunt incluse (`apps/backend/csca/`) |
+| Cip clonat | Active Authentication (DG15, semnătura cipului verificată de server; la scrutinele „doar NFC”, peste provocarea serverului, de unică folosință) și Chip Authentication (DG14, făcută de telefon) | `nfc/chip-auth.ts`, modulul NFC, `active-auth.e2e`; de confirmat ce oferă CEI-ul real; certificatele CSCA ale României sunt incluse (`apps/backend/csca/`) |
+| Document Signer compromis (revocat de stat) | CRL-ul emitentului în Passive Authentication (`PA_DSC_REVOKED`); `npm run crl` | `crl.test.ts`, `election-flow.e2e` |
 | Reutilizarea unei dovezi sau a unui buletin | Fiat-Shamir legat de scrutin și credential, semnătura credentialului | `ballot.test.ts`, e2e |
 | Brute force pe autentificare | limitare de rată, comparații în timp constant | e2e „limitarea de rată”, demonstrația 4 |
 | Aplicație compromisă criptează alt vot | provocarea Benaloh | `ballot.test.ts`, ecranul de audit |
 | Ballot stuffing de către server | autoritatea de înregistrare separată semnează fiecare credential; urna refuză credentialele nesemnate, verificatorul le prinde | `advanced.e2e` („inserat direct în bază”), `contests.test.ts` |
 | Buletin strecurat după închidere sau antedatat | serverul refuză votul în afara intervalului și închide singur la `closesAt`; verificatorul cere ore crescătoare și în interval | `interval.e2e`, `verifier.test.ts` („timpii primirii”) |
 | Acțiuni anonime în comisie, observator care modifică | membri cu token propriu și rol, numele în jurnal, revocare | `commission.e2e` |
+| Un singur membru (sau un token furat) închide, anulează sau șterge datele | sesiuni cu expirare; confirmarea dublă (alt membru aprobă) | `commission-security.e2e` |
 | Trafic interceptat | HTTPS prin Caddy, HSTS (`helmet`) | Compose verificat cap-coadă |
 | Fișierul de cheie al unui trustee furat | criptat cu parolă (scrypt + AES-256-GCM), opțional | `cli.e2e` |
 | Înlocuirea credentialului altcuiva prin re-înregistrare | doar înainte de vot, nu sub nivelul de încredere existent, vizibilă în jurnal; la nivelul optic, riscul rămâne pentru cine are datele MRZ ale persoanei | `election-flow.e2e`; acoperire **parțială** |
@@ -629,11 +636,11 @@ Rezultate obținute la rulare:
 | Suită | Teste | Ce acoperă |
 | --- | --- | --- |
 | `packages/crypto` | 84 | `protocol-v2` (8: codificarea cu lungimi, pseudonimul, angajamentele cheilor, jurnalul cu lanț, marca de timp în verificator), `encoding`, `elgamal`, `ballot` (15, și semnăturile stricte, cheile cu componentă de ordin mic), `trustee`, `verifier` (19, și buletinul vechi pus din nou la revot), `parallel` (10, și `checkBallot`), `dkg` (7: părți, contestații, oricare t din n, Lagrange), `contests` (9: scrutine multiple, revot, autoritatea de înregistrare) |
-| `packages/api` | 61 | `keyfile` (5: fișierul de cheie v3 cu AAD, ceremonia automată), `timestamp` (5: RFC 3161, un răspuns real FreeTSA), `audited-ballot` (2), `privacy` (2), `format` (și amprenta de culoare), `mock` (19: și cine a votat electronic, cvorumul, anularea, scrutinele multiple, revotul, t-din-n, autoritatea, datele păstrate între porniri, înscrierea deschisă, votul numărat la cerere), `chip` (4: rezultatul Chip Authentication și Active Authentication), `benchmark` (3), `cnp` (5), `mrz`, `dg1` |
-| `apps/backend` | 81 | Fără bază (24): `pg-options` (7, și certificatul Supabase), `chip-auth` (4: Active Authentication, ECDSA și RSA ISO 9796-2), `config` (5: setările obligatorii în producție, PKI-ul de test refuzat în producție), `schema-sql`, `health`, `backup` (2), `master-list` (2). Pe PostgreSQL real (57): fluxul complet, marca de timp RFC 3161 și jurnalul append-only, buletinele auditate, pseudonimul și ștergerea datelor de identitate, intervalul, comisia (și cvorumul, anularea, cine a votat electronic), baza „ca în producție”, limitarea de rată (și contoarele comune instanțelor), CLI-urile (și t-din-n), `advanced` (6: scrutine multiple, revot, t-din-n cu contestație, autoritatea de înregistrare, roluri separate, fire și flux NDJSON) |
+| `packages/api` | 66 | `result-export` (3: JSON, CSV, `/health` integrat), `chip` (5: și provocarea pentru Active Authentication, DG15 lipsă), `keyfile` (5: fișierul de cheie v3 cu AAD, ceremonia automată), `timestamp` (5: RFC 3161, un răspuns real FreeTSA), `audited-ballot` (2), `privacy` (2), `format` (și amprenta de culoare), `mock` (19: și cine a votat electronic, cvorumul, anularea, scrutinele multiple, revotul, t-din-n, autoritatea, datele păstrate între porniri, înscrierea deschisă, votul numărat la cerere), `chip` (4: rezultatul Chip Authentication și Active Authentication), `benchmark` (3), `cnp` (5), `mrz`, `dg1` |
+| `apps/backend` | 97 | Fără bază (31): `crl` (6: CRL-urile în Passive Authentication, descărcarea cu cache), `health` (3: și versiunile), `pg-options` (7, și certificatul Supabase), `chip-auth` (4: Active Authentication, ECDSA și RSA ISO 9796-2), `config` (5: setările obligatorii în producție, PKI-ul de test refuzat în producție), `schema-sql`, `health`, `backup` (2), `master-list` (2). Pe PostgreSQL real (66): sesiunile comisiei și confirmarea dublă (3), Active Authentication cu provocarea serverului (5), fluxul complet (18, și DSC-ul revocat, exportul, `/health`), marca de timp RFC 3161 și jurnalul append-only, buletinele auditate, pseudonimul și ștergerea datelor de identitate, intervalul, comisia (și cvorumul, anularea, cine a votat electronic), baza „ca în producție”, limitarea de rată (și contoarele comune instanțelor), CLI-urile (și t-din-n), `advanced` (6: scrutine multiple, revot, t-din-n cu contestație, autoritatea de înregistrare, roluri separate, fire și flux NDJSON) |
 
-| `apps/web` | 30 | Vitest + jsdom + Testing Library: `security-headers` (3: antetele de securitate, aceleași în nginx și Caddy, pagina fără scripturi scrise în ea), `public` (12, și auditul după cod, și pagina de start pe etape, tab-urile WAI-ARIA în adresă, urna sigilată, ștampila „VERIFICAT”, verdictul pe un scrutin încă deschis), `commission` (13, și intrarea în panou, formularul cu scrutine multiple, revot și prag, modificarea care le păstrează, anularea, membrii cu revocarea confirmată) |
-| `apps/mobile` | 23 | jest-expo + React Native Testing Library: acțiunea următoare după stare, profilul din buletin și înscrierea dintr-o atingere, adresa serverului, gruparea scrutinelor, erorile pe înțeles, scrutinele multiple, ștampila pe buletin, aspectul (zi și noapte), verificarea alegerii, „Ce primește serverul” și „Ai votat!”, participarea cu cvorumul, rezultatul, `useAsync`, amintirile |
+| `apps/web` | 31 | Vitest + jsdom + Testing Library: `security-headers` (3: antetele de securitate, aceleași în nginx și Caddy, pagina fără scripturi scrise în ea), `public` (12, și auditul după cod, și pagina de start pe etape, tab-urile WAI-ARIA în adresă, urna sigilată, ștampila „VERIFICAT”, verdictul pe un scrutin încă deschis), `commission` (13, și intrarea în panou, formularul cu scrutine multiple, revot și prag, modificarea care le păstrează, anularea, membrii cu revocarea confirmată) |
+| `apps/mobile` | 24 | jest-expo + React Native Testing Library: acțiunea următoare după stare, profilul din buletin și înscrierea dintr-o atingere, adresa serverului, gruparea scrutinelor, erorile pe înțeles, scrutinele multiple, ștampila pe buletin, aspectul (zi și noapte), verificarea alegerii, „Ce primește serverul” și „Ai votat!”, participarea cu cvorumul, rezultatul, `useAsync`, amintirile |
 
 Pe lângă acestea, verificări manuale:
 
@@ -690,7 +697,7 @@ Spus deschis, ce **nu** a putut fi verificat sau implementat aici:
 1. **Modulele native Kotlin (NFC și OCR) nu au fost compilate** în acest mediu, pentru că nu există Android SDK.
    - Verificat: semnăturile API-ului JMRTD 0.8.9 (cu `javap` pe jar-ul oficial) și detectarea modulelor de autolinking-ul Expo.
    - Rămâne de făcut: `npx expo run:android` pe un calculator cu Android Studio și un test cu o CEI reală.
-2. **Protecția anti-clonare** (15 dec.): Active Authentication e verificată de server, Chip Authentication o face telefonul (serverul notează rezultatul și verifică DG14 în SOD). Ce protocoale oferă CEI-ul se confirmă la prima citire cu APK-ul nou.
+2. **Protecția anti-clonare** (15 dec., 17 dec.): Active Authentication e verificată de server (la scrutinele „doar NFC”, peste provocarea serverului, chiar la înscriere), Chip Authentication o face telefonul (serverul notează rezultatul și verifică DG14 în SOD). Ce protocoale oferă CEI-ul se confirmă la prima citire cu APK-ul nou.
 3. **Certificatele CSCA ale României** sunt incluse din 3 dec. (`apps/backend/csca/`, luate din lista publică BSI, cu semnătura verificată); lista trebuie reîmprospătată când apare un CSCA nou.
 4. **Pozițiile CNP-ului în MRZ** urmează structura cunoscută a buletinului vechi; pentru CEI sunt o presupunere. Parserul acceptă doar CNP-uri valide și consistente cu data nașterii, dar trebuie confirmat pe documente reale.
 5. **Motorul OCR** e ML Kit (alternativa din plan), nu Tesseract.

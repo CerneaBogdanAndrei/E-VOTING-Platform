@@ -6,6 +6,8 @@
 //   node scripts/version.mjs check [--tag vX.Y.Z]   la fel; cu --tag, cere ca tag-ul să fie chiar versiunea
 //   node scripts/version.mjs set X.Y.Z        schimbă versiunea peste tot (apoi CHANGELOG.md și un commit)
 //
+// Pe lângă fișierele JSON, constanta VERSION din packages/api/src/version.ts (serverul integrat o raportează la /health).
+//
 // La aplicația Android, versionCode se calculează din versiune (apps/mobile/scripts/version-code.js).
 
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -43,6 +45,9 @@ function places() {
   return list
 }
 
+/** Fișierele sursă (nu JSON) cu versiunea, ca o constantă. */
+const TEXT_PLACES = [{ file: 'packages/api/src/version.ts', pattern: /(export const VERSION = ')([^']*)(')/ }]
+
 function check(tag) {
   const expected = rootPkg.version
   const wrong = []
@@ -50,13 +55,17 @@ function check(tag) {
     const actual = p.get(read(p.file))
     if (actual !== expected) wrong.push(`${p.file} (${p.what}): ${actual}`)
   }
+  for (const t of TEXT_PLACES) {
+    const actual = readFileSync(join(root, t.file), 'utf8').match(t.pattern)?.[2]
+    if (actual !== expected) wrong.push(`${t.file} (VERSION): ${actual ?? 'lipsă'}`)
+  }
   if (!SEMVER.test(expected)) wrong.push(`package.json: „${expected}” nu e de forma MAJOR.MINOR.PATCH`)
   if (tag !== undefined && tag !== `v${expected}`) wrong.push(`tag-ul „${tag}” nu corespunde versiunii v${expected}`)
   if (wrong.length) {
     console.error(`Versiunea proiectului e ${expected}, dar diferă în:\n  ${wrong.join('\n  ')}\nRepară cu: node scripts/version.mjs set ${expected}`)
     process.exit(1)
   }
-  console.log(`Versiunea ${expected} (Android versionCode ${versionCode(expected)}), aceeași în ${places().length} locuri.`)
+  console.log(`Versiunea ${expected} (Android versionCode ${versionCode(expected)}), aceeași în ${places().length + TEXT_PLACES.length} locuri.`)
 }
 
 function set(version) {
@@ -78,7 +87,12 @@ function set(version) {
       writeFileSync(join(root, file), text.replace(/("version":\s*")[^"]*(")/, `$1${version}$2`))
     } else write(file, data)
   }
-  console.log(`Versiunea e acum ${version} în ${byFile.size} fișiere. Adaugă intrarea în CHANGELOG.md, apoi commit și tag-ul v${version}.`)
+  for (const t of TEXT_PLACES) {
+    const text = readFileSync(join(root, t.file), 'utf8')
+    if (!t.pattern.test(text)) throw new Error(`${t.file}: constanta VERSION lipsește`)
+    writeFileSync(join(root, t.file), text.replace(t.pattern, `$1${version}$3`))
+  }
+  console.log(`Versiunea e acum ${version} în ${byFile.size + TEXT_PLACES.length} fișiere. Adaugă intrarea în CHANGELOG.md, apoi commit și tag-ul v${version}.`)
 }
 
 const { positionals, values } = parseArgs({ allowPositionals: true, options: { tag: { type: 'string' } } })

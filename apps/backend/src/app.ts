@@ -7,8 +7,8 @@ import type { AppConfig } from './config.js'
 import { migrate } from './db/migrate.js'
 import { sslWarning } from './db/pg-options.js'
 
-/** Rutele autorității de înregistrare; restul le servește urna. */
-export const REGISTRATION_ROUTE = /^\/elections\/[^/]+\/register\/(ocr|nfc)\/?$/
+/** Rutele autorității de înregistrare (și provocarea pentru Active Authentication); restul le servește urna. */
+export const REGISTRATION_ROUTE = /^\/elections\/[^/]+\/register\/(ocr|nfc|nfc\/challenge)\/?$/
 
 export async function createApp(config: AppConfig, { logger = true }: { logger?: boolean } = {}): Promise<NestExpressApplication> {
   const log = logger ? (m: string) => console.log(m) : () => undefined

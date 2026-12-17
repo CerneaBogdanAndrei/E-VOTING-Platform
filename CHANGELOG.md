@@ -4,12 +4,16 @@ Toate schimbările importante ale proiectului, pe versiuni. Formatul urmează [K
 
 ## [Unreleased]
 
-Pregătirea versiunii 1.0.0: prima versiune stabilă, după dezvoltarea din 16 noiembrie – 15 decembrie 2026 (descrisă în `docs/GHID-COMPLET.md`, Partea 9).
+Pregătirea versiunii 1.0.0: prima versiune stabilă, după dezvoltarea din 16 noiembrie – 17 decembrie 2026 (descrisă în `docs/GHID-COMPLET.md`, Partea 9).
 
 ### Securitate
 
 - APK-ul release se semnează doar cu cheia proprie a proiectului, din mediu (`apps/mobile/plugins/with-release-signing.js`). Înainte se semna cu `debug.keystore` din șablonul Expo, aceeași cheie pentru toate proiectele React Native, deci oricine ar fi putut face un APK „actualizare” cu acces la datele aplicației. Fără cheie, build-ul release se oprește cu o eroare explicită. Cheia se generează cu `node scripts/generate-release-keystore.mjs`.
 - Site-ul trimite antetele de securitate, din nginx și din Caddy: Content-Security-Policy strictă (doar scripturi și stiluri de pe același server, `frame-ancestors 'none'`), X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, Cross-Origin-Opener-Policy și HSTS. Scriptul temei, singurul scris direct în pagină, e acum un fișier (`public/tema.js`).
+- Panoul comisiei lucrează cu sesiuni: token-ul membrului (sau `ADMIN_TOKEN`) se dă doar la intrare (`POST /admin/login`), iar sesiunea, păstrată pe server doar ca SHA-256, expiră după 30 de minute fără activitate (`ADMIN_SESSION_MINUTES`) și oricum după 12 ore, se închide la ieșire și la revocarea membrului.
+- Confirmarea dublă: închiderea votului, anularea scrutinului și ștergerea datelor de identitate le cere un membru și le aprobă alt membru (`/elections/:id/actions`); cererile expiră după 30 de minute și apar în jurnal cu numele amândurora. Pornită implicit (`DUAL_CONTROL`), nu se poate opri în producție.
+- Passive Authentication verifică listele de revocare (CRL) ale CSCA-urilor: un Document Signer sau un CSCA revocat e respins explicit (`PA_DSC_REVOKED`, `PA_CSCA_REVOKED`). `npm run crl -w @evoting/backend` descarcă CRL-urile din punctele de distribuție ale certificatelor, cu cache; `CRL_REQUIRED=true` refuză cipurile fără CRL valabil.
+- Active Authentication cu provocarea serverului (constatarea A8): la scrutinele „doar NFC”, cipul semnează la înscriere 8 octeți dați de server (`POST /elections/:id/register/nfc/challenge`, de unică folosință, 5 minute), nu o provocare aleasă de telefon la crearea profilului. Politica per scrutin: „Dacă e disponibilă” (implicit) sau „Obligatorie”, care refuză documentele fără DG15.
 - Docker Compose e configurat ca în producție: doar Caddy are porturi publice (urna, autoritatea de înregistrare și site-ul se văd numai în rețeaua internă), iar PKI-ul de test e oprit. În producție, serverul refuză să pornească dacă i se cere PKI-ul de test sau dacă găsește CSCA-ul de test în `CSCA_DIR`, fără `ALLOW_TEST_PKI=true` pus explicit. Pentru dezvoltare și demo: `docker-compose.dev.yml`.
 
 ### Criptografie și verificabilitate (protocolul 2)
@@ -31,6 +35,12 @@ Pregătirea versiunii 1.0.0: prima versiune stabilă, după dezvoltarea din 16 n
 
 - Amprenta CNP e un pseudonim diferit la fiecare scrutin: aceeași persoană nu mai poate fi urmărită de la un scrutin la altul.
 - Ștergerea datelor de identitate după perioada de contestații (`PURGE_AFTER_HOURS`, implicit 72 de ore): din panou (confirmare dublă) sau cu `npm run purge -w @evoting/backend`. Registrul, rezultatul, jurnalul și marca de timp rămân verificabile; baza refuză orice amprentă pusă înapoi.
+
+### Comisia și aplicația
+
+- „Export rezultate” în panou, după numărare: CSV și JSON, cu metadatele scrutinului, voturile și procentele, hash-ul registrului și marca de timp.
+- `/health` întoarce versiunea protocolului, versiunea minimă a aplicației (`MIN_APP_VERSION`) și versiunea serverului.
+- Aplicația: ecranul „Confirmă cu cipul” pentru înscrierea la scrutinele „doar NFC”; CAN-ul păstrat criptat în profil; DG15 lipsă afișat în „Detalii tehnice despre cip”; mesaje pe înțeles pentru documentul revocat și pentru erorile provocării.
 
 ### Lansare
 

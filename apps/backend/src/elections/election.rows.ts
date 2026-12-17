@@ -1,6 +1,15 @@
 // Rândurile din PostgreSQL și transformarea lor în obiectele din contractul API.
 
-import type { BoardEntry, Candidate, CandidateKind, ElectionResult, ElectionStatus, PublicRegistration, TallyInfo } from '@evoting/api'
+import type {
+  ActiveAuthenticationPolicy,
+  BoardEntry,
+  Candidate,
+  CandidateKind,
+  ElectionResult,
+  ElectionStatus,
+  PublicRegistration,
+  TallyInfo,
+} from '@evoting/api'
 import type { AuditChainEntry, PartialDecryption } from '@evoting/crypto'
 
 export interface ElectionRow {
@@ -11,6 +20,7 @@ export interface ElectionRow {
   closes_at: Date
   public_key: string | null
   require_nfc: boolean
+  active_auth: ActiveAuthenticationPolicy
   quorum_numerator: number
   quorum_denominator: number
   cancelled_at: Date | null
@@ -96,7 +106,7 @@ export interface ResultRow {
 
 /** Scrutinul cu statisticile lui, calculate în aceeași interogare. */
 export const ELECTION_SELECT = `
-  SELECT e.id, e.title, e.status, e.opens_at, e.closes_at, e.public_key, e.require_nfc, e.aggregate,
+  SELECT e.id, e.title, e.status, e.opens_at, e.closes_at, e.public_key, e.require_nfc, e.active_auth, e.aggregate,
     e.quorum_numerator, e.quorum_denominator, e.cancelled_at, e.cancel_reason, e.allow_revote, e.threshold, e.registrar_pubkey, e.protocol_version, e.purged_at,
     (SELECT published_at FROM results r WHERE r.election_id = e.id) AS published_at,
     -- după ștergerea datelor de identitate, numărul eligibililor de dinainte (participarea și cvorumul rămân)

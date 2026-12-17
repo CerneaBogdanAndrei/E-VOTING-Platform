@@ -39,7 +39,7 @@ Bibliotecile de bază, `@noble/curves` și `@noble/hashes`, nu au fost reauditat
 | A5 | Datele din fișierul de cheie al trustee-ului nu sunt legate de criptare (AAD) | scăzută | **reparată** (16 dec., fișierul de cheie v3) |
 | A6 | Aritmetica cu BigInt nu e în timp constant | informativă | documentată |
 | A7 | Un buletin cu r = 0 își arată singur votul | informativă | documentată |
-| A8 | Active Authentication: provocarea o alege telefonul, nu serverul | informativă | documentată |
+| A8 | Active Authentication: provocarea o alege telefonul, nu serverul | informativă | reparată în 1.0 (provocarea serverului la scrutinele „doar NFC”) |
 
 ### A1. Buletinul vechi pus din nou în registru (medie, reparată)
 
@@ -110,6 +110,7 @@ Scrutinele create înainte (protocolul 1) se verifică în continuare după regu
 Protecția anti-clonare adăugată pe 15 decembrie are două limite asumate (ANALIZA.md, punctul 18):
 
 - **Active Authentication:** semnătura cipului e verificată de server, dar provocarea de 8 octeți o alege telefonul la citire, nu serverul la înscriere. Dovedește că datele au fost citite de pe cipul original, nu că acel cip e prezent la fiecare înscriere.
+  - **Reparată în versiunea 1.0 (17 decembrie):** la scrutinele „doar NFC”, provocarea o dă serverul chiar înaintea înscrierii (`POST /elections/:id/register/nfc/challenge`): 8 octeți aleatori, legați de scrutin, de unică folosință, valabili 5 minute (tabela `nfc_challenges`, migrarea 018). Cipul o semnează la citire, iar serverul verifică semnătura cu cheia din DG15, al cărui hash e semnat de stat în SOD; o semnătură veche nu mai poate fi refolosită. Condiția: cipul să aibă DG15. Politica per scrutin decide ce se întâmplă cu documentele fără DG15: acceptate („Dacă e disponibilă”, implicit) sau refuzate („Obligatorie”). Codul: `apps/backend/src/registration/registration.service.ts`, `nfc/chip-auth.ts`; testele: `apps/backend/test/active-auth.e2e.test.ts`.
 - **Chip Authentication:** e nerepudiabilă prin construcție, deci serverul nu o poate reface. Primește rezultatul de la aplicație și verifică doar că DG14 (cheia cipului) e semnat de stat.
 
 O variantă complet verificabilă de server ar fi un server care joacă rolul terminalului, cu telefonul doar ca releu, ca la cartea de identitate germană (eID-Server).

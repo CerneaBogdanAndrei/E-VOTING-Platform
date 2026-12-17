@@ -4,7 +4,18 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common'
 import { CONFIG, type AppConfig } from '../config.js'
 import { purgeAvailableAt } from './purge.js'
-import type { AuditBundleResponse, BoardEntry, BoardHead, BoardPage, Contest, Election, ElectionResult, PublicRegistration, TallyInfo } from '@evoting/api'
+import type {
+  ActiveAuthenticationPolicy,
+  AuditBundleResponse,
+  BoardEntry,
+  BoardHead,
+  BoardPage,
+  Contest,
+  Election,
+  ElectionResult,
+  PublicRegistration,
+  TallyInfo,
+} from '@evoting/api'
 import { genesisHash, normalizeTrackingCode, type ElectionParams } from '@evoting/crypto'
 import { Database, type Queryable } from '../db/database.service.js'
 import { readTimestamp } from '../timestamps/timestamps.service.js'
@@ -39,6 +50,7 @@ export interface LockedElection {
   closes_at: Date
   public_key: string | null
   require_nfc: boolean
+  active_auth: ActiveAuthenticationPolicy
   allow_revote: boolean
   threshold: number | null
   registrar_pubkey: string | null
@@ -111,6 +123,7 @@ export class ElectionsRepository {
       closesAt: r.closes_at.toISOString(),
       publicKey: r.public_key,
       requireNfc: r.require_nfc,
+      activeAuthentication: r.active_auth,
       quorum: { numerator: r.quorum_numerator, denominator: r.quorum_denominator },
       cancellation: r.cancelled_at && r.cancel_reason ? { at: r.cancelled_at.toISOString(), reason: r.cancel_reason } : null,
       allowRevote: r.allow_revote,
@@ -162,7 +175,7 @@ export class ElectionsRepository {
    */
   async lock(client: Queryable, id: string, mode: 'update' | 'share' = 'update'): Promise<LockedElection> {
     const { rows } = await client.query<LockedElection>(
-      `SELECT status, opens_at, closes_at, public_key, require_nfc, allow_revote, threshold, registrar_pubkey, protocol_version, purged_at, aggregate
+      `SELECT status, opens_at, closes_at, public_key, require_nfc, active_auth, allow_revote, threshold, registrar_pubkey, protocol_version, purged_at, aggregate
        FROM elections WHERE id = $1 FOR ${mode === 'share' ? 'SHARE' : 'UPDATE'}`,
       [id],
     )

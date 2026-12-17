@@ -1,9 +1,10 @@
 // Implementarea ApiClient peste starea din memorie: fiecare metodă corespunde
 // unei rute a serverului real și aplică aceleași reguli (mock/rules.ts).
 
+import { PROTOCOL_VERSION, VERSION } from '../version.js'
 import { authMessage, genesisHash, normalizeTrackingCode, verifySignature } from '@evoting/crypto'
 import { ApiError, type ApiClient, type CommissionMember } from '../contract/index.js'
-import { base64ToBytes, mrzFromDg1 } from '../identity/dg1.js'
+import { base64ToBytes, bytesToBase64, mrzFromDg1 } from '../identity/dg1.js'
 import { parseMrz } from '../identity/mrz.js'
 import { newAuditCode, normalizeAuditCode, parseAuditedBallot } from '../audited-ballot.js'
 import { contestSizes } from '../contests.js'
@@ -12,7 +13,6 @@ import { clone, randomToken } from './random.js'
 import {
   cancelElection,
   cast,
-  close,
   confirmShares,
   deleteElection,
   enrollOnRegistration,
@@ -20,6 +20,10 @@ import {
   removeCsv,
   electronicVotersCsv,
   purgeIdentity,
+  closeByCommission,
+  requestAction,
+  approveAction,
+  rejectAction,
   openElection,
   register,
   submitDealing,
@@ -43,15 +47,29 @@ export interface MockClientOptions {
    * administratorului (DEMO_ADMIN_TOKEN) sau al unui membru nerevocat, altfel 401. Fără el, intrarea e liberă.
    */
   getAdminToken?: () => string | null
+  /**
+   * Confirmarea dublă (doi membri diferiți) pentru închidere, anulare și ștergerea datelor. Pe serverul real e pornită;
+   * în demonstrație, implicit oprită, ca o singură persoană să poată arăta tot fluxul.
+   */
+  dualControl?: boolean
 }
 
-export function createMockClient(ctx: MockContext, run: Run, { openEnrollment = false, getAdminToken }: MockClientOptions = {}): ApiClient {
+export function createMockClient(
+  ctx: MockContext,
+  run: Run,
+  { openEnrollment = false, getAdminToken, dualControl = false }: MockClientOptions = {},
+): ApiClient {
   /** Cine e autentificat, ca /admin/check pe serverul real. */
   const adminFor = (token: string | null) => {
     if (token === DEMO_ADMIN_TOKEN) return { ...ROOT_ADMIN }
     const member = [...ctx.members.values()].find((m) => !m.revokedAt && m.token === token)
     if (member) return { id: member.id, name: member.name, role: member.role }
     throw new ApiError(401, 'Token de comisie lipsă sau greșit')
+  }
+  /** Cine face cererea: identitatea token-ului trimis de site, sau administratorul (fără verificarea token-urilor). */
+  const me = () => (getAdminToken ? adminFor(getAdminToken()) : { ...ROOT_ADMIN })
+  const direct = () => {
+    if (dualControl) throw new ApiError(409, 'Acțiunea cere confirmarea unui al doilea membru al comisiei: cere-o din panou, iar alt membru o aprobă')
   }
   const registerCnp = (id: string, cnp: string, credentialPubkey: string, method: 'ocr' | 'nfc') => {
     const s = ctx.get(id)
@@ -67,6 +85,8 @@ export function createMockClient(ctx: MockContext, run: Run, { openEnrollment = 
   const publicMember = ({ token: _t, ...m }: CommissionMember & { token: string }) => m
 
   return {
+    // serverul integrat face parte din aplicație: aceeași versiune, același protocol, nicio versiune minimă peste ea
+    health: () => run(() => ({ ok: true, database: true, latencyMs: 0, protocolVersion: PROTOCOL_VERSION, minAppVersion: VERSION, serverVersion: VERSION })),
     // ───────────── public ─────────────
     listElections: () => run(() => [...ctx.store.values()].map(ctx.snapshot)),
     getElection: (id) => run(() => ctx.snapshot(ctx.get(id))),
@@ -159,27 +179,40 @@ export function createMockClient(ctx: MockContext, run: Run, { openEnrollment = 
       }),
     closeElection: (id) =>
       run(() => {
+        direct()
         const s = ctx.get(id)
-        if (s.data.status !== 'open') throw new ApiError(409, 'Scrutinul nu este deschis')
-        close(s)
-        ctx.log(s, 'comisie', 'election.close', { ballots: s.board.length })
+        closeByCommission(ctx, s)
         return ctx.snapshot(s)
       }),
     cancelElection: (id, reason) =>
       run(() => {
+        direct()
         const s = ctx.get(id)
         cancelElection(ctx, s, reason)
         return ctx.snapshot(s)
       }),
     purgeIdentityData: (id, confirm) =>
       run(() => {
+        direct()
         const s = ctx.get(id)
         if (confirm !== id) throw new ApiError(400, 'Ca să confirmi ștergerea definitivă, scrie ID-ul scrutinului')
         purgeIdentity(ctx, s)
         return ctx.snapshot(s)
       }),
+    listActions: (id) => run(() => clone(ctx.get(id).actions)),
+    requestAction: (id, input) => run(() => clone(requestAction(ctx, ctx.get(id), input, me()))),
+    approveAction: (id, actionId) =>
+      run(() => {
+        const s = ctx.get(id)
+        approveAction(ctx, s, actionId, me())
+        return ctx.snapshot(s)
+      }),
+    rejectAction: (id, actionId) => run(() => clone(rejectAction(ctx, ctx.get(id), actionId, me()))),
     getAuditLog: (id) => run(() => clone(ctx.get(id).audit)),
-    checkAdmin: () => run(() => (getAdminToken ? adminFor(getAdminToken()) : { ...ROOT_ADMIN })),
+    // serverul integrat nu emite sesiuni separate: token-ul verificat e chiar „sesiunea” (demonstrație, un singur browser)
+    adminLogin: (token) => run(() => ({ token, expiresAt: new Date(Date.now() + 12 * 3600_000).toISOString(), admin: adminFor(token) })),
+    adminLogout: () => run(() => undefined),
+    checkAdmin: () => run(() => ({ ...me(), dualControl, sessionExpiresAt: null })),
     listMembers: () => run(() => [...ctx.members.values()].map(publicMember)),
     createMember: (input) =>
       run(() => {
@@ -245,9 +278,44 @@ export function createMockClient(ctx: MockContext, run: Run, { openEnrollment = 
 
     // ───────────── alegătorul ─────────────
     registerOcr: (id, input) => run(() => registerCnp(id, input.cnp, input.credentialPubkey, 'ocr')),
+    requestNfcChallenge: (id) =>
+      run(() => {
+        const s = ctx.get(id)
+        if (s.data.status !== 'draft' && s.data.status !== 'open') throw new ApiError(409, 'Înregistrarea s-a închis pentru acest scrutin')
+        const challengeId = `nfc-${randomToken().slice(0, 24)}`
+        const challenge = bytesToBase64(crypto.getRandomValues(new Uint8Array(8)))
+        const expiresAt = Date.now() + 300_000
+        ctx.nfcChallenges.set(challengeId, { electionId: id, challenge, expiresAt, used: false })
+        return { id: challengeId, challenge, expiresAt: new Date(expiresAt).toISOString() }
+      }),
     registerNfc: (id, input) =>
       run(() => {
         // Passive Authentication nu se face în simulator: SOD-ul se verifică doar pe serverul real.
+        const s = ctx.get(id)
+        const chip = input.chip
+        if (chip?.aaChallengeId) {
+          // provocarea serverului: de unică folosință, pentru acest scrutin, înainte să expire
+          const c = ctx.nfcChallenges.get(chip.aaChallengeId)
+          const reason =
+            !c || c.electionId !== id ? 'nu există la acest scrutin' : c.used ? 'a fost deja folosită' : c.expiresAt <= Date.now() ? 'a expirat' : null
+          if (reason || !c) throw new ApiError(400, `Provocarea pentru Active Authentication ${reason}. Citește din nou cipul.`, 'AA_CHALLENGE_INVALID')
+          c.used = true
+          if (chip.aaChallenge && chip.aaChallenge !== c.challenge)
+            throw new ApiError(400, 'Cipul a semnat altă provocare decât cea dată de server', 'AA_CHALLENGE_INVALID')
+          if (!chip.dg15 || !chip.aaSignature) throw new ApiError(400, 'Lipsesc DG15 sau semnătura cipului peste provocarea serverului', 'AA_INVALID')
+        } else if (s.data.requireNfc) {
+          // ca pe serverul real; aici grupurile de date vin din ce a citit telefonul (SOD-ul nu se verifică)
+          if (chip?.dataGroups?.includes(15)) {
+            throw new ApiError(
+              400,
+              'Documentul are Active Authentication (DG15): la acest scrutin, cipul trebuie să semneze provocarea serverului chiar la înscriere. Citește din nou cipul din aplicație.',
+              'AA_CHALLENGE_REQUIRED',
+            )
+          }
+          if (s.data.activeAuthentication === 'required') {
+            throw new ApiError(400, 'Scrutinul cere Active Authentication, dar documentul nu o are (DG15 lipsește din SOD)', 'AA_UNSUPPORTED')
+          }
+        }
         let mrz
         try {
           mrz = parseMrz(mrzFromDg1(base64ToBytes(input.dg1)))

@@ -2,8 +2,9 @@
 // implementează identic, deci ecranele nu știu cu care vorbesc.
 
 import type { Ballot, BoardEntry, DkgComplaint, DkgDealing, PartialDecryption, TrusteePublicKey } from '@evoting/crypto'
-import type { AdminIdentity, CommissionMember, CreateMemberInput, CreatedMember } from './admin.js'
+import type { AdminCheck, AdminSession, CommissionMember, CreateMemberInput, CreatedMember, PendingAction, RequestActionInput } from './admin.js'
 import type { AuditedBallot, AuditedBallotInput } from '../audited-ballot.js'
+import type { HealthInfo } from './system.js'
 import type { AuditBundleResponse, AuditLogEntry, BoardHead, BoardPage, ElectionResult, TallyInfo } from './board.js'
 import type {
   CreateElectionInput,
@@ -14,9 +15,11 @@ import type {
   EligibleRemoveResult,
   UpdateElectionInput,
 } from './election.js'
-import type { AuthChallenge, AuthSession, BallotReceipt, PublicRegistration, RegisterNfcInput, RegisterOcrInput, Registration } from './voter.js'
+import type { AuthChallenge, AuthSession, BallotReceipt, NfcChallenge, PublicRegistration, RegisterNfcInput, RegisterOcrInput, Registration } from './voter.js'
 
 export interface ApiClient {
+  /** Starea serverului și versiunile lui (protocolul, versiunea minimă a aplicației, versiunea serverului). */
+  health(): Promise<HealthInfo>
   // public
   listElections(): Promise<Election[]>
   getElection(id: string): Promise<Election>
@@ -62,8 +65,20 @@ export interface ApiClient {
    */
   purgeIdentityData(id: string, confirm: string): Promise<Election>
   getAuditLog(id: string): Promise<AuditLogEntry[]>
-  /** Cine e autentificat; 401 dacă token-ul e greșit. */
-  checkAdmin(): Promise<AdminIdentity>
+  /** Confirmarea dublă: cererile de închidere, anulare sau ștergere a datelor ale unui scrutin (cele noi primele). */
+  listActions(id: string): Promise<PendingAction[]>
+  /** Un membru cere o acțiune ireversibilă; alt membru o aprobă sau o respinge. Doar rolul `comisie`. */
+  requestAction(id: string, input: RequestActionInput): Promise<PendingAction>
+  /** Al doilea membru (altă identitate decât cel care a cerut) aprobă: acțiunea se execută. */
+  approveAction(id: string, actionId: string): Promise<Election>
+  /** Al doilea membru respinge, sau cel care a cerut își retrage cererea. */
+  rejectAction(id: string, actionId: string): Promise<PendingAction>
+  /** Intrarea în panou: token-ul membrului (sau ADMIN_TOKEN) pentru o sesiune cu expirare; 401 dacă e greșit. */
+  adminLogin(token: string): Promise<AdminSession>
+  /** Ieșirea: sesiunea curentă nu mai e acceptată. */
+  adminLogout(): Promise<void>
+  /** Cine e autentificat (și dacă serverul cere confirmarea dublă); 401 dacă sesiunea e greșită sau a expirat. */
+  checkAdmin(): Promise<AdminCheck>
   listMembers(): Promise<CommissionMember[]>
   createMember(input: CreateMemberInput): Promise<CreatedMember>
   revokeMember(id: string): Promise<void>
@@ -81,6 +96,11 @@ export interface ApiClient {
   // alegătorul
   registerOcr(id: string, input: RegisterOcrInput): Promise<Registration>
   registerNfc(id: string, input: RegisterNfcInput): Promise<Registration>
+  /**
+   * Provocarea pentru Active Authentication, cerută chiar înaintea citirii cipului: cipul o semnează, iar semnătura
+   * (cu `chip.aaChallengeId`) se trimite la `registerNfc`. Doar la scrutinele în configurare sau cu votul deschis.
+   */
+  requestNfcChallenge(id: string): Promise<NfcChallenge>
   authChallenge(id: string, credentialPubkey: string): Promise<AuthChallenge>
   authVerify(challengeId: string, signature: string): Promise<AuthSession>
   castBallot(id: string, ballot: Ballot, sessionToken: string): Promise<BallotReceipt>

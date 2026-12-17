@@ -77,6 +77,13 @@ export interface ElectionStats {
   voters: number
 }
 
+/**
+ * Active Authentication la scrutinele „doar NFC”: cipul semnează, cu cheia lui secretă, provocarea de 8 octeți dată de
+ * server chiar înaintea înscrierii, deci o copie a datelor (sau o semnătură veche, înregistrată) nu trece.
+ * `if-available`: cerută doar documentelor care o au (DG15 în SOD); `required`: documentele fără DG15 sunt refuzate.
+ */
+export type ActiveAuthenticationPolicy = 'if-available' | 'required'
+
 export interface Election {
   id: string
   title: string
@@ -88,6 +95,8 @@ export interface Election {
   publicKey: string | null
   /** Înregistrarea se face doar cu cartea electronică (NFC, verificare criptografică); scanarea optică e refuzată. */
   requireNfc: boolean
+  /** La scrutinele „doar NFC”: când cere serverul semnătura cipului peste provocarea lui (Active Authentication). */
+  activeAuthentication: ActiveAuthenticationPolicy
   quorum: Quorum
   /** Doar pentru scrutinele anulate. */
   cancellation: Cancellation | null
@@ -126,6 +135,8 @@ export interface CreateElectionInput {
   allowBlank?: boolean
   /** Doar înregistrarea prin NFC (cartea electronică); OCR-ul e refuzat. Implicit, ambele. */
   requireNfc?: boolean
+  /** La scrutinele „doar NFC”: politica Active Authentication (implicit `if-available`). */
+  activeAuthentication?: ActiveAuthenticationPolicy
   /** Implicit o treime + 1. */
   quorum?: Quorum
   /** „Ultimul vot contează”. Implicit nu: primul vot e definitiv. */
@@ -136,7 +147,10 @@ export interface CreateElectionInput {
 
 /** Ce se poate schimba cât timp scrutinul e în configurare (trustees și pragul nu: au token-uri deja emise). */
 export type UpdateElectionInput = Partial<
-  Pick<CreateElectionInput, 'title' | 'opensAt' | 'closesAt' | 'candidates' | 'contests' | 'allowBlank' | 'requireNfc' | 'quorum' | 'allowRevote'>
+  Pick<
+    CreateElectionInput,
+    'title' | 'opensAt' | 'closesAt' | 'candidates' | 'contests' | 'allowBlank' | 'requireNfc' | 'activeAuthentication' | 'quorum' | 'allowRevote'
+  >
 >
 
 /** Token-ul unui trustee se afișează o singură dată, la crearea scrutinului; serverul păstrează doar hash-ul lui. */
