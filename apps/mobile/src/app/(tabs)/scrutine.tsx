@@ -8,6 +8,7 @@ import { api, server, type Election } from '../../api'
 import { ElectionList, VoteNowCard } from '../../components/election/ElectionCard'
 import { Button, Loading, Notice, Screen } from '../../components/ui'
 import { groupElections } from '../../lib/election-view'
+import { useFinalChecks } from '../../lib/final-checks'
 import { plural } from '../../lib/format'
 import { firstName, useProfile } from '../../lib/profile'
 import { useAllSessions } from '../../lib/session'
@@ -19,6 +20,12 @@ export default function ElectionsScreen() {
   const { colors } = useTheme()
   const { identity } = useProfile()
   const { data, error, loading, reload } = useAsync(() => api.listElections(), [])
+  const finalChecks = useFinalChecks()
+  // la tragerea listei în jos: scrutinele din nou și verificarea finală a voturilor de la scrutinele numărate
+  const refresh = () => {
+    reload()
+    void finalChecks.run()
+  }
   const sessions = useAllSessions()
 
   // la întoarcerea pe ecran (după vot), lista se reîncarcă
@@ -34,7 +41,7 @@ export default function ElectionsScreen() {
   const name = identity ? firstName(identity) : ''
 
   return (
-    <Screen refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={reload} tintColor={colors.accent} />}>
+    <Screen refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={refresh} tintColor={colors.accent} />}>
       <View style={{ gap: 4 }}>
         <Text style={styles.hello}>{name ? `Bună, ${name}` : 'Bună'}</Text>
         {data && (
