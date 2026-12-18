@@ -17,3 +17,7 @@ dist-test/
 # listele de revocare descărcate cu `npm run crl` (se actualizează des; vezi apps/backend/crl/README.md)
 apps/backend/crl/*.crl
 apps/backend/crl/*.tmp
+
+# verificatorul în Python (tools/verifier-python)
+__pycache__/
+*.pyc

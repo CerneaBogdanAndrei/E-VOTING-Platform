@@ -1,6 +1,6 @@
 # tools/: programele în linia de comandă
 
-Toate se construiesc cu `npm run build` de la rădăcină și se rulează cu `npx` sau direct cu `node tools/<nume>/dist/cli.js`.
+Cele în Node se construiesc cu `npm run build` de la rădăcină și se rulează cu `npx` sau direct cu `node tools/<nume>/dist/cli.js`; verificatorul independent din `verifier-python/` se rulează cu Python.
 
 ## `trustee/` – `evoting-trustee`
 
@@ -29,6 +29,15 @@ npx evoting-verify audit-ballot --election <ID> --file audit.json
 ```
 
 `src/commands/verify.ts` (descarcă pachetul de audit în flux, NDJSON) și `src/commands/audit-ballot.ts` (și cu mai multe alegeri pe buletin).
+
+## `verifier-python/` – verificatorul independent
+
+Al doilea verificator, scris în Python doar după [`docs/SPECIFICATIE.md`](../docs/SPECIFICATIE.md), fără cod comun cu cel de mai sus (biblioteca standard, plus `cryptography` și `asn1crypto` pentru marca de timp). Aceleași opt pași, aceleași coduri de ieșire (0 trece, 1 pică, 2 date nevalide). Detalii în [`verifier-python/README.md`](verifier-python/README.md).
+
+```bash
+pip install -r tools/verifier-python/requirements.txt
+cd tools/verifier-python && python -m evoting_verify --bundle arhiva.json [--tsa-ca radacina.pem] [--json]
+```
 
 ## `simulator/` – `evoting-simulate`
 
