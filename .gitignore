@@ -11,8 +11,9 @@ dist-test/
 .idea/
 .vscode/*
 
-# cheile secrete ale trustees (generate de CLI)
+# cheile secrete ale trustees: fișierele CLI-ului și pachetul ceremoniei automate din panou (toate cheile, criptate)
 *.trustee-key.json
+*-chei-trustees.json
 
 # listele de revocare descărcate cu `npm run crl` (se actualizează des; vezi apps/backend/crl/README.md)
 apps/backend/crl/*.crl
