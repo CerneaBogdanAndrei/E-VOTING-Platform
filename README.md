@@ -51,7 +51,7 @@ scripts/            versiunea (version.mjs), CHANGELOG-ul, licențele terților,
 ```bash
 npm install && npm run build
 npm run lint && npm run format:check
-npm test                                   # 85 + 71 de teste unitare, 99 pentru server (68 end-to-end pe PostgreSQL), 33 pentru site
+npm test                                   # 86 + 71 de teste unitare, 99 pentru server (68 end-to-end pe PostgreSQL), 34 pentru site
 
 npm run dev -w @evoting/web                # site-ul, cu serverul integrat: http://localhost:5173
 cd apps/mobile && npm ci && npm test             # aplicația mobilă: 33 de teste (pe telefon, APK-ul de mai jos)

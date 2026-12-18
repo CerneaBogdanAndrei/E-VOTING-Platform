@@ -31,7 +31,7 @@ Prima versiune stabilă, după dezvoltarea din 16 noiembrie – 18 decembrie 202
 ### Specificația și verificatorul independent
 
 - `docs/SPECIFICATIE.md`: specificația completă a protocolului (versiunea 2), de sine stătătoare: codificările, hash-urile, fiecare dovadă cu domeniul și contextul ei, registrul, DKG-ul t-din-n, numărarea, jurnalul, marca de timp, pachetul de audit și regulile exacte ale celor opt pași ai verificatorului.
-- `docs/test-vectors.json`, generat determinist din implementarea reală de `scripts/test-vectors.mjs` (cu `--check` în CI): primitivele (cu vectorii din RFC 9496 și RFC 8032), dovezile, DKG, fișierul de cheie, două mărci de timp, două scrutine complete și 28 de variante modificate, cu rezultatul așteptat al fiecărui pas.
+- `docs/test-vectors.json`, generat determinist din implementarea reală de `scripts/test-vectors.mjs` (cu `--check` în CI): primitivele (cu vectorii din RFC 9496 și RFC 8032), dovezile, DKG, fișierul de cheie, două mărci de timp, două scrutine complete și 30 de variante modificate, cu rezultatul așteptat al fiecărui pas.
 - `tools/verifier-python/`: un al doilea verificator, în Python, scris doar după specificație (ristretto255 și Ed25519 de la zero; `cryptography` și `asn1crypto` doar pentru marca de timp), cu raport lizibil sau JSON, coduri de ieșire 0/1/2 și auditul Benaloh. Dă aceleași rezultate ca verificatorul în TypeScript pe toți vectorii; în CI verifică și un scrutin complet desfășurat pe serverul real și pe PostgreSQL.
 - Reparate, găsite de verificatorul în Python: certificatele autorității de timp de test aveau numele codificat ne-DER; funcția care pregătea octeții pentru WebCrypto nu copia corect un `Buffer` din Node. Specificația cere explicit acceptarea formei BER a conținutului mărcii de timp.
 
@@ -39,6 +39,9 @@ Prima versiune stabilă, după dezvoltarea din 16 noiembrie – 18 decembrie 202
 
 - `RATE_LIMIT=off` oprește acum și limita strictă a rutelor sensibile (în @nestjs/throttler, opțiunea unei trepte o înlocuia pe cea globală), deci simulatorul și măsurătorile nu se mai opresc cu 429.
 - Marca de timp: ora semnată de autoritate poate fi cu cel mult 5 minute înaintea ultimului buletin marcat (diferența dintre ceasul serverului și cel al autorității, rotunjirea la secundă). Înainte, un server cinstit cu ceasul puțin înainte, care închidea votul imediat după ultimul buletin, pica verificarea.
+- Un scrutin în configurare nu mai apare ca „verificarea a picat” doar pentru că trustees nu și-au trimis încă cheile (pasul cheilor e „sărit”); o cheie trimisă cu dovada greșită pică în continuare.
+- Raportul verificatorului acordă numeralele („40 de semnături valide”, „1 buletin înlocuit”), în ambele verificatoare, pe site și în CLI.
+- Căutarea după codul de urmărire spune, la revot, că buletinul găsit a fost înlocuit de un vot ulterior al aceluiași alegător; procesul-verbal are marca de timp și data ștergerii datelor personale.
 - Autoritatea de timp de test emite certificate DER, iar octeții pentru WebCrypto se copiază corect și dintr-un `Buffer` din Node (găsite de verificatorul în Python).
 
 ### Trustees
