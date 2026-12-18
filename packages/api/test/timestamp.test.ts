@@ -41,6 +41,8 @@ describe('marca de timp RFC 3161', () => {
     const check = await verifyTimestampToken(bytesToBase64(token), FREETSA_STATEMENT)
     assert.equal(check.ok, true, check.problems.join('; '))
     assert.match(check.details[0], /freetsa\.org/)
+    // aceeași declarație dată ca Buffer din Node (acolo slice() nu copiază): același rezultat
+    assert.equal((await verifyTimestampToken(bytesToBase64(token), Buffer.from('evoting-test-imprint'))).ok, true)
     // altă amprentă (alt registru): pică
     const other = await verifyTimestampToken(bytesToBase64(token), new TextEncoder().encode('alt registru'))
     assert.equal(other.ok, false)

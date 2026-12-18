@@ -3,11 +3,14 @@
 
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { mkdtemp, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import pg from 'pg'
 import { ApiError, createHttpClient, type ApiClient, type CreateElectionInput } from '@evoting/api'
+import { createTestTsa, type TestTsa } from '@evoting/api/timestamp/test-tsa'
 import { credentialPublicKey } from '@evoting/crypto'
 import { createApp } from '../src/app.js'
 import type { AppConfig } from '../src/config.js'
@@ -140,3 +143,25 @@ export const electionInput = (over: Partial<CreateElectionInput> = {}): CreateEl
   trustees: [{ name: 'Comisia' }, { name: 'Observatori' }],
   ...over,
 })
+
+/** Autoritatea de test pe un port local; `down` o face să răspundă cu 503 (indisponibilă). */
+export async function startTestTsa(): Promise<{ tsa: TestTsa; url: string; server: Server; setDown(down: boolean): void }> {
+  const tsa = await createTestTsa()
+  let down = false
+  const server = createServer((req, res) => {
+    const chunks: Buffer[] = []
+    req.on('data', (c: Buffer) => chunks.push(c))
+    req.on('end', () => {
+      if (down) {
+        res.writeHead(503).end()
+        return
+      }
+      tsa
+        .respond(new Uint8Array(Buffer.concat(chunks)))
+        .then((body) => res.writeHead(200, { 'Content-Type': 'application/timestamp-reply' }).end(Buffer.from(body)))
+        .catch(() => res.writeHead(400).end())
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  return { tsa, server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/tsr`, setDown: (d) => (down = d) }
+}

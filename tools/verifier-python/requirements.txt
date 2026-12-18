@@ -1,0 +1,3 @@
+# doar pentru marca de timp RFC 3161 (CMS și certificate X.509); restul verificatorului folosește biblioteca standard
+cryptography>=42
+asn1crypto>=1.5

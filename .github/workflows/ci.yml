@@ -24,12 +24,20 @@ jobs:
           --health-retries 10
     env:
       TEST_DATABASE_URL: postgres://evoting:evoting@localhost:5432/evoting_test
+      # testul e2e al verificatorului în Python (apps/backend/test/python-verifier.e2e.test.ts) e obligatoriu aici
+      PYTHON: python
+      REQUIRE_PYTHON_VERIFIER: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # verificatorul independent: biblioteca standard, plus cryptography și asn1crypto pentru marca de timp RFC 3161
+      - run: pip install -r tools/verifier-python/requirements.txt
       - run: npm ci
       # aceeași versiune în toate package.json-urile și în aplicație; CHANGELOG.md în formatul așteptat
       - run: node scripts/version.mjs check
@@ -37,6 +45,9 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
+      # vectorii de test (docs/test-vectors.json) corespund implementării; verificatorul în Python trece pe toți
+      - run: node scripts/test-vectors.mjs --check
+      - run: python -m unittest discover -s tools/verifier-python/tests -v
       - run: npm run build
 
   mobile:

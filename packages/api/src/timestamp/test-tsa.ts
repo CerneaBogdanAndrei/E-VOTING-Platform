@@ -26,16 +26,22 @@ export interface TestTsa {
 }
 
 const subtle = () => globalThis.crypto.subtle
-const buffer = (b: Uint8Array) => b.slice().buffer as ArrayBuffer
+// o copie proprie: la un Buffer din Node, `slice()` nu copiază, iar `.buffer` ar fi tot bazinul de memorie partajat
+const buffer = (b: Uint8Array) => Uint8Array.from(b).buffer as ArrayBuffer
 
+/**
+ * Numele unui certificat, câte un atribut în fiecare RDN (ca la autoritățile reale). Construit direct din DER: pkijs pune
+ * altfel toate atributele într-un singur SET, neordonat, pe care un parser strict (de exemplu `cryptography` din Python,
+ * în verificatorul independent) îl refuză, pentru că nu e DER.
+ */
 function name(cn: string) {
-  return new pkijs.RelativeDistinguishedNames({
-    typesAndValues: [
-      new pkijs.AttributeTypeAndValue({ type: '2.5.4.6', value: new asn1js.PrintableString({ value: 'RO' }) }),
-      new pkijs.AttributeTypeAndValue({ type: '2.5.4.10', value: new asn1js.Utf8String({ value: 'Autoritate de timp (TEST)' }) }),
-      new pkijs.AttributeTypeAndValue({ type: '2.5.4.3', value: new asn1js.Utf8String({ value: cn }) }),
-    ],
-  })
+  const attributes = [
+    new pkijs.AttributeTypeAndValue({ type: '2.5.4.6', value: new asn1js.PrintableString({ value: 'RO' }) }),
+    new pkijs.AttributeTypeAndValue({ type: '2.5.4.10', value: new asn1js.Utf8String({ value: 'Autoritate de timp (TEST)' }) }),
+    new pkijs.AttributeTypeAndValue({ type: '2.5.4.3', value: new asn1js.Utf8String({ value: cn }) }),
+  ]
+  const der = new asn1js.Sequence({ value: attributes.map((a) => new asn1js.Set({ value: [a.toSchema()] })) }).toBER(false)
+  return new pkijs.RelativeDistinguishedNames({ schema: asn1js.fromBER(der).result })
 }
 
 async function certificate(opts: { subject: string; issuer: string; publicKey: CryptoKey; signingKey: CryptoKey; serial: number; ca: boolean }) {

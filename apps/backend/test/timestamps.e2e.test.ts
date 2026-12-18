@@ -3,38 +3,13 @@
 // calculat de baza de date, și buletinele auditate (Benaloh) verificate după cod pe alt dispozitiv.
 
 import assert from 'node:assert/strict'
-import { createServer, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { after, before, describe, it } from 'node:test'
 import { electionParams, generateCnp, prepareBallot, submitAllTrusteeKeys, submitBallot, type ApiClient } from '@evoting/api'
 import { createTimestampVerifier } from '@evoting/api/timestamp'
-import { createTestTsa, type TestTsa } from '@evoting/api/timestamp/test-tsa'
 import { auditBallot, checkAuditChain, encryptBallot, generateCredential, verifyElection } from '@evoting/crypto'
-import { databaseAvailable, electionInput, rejects, resetDatabase, sql, startServer, type TestServer } from './helpers.js'
+import { databaseAvailable, electionInput, rejects, resetDatabase, sql, startServer, startTestTsa, type TestServer } from './helpers.js'
 
 const available = await databaseAvailable()
-
-/** Autoritatea de test pe un port local; `down` o face să răspundă cu 503 (indisponibilă). */
-async function startTsa(): Promise<{ tsa: TestTsa; url: string; server: Server; setDown(down: boolean): void }> {
-  const tsa = await createTestTsa()
-  let down = false
-  const server = createServer((req, res) => {
-    const chunks: Buffer[] = []
-    req.on('data', (c: Buffer) => chunks.push(c))
-    req.on('end', () => {
-      if (down) {
-        res.writeHead(503).end()
-        return
-      }
-      tsa
-        .respond(new Uint8Array(Buffer.concat(chunks)))
-        .then((body) => res.writeHead(200, { 'Content-Type': 'application/timestamp-reply' }).end(Buffer.from(body)))
-        .catch(() => res.writeHead(400).end())
-    })
-  })
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-  return { tsa, server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/tsr`, setDown: (d) => (down = d) }
-}
 
 async function votedElection(api: ApiClient, voters: number) {
   const { election, trusteeTokens } = await api.createElection(electionInput())
@@ -53,10 +28,10 @@ async function votedElection(api: ApiClient, voters: number) {
 
 describe('backend: marca de timp pe registru și jurnalul cu lanț', { skip: !available }, () => {
   let s: TestServer
-  let tsa: Awaited<ReturnType<typeof startTsa>>
+  let tsa: Awaited<ReturnType<typeof startTestTsa>>
   before(async () => {
     await resetDatabase()
-    tsa = await startTsa()
+    tsa = await startTestTsa()
     s = await startServer({ tsaUrl: tsa.url, autoCloseIntervalMs: 200 })
   })
   after(async () => {

@@ -13,7 +13,8 @@ apps/backend/pki
 demos/macheta
 # documentația se scrie de mână; tabelele Markdown nu se reformatează
 *.md
-# generate de scripts/third-party-licenses.mjs (verificate cu --check)
+# generate de scripts/third-party-licenses.mjs și scripts/test-vectors.mjs (verificate cu --check)
+docs/test-vectors.json
 apps/mobile/src/lib/licente.generated.ts
 apps/web/src/lib/licente.generated.ts
 *.apk
