@@ -82,6 +82,18 @@ describe('backend: limitarea de rată', { skip: !available }, () => {
     }
   })
 
+  it('cu RATE_LIMIT=off nu se aplică nicio limită, nici cea strictă (simulatorul, măsurătorile)', async () => {
+    await resetDatabase()
+    const off = await startServer({ rateLimit: false, sensitiveLimit: 2 })
+    try {
+      const statuses: number[] = []
+      for (let i = 0; i < 6; i++) statuses.push((await login(off.url, `ghicit-${i}`)).status)
+      assert.deepEqual(statuses, [401, 401, 401, 401, 401, 401])
+    } finally {
+      await off.close()
+    }
+  })
+
   it('/health răspunde fără token și verifică și baza de date', async () => {
     const res = await fetch(`${s.url}/health`)
     assert.equal(res.status, 200)

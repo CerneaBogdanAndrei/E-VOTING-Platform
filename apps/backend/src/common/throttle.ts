@@ -23,11 +23,16 @@ export const Sensitive = () => SetMetadata(SENSITIVE_ROUTE, true)
 
 const isSensitive = (context: ExecutionContext) => Reflect.getMetadata(SENSITIVE_ROUTE, context.getHandler()) === true
 
-/** Cele două trepte, pentru ThrottlerModule. `sensitiveLimit` = cereri pe minut per IP pe rutele sensibile. */
-export function throttlers(sensitiveLimit: number): ThrottlerOptions[] {
+/**
+ * Cele două trepte, pentru ThrottlerModule. `sensitiveLimit` = cereri pe minut per IP pe rutele sensibile; `enabled`
+ * fals (RATE_LIMIT=off, pentru simulator și măsurători) le oprește pe amândouă. Fiecare treaptă are propriul `skipIf`,
+ * pentru că în @nestjs/throttler cel al unei trepte îl înlocuiește pe cel global (nu se adaugă la el): cu un `skipIf`
+ * doar în ThrottlerModule, treapta strictă rămânea pornită și cu RATE_LIMIT=off.
+ */
+export function throttlers(sensitiveLimit: number, enabled = true): ThrottlerOptions[] {
   return [
-    { name: 'default', ttl: 60_000, limit: 600 },
-    { name: STRICT, ttl: 60_000, limit: sensitiveLimit, skipIf: (context) => !isSensitive(context) },
+    { name: 'default', ttl: 60_000, limit: 600, skipIf: () => !enabled },
+    { name: STRICT, ttl: 60_000, limit: sensitiveLimit, skipIf: (context) => !enabled || !isSensitive(context) },
   ]
 }
 

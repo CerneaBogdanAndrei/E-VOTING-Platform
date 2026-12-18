@@ -54,8 +54,7 @@ export class AppModule {
       module: AppModule,
       imports: [
         ThrottlerModule.forRoot({
-          throttlers: throttlers(config.sensitiveLimit),
-          skipIf: () => !config.rateLimit,
+          throttlers: throttlers(config.sensitiveLimit, config.rateLimit),
           storage,
         }),
       ],
