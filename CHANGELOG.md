@@ -66,6 +66,7 @@ Prima versiune stabilă, după dezvoltarea din 16 noiembrie – 18 decembrie 202
 ### Lansare
 
 - Workflow-ul „Android APK” face, la push pe orice branch, doar un build de verificare, semnat cu o cheie temporară, păstrat ca artifact; nu mai schimbă niciun Release public. Release-ul de test „apk” (link-ul fix) se publică doar la cerere, semnat cu cheia proiectului.
+- Build-urile Android (verificarea, emulatorul, lansarea) păstrează dependențele Gradle și distribuția wrapper-ului în cache (`actions/cache`) și reîncearcă descărcările de mai multe ori: o cădere scurtă a Gradle Plugin Portal nu mai pică build-ul.
 - Workflow-ul nou „Lansare” (`release.yml`): la un tag `vX.Y.Z`, verifică versiunea și CHANGELOG-ul, construiește APK-ul semnat și publică Release-ul stabil, cu suma SHA-256.
 - O singură versiune pentru tot proiectul (`scripts/version.mjs`, verificată în CI); `versionCode` al aplicației Android se calculează din ea (MAJOR·1.000.000 + MINOR·1.000 + PATCH), deci crește la fiecare versiune.
 - Licența proiectului (MIT, `LICENSE`) și licențele componentelor terțe (`THIRD_PARTY_LICENSES.md`, generat de `scripts/third-party-licenses.mjs` și verificat în CI): JMRTD și SCUBA (LGPL-2.1), Bouncy Castle, ML Kit, fonturile Atkinson Hyperlegible (OFL-1.1) și pachetele npm, cu textele integrale. În aplicație: Profil → Licențe; pe site: Despre → Licențe.
