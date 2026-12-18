@@ -101,7 +101,9 @@ describe('protocolul 2', () => {
     assert.equal(log[1].hash, auditEntryHash('scrutin-v2', log[1]))
 
     const edited = clone(log)
-    edited[2].payload = edited[2].payload.replace(/"commitment":"[0-9a-f]/, '"commitment":"0')
+    // altă primă cifră a angajamentului (aleator, deci poate începe chiar cu 0): intrarea e mereu alta
+    edited[2].payload = edited[2].payload.replace(/"commitment":"([0-9a-f])/, (_, c: string) => `"commitment":"${c === '0' ? '1' : '0'}`)
+    assert.notEqual(edited[2].payload, log[2].payload)
     assert.match(checkAuditChain('scrutin-v2', edited)[0].message, /modificată/)
     const removed = log.filter((_, k) => k !== 3)
     assert.ok(checkAuditChain('scrutin-v2', removed).some((p) => /Poziție/.test(p.message)))
