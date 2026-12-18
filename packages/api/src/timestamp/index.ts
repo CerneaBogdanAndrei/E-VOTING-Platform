@@ -41,7 +41,8 @@ const hexToBytes = (hex: string) => {
   return Uint8Array.from(hex.match(/../g) ?? [], (b) => parseInt(b, 16))
 }
 const bytesToHex = (b: ArrayBuffer | Uint8Array) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('')
-const buffer = (b: Uint8Array) => b.slice().buffer as ArrayBuffer
+// o copie proprie: la un Buffer din Node, `slice()` nu copiază, iar `.buffer` ar fi tot bazinul de memorie partajat
+const buffer = (b: Uint8Array) => Uint8Array.from(b).buffer as ArrayBuffer
 
 function fromBer<T>(der: Uint8Array, make: (schema: asn1js.AsnType) => T, what: string): T {
   const asn = asn1js.fromBER(buffer(der))
