@@ -16,7 +16,8 @@ export function BoardTab({ election }: { election: Election }) {
   const board = useAsync(() => api.getBoardPage(election.id, page, PAGE_SIZE), [election.id, election.stats.ballots, page])
   const [code, setCode] = useState('')
   // codul căutat se păstrează lângă intrarea găsită: verificarea se face față de el, nu față de ce scrie acum în câmp
-  const [lookup, setLookup] = useState<{ entry?: BoardEntry; code?: string; error?: string; busy?: boolean }>({})
+  // `latest`: la revot, ultimul buletin al aceluiași credential, dacă e altul decât cel găsit (doar el se numără)
+  const [lookup, setLookup] = useState<{ entry?: BoardEntry; latest?: BoardEntry; code?: string; error?: string; busy?: boolean }>({})
   // rândul peste care e mouse-ul (sau focusul): perechea lui din lanț se evidențiază
   const [hover, setHover] = useState<BoardEntry>()
 
@@ -26,7 +27,9 @@ export function BoardTab({ election }: { election: Election }) {
     if (!searched) return
     setLookup({ busy: true })
     try {
-      setLookup({ entry: await api.findBallot(election.id, searched), code: searched })
+      const entry = await api.findBallot(election.id, searched)
+      const latest = election.allowRevote ? await api.findBallotByCredential(election.id, entry.credentialPubkey).catch(() => undefined) : undefined
+      setLookup({ entry, code: searched, latest: latest && latest.seq > entry.seq ? latest : undefined })
     } catch (err) {
       setLookup({ error: err instanceof Error ? err.message : String(err) })
     }
@@ -63,6 +66,9 @@ export function BoardTab({ election }: { election: Election }) {
             {found.check.ok
               ? `Buletinul #${found.entry.seq} e în registru, primit la ${formatDateTime(found.entry.receivedAt)}. Hash-ul recalculat în browser corespunde codului.`
               : 'Intrarea găsită nu corespunde codului: conținutul a fost modificat. Raportează comisiei.'}
+            {found.check.ok &&
+              lookup.latest &&
+              ` Același alegător a votat din nou mai târziu (buletinul #${lookup.latest.seq}, primit la ${formatDateTime(lookup.latest.receivedAt)}): la numărare intră doar ultimul lui buletin, deci acesta a fost înlocuit.`}
           </span>
           {found.check.ok && (
             <span className="fp-compare" title="Aceeași amprentă ca pe chitanța din aplicație">
