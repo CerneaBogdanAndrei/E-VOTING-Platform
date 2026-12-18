@@ -1,6 +1,6 @@
 {
   "platforms": ["android"],
   "android": {
-    "modules": ["ro.udjg.evoting.nfc.EvotingNfcModule"]
+    "modules": ["ro.udjg.evoting.nfc.EvotingNfcModule", "ro.udjg.evoting.nfc.EvotingSecurityModule"]
   }
 }

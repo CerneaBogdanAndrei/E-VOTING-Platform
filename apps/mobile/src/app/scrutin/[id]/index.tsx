@@ -7,6 +7,7 @@ import { Alert, View } from 'react-native'
 import { Text } from '../../../components/ui/Text'
 import { api, demoTools, plural, type Election } from '../../../api'
 import { CandidateList } from '../../../components/election/CandidateList'
+import { FinalCheckCard } from '../../../components/election/FinalCheckCard'
 import { actionPlan, type VoterAction } from '../../../components/election/PrimaryAction'
 import { ProgressSteps } from '../../../components/election/ProgressSteps'
 import { Reminders } from '../../../components/election/Reminders'
@@ -15,6 +16,7 @@ import { Turnout } from '../../../components/election/Turnout'
 import { Button, Card, H1, LinkButton, Loading, Notice, Screen, StatusTag, Tag } from '../../../components/ui'
 import { timingText } from '../../../lib/election-view'
 import { friendlyError } from '../../../lib/errors'
+import { useFinalChecks } from '../../../lib/final-checks'
 import { activeAuthBlocked, needsLiveChip, registerWithProfile, useProfile } from '../../../lib/profile'
 import { useSession } from '../../../lib/session'
 import { makeStyles } from '../../../lib/theme'
@@ -26,6 +28,7 @@ export default function ElectionScreen() {
   const election = useAsync(() => api.getElection(id), [id])
   const { session, update } = useSession(id)
   const { identity } = useProfile()
+  const finalChecks = useFinalChecks()
   const [busy, setBusy] = useState<VoterAction>()
   const [error, setError] = useState<string>()
 
@@ -107,6 +110,14 @@ export default function ElectionScreen() {
       {error && <Notice tone="bad" text={error} />}
 
       <Reminders election={e} voted={!!session.receipt} />
+
+      {e.status === 'tallied' && session.receipt && (
+        <FinalCheckCard
+          check={session.finalCheck}
+          running={finalChecks.running}
+          onDetails={() => router.push({ pathname: '/scrutin/[id]/verifica', params: { id } })}
+        />
+      )}
 
       {e.status === 'tallied' ? <ResultCard election={e} /> : <CandidateList election={e} />}
 

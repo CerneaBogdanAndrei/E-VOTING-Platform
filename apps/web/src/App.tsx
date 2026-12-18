@@ -10,6 +10,7 @@ import { CommissionNew } from './pages/commission/CommissionNew'
 import { ElectionPublic } from './pages/election/ElectionPublic'
 import { ProcesVerbal } from './pages/election/ProcesVerbal'
 import { Home } from './pages/Home'
+import { Privacy } from './pages/Privacy'
 
 export default function App() {
   return (
@@ -27,6 +28,7 @@ export default function App() {
           <Route path=":id/editare" element={<CommissionEdit />} />
         </Route>
         <Route path="despre" element={<About />} />
+        <Route path="confidentialitate" element={<Privacy />} />
         <Route
           path="*"
           element={

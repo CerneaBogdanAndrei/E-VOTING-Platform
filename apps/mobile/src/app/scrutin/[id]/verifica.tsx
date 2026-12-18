@@ -6,15 +6,18 @@ import { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, View } from 'react-native'
 import { Text } from '../../../components/ui/Text'
 import { checkOwnEntry, normalizeTrackingCode } from '@evoting/crypto'
-import { api, ApiError, verifyOwnBallot, type BoardEntry, type OwnBallotCheck } from '../../../api'
+import { api, ApiError, verifyOwnBallot, type BoardEntry, type FinalCheck, type OwnBallotCheck } from '../../../api'
 import { KeyValueRow } from '../../../components/identity/KeyValueRow'
 import { Button, Card, Details, Field, H2, Notice, P, Screen } from '../../../components/ui'
 import { VerifiedSteps } from '../../../components/vote/VerifiedSteps'
 import { errorMessage, formatDateTime, shortHash } from '../../../lib/format'
 import { useSession } from '../../../lib/session'
 import { makeStyles, mono, useTheme } from '../../../lib/theme'
+import { useSecureScreen } from '../../../lib/secure-screen'
 
 export default function VerifyScreen() {
+  // CNP-ul, cheile și chitanța nu apar în capturi de ecran sau în lista aplicațiilor recente
+  useSecureScreen()
   const { id } = useLocalSearchParams<{ id: string }>()
   const { session, update } = useSession(id)
   const receipt = session.receipt
@@ -24,9 +27,38 @@ export default function VerifyScreen() {
 
   return (
     <Screen>
+      {session.finalCheck && session.finalCheck.status !== 'not-tallied' && <FinalCheckDetails check={session.finalCheck} />}
       {receipt ? <OwnVote key={attempt} electionId={id} receipt={receipt} onVerified={markVerified} onRetry={() => setAttempt((n) => n + 1)} /> : null}
       <SearchCode electionId={id} ownCode={receipt?.trackingCode} ownBallotHash={receipt?.ballotHash} />
     </Screen>
+  )
+}
+
+/** Verificarea finală, făcută singură după numărare: ce s-a verificat și când. */
+function FinalCheckDetails({ check }: { check: FinalCheck }) {
+  const styles = useStyles()
+  return (
+    <Card style={check.counted ? styles.okCard : styles.badCard}>
+      <H2>{check.counted ? 'Votul tău a fost numărat' : 'Verificarea finală'}</H2>
+      <P>{check.detail}</P>
+      {check.failedSteps && check.failedSteps.length > 0 && (
+        <View style={{ gap: 4 }}>
+          {check.failedSteps.map((step) => (
+            <Text key={step} style={styles.rowText}>
+              • {step}
+            </Text>
+          ))}
+        </View>
+      )}
+      <Details title="Ce s-a verificat">
+        <P muted>
+          Codul tău de urmărire e în registrul închis, cu hash-urile recalculate pe telefon; e ultimul tău vot (la revot); verificatorul public a refăcut tot
+          scrutinul: cheile, înregistrările, fiecare buletin, agregatul și decriptarea, deci rezultatul publicat include votul tău. Marca de timp a registrului
+          se verifică pe site și cu CLI-ul.
+        </P>
+      </Details>
+      <Text style={styles.rowText}>Verificat pe {formatDateTime(check.at)}.</Text>
+    </Card>
   )
 }
 

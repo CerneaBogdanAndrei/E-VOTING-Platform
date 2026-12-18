@@ -51,6 +51,7 @@
       "./plugins/with-packaging-excludes",
       "./plugins/with-cleartext-lan",
       "./plugins/with-release-signing",
+      "./plugins/with-r8",
       "expo-font"
     ],
     "scheme": "evote",

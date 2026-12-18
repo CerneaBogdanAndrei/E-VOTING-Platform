@@ -19,6 +19,7 @@ export function BallotReview({
   busy,
   error,
   revote,
+  retry = false,
   onSubmit,
   onAudit,
   onBack,
@@ -30,6 +31,8 @@ export function BallotReview({
   busy: boolean
   error?: string
   revote: boolean
+  /** Trimiterea anterioară a eșuat (de exemplu fără răspuns): butonul devine „Reîncearcă”. */
+  retry?: boolean
   onSubmit: () => void
   onAudit: () => void
   onBack: () => void
@@ -41,7 +44,7 @@ export function BallotReview({
     <Screen
       footer={
         <>
-          <Button title={busy ? 'Se trimite…' : 'Trimite votul'} onPress={onSubmit} loading={busy} disabled={!prepared} />
+          <Button title={busy ? 'Se trimite…' : retry ? 'Reîncearcă' : 'Trimite votul'} onPress={onSubmit} loading={busy} disabled={!prepared} />
           <Button title="Schimbă alegerea" variant="secondary" onPress={onBack} disabled={busy} />
         </>
       }

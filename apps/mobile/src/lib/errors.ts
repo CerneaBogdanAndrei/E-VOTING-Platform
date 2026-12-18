@@ -17,6 +17,7 @@ export function friendlyError(err: unknown): string {
   if (err instanceof NeedsChipError || err instanceof NeedsLiveChipError) return err.message
   if (err instanceof ApiError) {
     const m = err.message
+    if (err.code === 'TIMEOUT') return 'Serverul nu a răspuns la timp. Verifică conexiunea la internet și încearcă din nou.'
     if (err.status === 0) return 'Serverul nu răspunde. Verifică conexiunea la internet și încearcă din nou.'
     // Passive Authentication: certificatul cu care statul a semnat cipul a fost revocat (CRL-ul emitentului)
     if (err.code === 'PA_DSC_REVOKED' || err.code === 'PA_CSCA_REVOKED')

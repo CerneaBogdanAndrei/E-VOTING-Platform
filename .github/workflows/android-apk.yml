@@ -97,6 +97,9 @@ jobs:
           cd "$RUNNER_TEMP/apk"
           sha256sum vot-verificabil.apk > vot-verificabil.apk.sha256
           ls -la
+          # dimensiunea APK-ului, în rezumatul rulării (R8 o micșorează; se compară între build-uri)
+          size=$(stat -c %s vot-verificabil.apk)
+          echo "APK release (arm64): $size octeți ($(awk "BEGIN { printf \"%.1f\", $size / 1048576 }") MiB)" | tee -a "$GITHUB_STEP_SUMMARY"
           # certificatul cu care e semnat APK-ul (cheia proiectului sau cea temporară), nu debug.keystore
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --print-certs vot-verificabil.apk | head -4
 

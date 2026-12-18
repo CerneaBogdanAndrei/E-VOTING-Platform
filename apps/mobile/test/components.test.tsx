@@ -115,7 +115,7 @@ describe('aplicația', () => {
     const cancelled = actionPlan({ ...e, status: 'cancelled', cancellation: { at: e.opensAt, reason: 'Eroare pe buletin' } }, {}, false)
     expect(cancelled.notice?.text).toMatch(/anulat de comisie\. Motivul: Eroare pe buletin/)
     expect(cancelled.buttons).toHaveLength(0)
-    expect(actionPlan({ ...e, status: 'tallied' }, { receipt }, false).notice?.text).toMatch(/a intrat la numărare/)
+    expect(actionPlan({ ...e, status: 'tallied' }, { receipt }, false).buttons.map((b) => b.action)).toEqual(['verify'])
     // Active Authentication obligatorie, iar cipul din profil nu are DG15: fără buton, cu explicația
     const blocked = actionPlan({ ...e, requireNfc: true, activeAuthentication: 'required' }, {}, false, true)
     expect(blocked.buttons).toHaveLength(0)

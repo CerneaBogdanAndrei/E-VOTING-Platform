@@ -8,8 +8,11 @@ import { Button, Field, Notice, Screen } from '../../components/ui'
 import { setPendingIdentity } from '../../lib/pending-identity'
 import { manualIdentity } from '../../lib/profile'
 import { mono } from '../../lib/theme'
+import { useSecureScreen } from '../../lib/secure-screen'
 
 export default function ManualProfileScreen() {
+  // CNP-ul, cheile și chitanța nu apar în capturi de ecran sau în lista aplicațiilor recente
+  useSecureScreen()
   const params = useLocalSearchParams<{ upgrade?: string; from?: string }>()
   const [surname, setSurname] = useState('')
   const [givenNames, setGivenNames] = useState('')

@@ -6,6 +6,7 @@
 // și albastrul saturat al mărcii doar pe cardul „Poți vota acum”. Alegerea (automat după telefon, luminos sau
 // întunecat) se păstrează pe telefon.
 
+import { APPEARANCE_KEY } from './keys'
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 import { StyleSheet, useColorScheme } from 'react-native'
 import { secure } from './storage'
@@ -156,7 +157,7 @@ export type Scheme = 'light' | 'dark'
 export const resolveScheme = (pref: AppearancePref, system: string | null | undefined): Scheme =>
   pref === 'system' ? (system === 'dark' ? 'dark' : 'light') : pref
 
-const PREF_KEY = 'evote.appearance'
+const PREF_KEY = APPEARANCE_KEY
 
 interface ThemeValue {
   colors: Palette

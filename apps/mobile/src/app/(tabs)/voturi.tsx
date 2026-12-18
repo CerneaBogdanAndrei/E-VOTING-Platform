@@ -12,8 +12,11 @@ import { formatDateTime, shortHash } from '../../lib/format'
 import { useAllSessions, type VoterSession } from '../../lib/session'
 import { makeStyles, mono, useTheme } from '../../lib/theme'
 import { useAsync } from '../../lib/useAsync'
+import { useSecureScreen } from '../../lib/secure-screen'
 
 export default function MyVotesScreen() {
+  // CNP-ul, cheile și chitanța nu apar în capturi de ecran sau în lista aplicațiilor recente
+  useSecureScreen()
   const styles = useStyles()
   const { colors } = useTheme()
   const sessions = useAllSessions()
@@ -87,7 +90,13 @@ function VoteReceipt({ election: e, session }: { election: Election; session: Vo
             </View>
           </View>
           <Text style={styles.link}>
-            {e.status === 'tallied' ? 'Votul tău a intrat la numărare. Verifică-l' : `Buletinul #${r.seq} din registrul public. Verifică-l`}
+            {e.status !== 'tallied'
+              ? `Buletinul #${r.seq} din registrul public. Verifică-l`
+              : session.finalCheck?.counted
+                ? 'Votul tău a fost numărat. Vezi detaliile'
+                : session.finalCheck && session.finalCheck.status !== 'not-tallied'
+                  ? 'Verificarea finală a găsit o problemă. Vezi detaliile'
+                  : 'Se verifică numărarea votului tău. Vezi detaliile'}
           </Text>
         </>
       }

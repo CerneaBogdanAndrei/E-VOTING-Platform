@@ -4,11 +4,12 @@
 // alegerea se păstrează în SecureStore și se aplică la repornirea aplicației.
 // La construirea APK-ului, EXPO_PUBLIC_API_URL dă serverul implicit (necompletat = cel integrat).
 
+import { SERVER_CHOICE_KEY, SERVERS_KEY } from '../lib/keys'
 import { safeKey, secure } from '../lib/storage'
 
 export type ServerChoice = { kind: 'local' } | { kind: 'remote'; url: string }
 
-const KEY = 'evoting.server'
+const KEY = SERVER_CHOICE_KEY
 const BUILD_URL: string | undefined = process.env.EXPO_PUBLIC_API_URL || undefined
 
 /** Adresele din rețeaua locală, singurele acceptate fără HTTPS (un server pe calculatorul din aceeași rețea Wi-Fi). */
@@ -62,6 +63,34 @@ export function saveServerChoice(choice: ServerChoice) {
 
 /** Datele alegătorului (înregistrări, chitanțe) se țin separat pentru fiecare server. */
 export const serverKey = (choice: ServerChoice) => (choice.kind === 'local' ? 'local' : safeKey(choice.url.replace(/^https?:\/\//, '')))
+
+/** Serverul din build (EXPO_PUBLIC_API_URL), dacă e unul valid. */
+export function buildServerKey(): string | null {
+  if (!BUILD_URL) return null
+  const checked = checkServerUrl(BUILD_URL)
+  return checked.ok ? serverKey({ kind: 'remote', url: checked.url }) : null
+}
+
+/** Serverele folosite vreodată pe telefon (registrul din SecureStore). */
+export function usedServers(): string[] {
+  try {
+    const list: unknown = JSON.parse(secure.getSync(SERVERS_KEY) ?? '[]')
+    return Array.isArray(list) ? list.filter((s): s is string => typeof s === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/** Notează serverul în registru (la pornire, pentru serverul curent), ca „Șterge profilul” să-i găsească datele. */
+export function rememberServer(key: string) {
+  const list = usedServers()
+  if (!list.includes(key)) secure.setSync(SERVERS_KEY, JSON.stringify([...list, key]))
+}
+
+/** Toate serverele ale căror date pot exista pe telefon: cele din registru, cel integrat, cel din build și cel curent. */
+export function knownServers(current: string): string[] {
+  return [...new Set(['local', current, ...(buildServerKey() ? [buildServerKey()!] : []), ...usedServers()])]
+}
 
 /**
  * Starea unui server: `/health` răspunde și baza de date răspunde. Folosit la „Testează conexiunea”.

@@ -49,10 +49,10 @@ scripts/            versiunea (version.mjs), CHANGELOG-ul, licențele terților,
 ```bash
 npm install && npm run build
 npm run lint && npm run format:check
-npm test                                   # 84 + 66 de teste unitare, 97 pentru server (66 end-to-end pe PostgreSQL), 31 pentru site
+npm test                                   # 84 + 71 de teste unitare, 97 pentru server (66 end-to-end pe PostgreSQL), 33 pentru site
 
 npm run dev -w @evoting/web                # site-ul, cu serverul integrat: http://localhost:5173
-cd apps/mobile && npm ci && npm test             # aplicația mobilă: 24 de teste (pe telefon, APK-ul de mai jos)
+cd apps/mobile && npm ci && npm test             # aplicația mobilă: 33 de teste (pe telefon, APK-ul de mai jos)
 
 cp .env.example .env && docker compose up --build # tot sistemul, ca în producție: https://localhost (API la /api)
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build   # demo: și web :8080, API :3000, cipuri de test
