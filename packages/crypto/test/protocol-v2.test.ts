@@ -169,6 +169,34 @@ describe('protocolul 2', () => {
     assert.equal((await verifyElection(missing)).steps.find((s) => s.id === 'keys')!.status, 'fail')
   })
 
+  it('verificatorul: un scrutin în configurare, cu chei încă netrimise, nu pică; o dovadă greșită pică și atunci', async () => {
+    const draft = v2Bundle()
+    draft.election.status = 'draft'
+    draft.election.publicKey = null
+    draft.election.trustees[1].publicKeyShare = null
+    draft.election.trustees[1].keyProof = null
+    draft.board = []
+    draft.registrations = []
+    draft.tally = null
+    draft.result = null
+    draft.timestamp = null
+    const report = await verifyElection(draft)
+    const keys = report.steps.find((s) => s.id === 'keys')!
+    assert.equal(report.ok, true, JSON.stringify(report.steps.filter((s) => s.status === 'fail')))
+    assert.equal(keys.status, 'skipped')
+    assert.match(keys.details[0], /în configurare: 1 trustee nu și-a trimis încă cheia/)
+    // după deschidere, aceeași cheie lipsă e o problemă
+    const open = clone(draft)
+    open.election.status = 'open'
+    assert.equal((await verifyElection(open)).steps.find((s) => s.id === 'keys')!.status, 'fail')
+    // în configurare, o cheie trimisă cu dovada greșită tot pică
+    const bad = clone(draft)
+    bad.election.trustees[0].keyProof = { ...bad.election.trustees[0].keyProof!, s: bad.election.trustees[0].keyProof!.c }
+    assert.equal((await verifyElection(bad)).steps.find((s) => s.id === 'keys')!.status, 'fail')
+    // numeralul acordat în raport
+    assert.match((await verifyElection(v2Bundle())).steps.find((s) => s.id === 'chain')!.details[0], /^5 intrări legate corect/)
+  })
+
   it('verificatorul: o cheie dezvăluită înaintea ultimului angajament e prinsă în jurnal', async () => {
     const bundle = v2Bundle()
     const log = bundle.auditLog!

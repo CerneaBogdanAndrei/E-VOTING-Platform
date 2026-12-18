@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { STEP_TITLES, verifyElection, type StepId, type VerificationReport } from '@evoting/crypto'
 import { api, server, type Election } from '../../../api'
 import { Icon, Stamp } from '../../../components/ui'
-import { decimal, formatDateTime } from '../../../lib/format'
+import { decimal, formatDateTime, plural } from '../../../lib/format'
 import { browserThreads, createBrowserWork, workersAvailable } from '../../../lib/verify-workers'
 
 const THREADS = browserThreads()
@@ -126,8 +126,8 @@ export function VerificationTab({ election }: { election: Election }) {
                 {/* cât timp votul e deschis (sau dacă scrutinul a fost anulat) nu există rezultat: se verifică doar ce s-a publicat */}
                 <h3>{partial ? 'Registrul e corect, până acum' : 'Rezultatul e corect, matematic'}</h3>
                 <p>
-                  {partial ? 'Tot ce se poate verifica acum trece' : 'Toate verificările trec'} ({report.ballots} buletine, {decimal(elapsed / 1000)} s,{' '}
-                  {usedThreads === 1 ? 'pe un fir' : `pe ${usedThreads} fire`}).
+                  {partial ? 'Tot ce se poate verifica acum trece' : 'Toate verificările trec'} ({plural(report.ballots, 'buletin', 'buletine')},{' '}
+                  {decimal(elapsed / 1000)} s, {usedThreads === 1 ? 'pe un fir' : `pe ${usedThreads} fire`}).
                   {partial &&
                     (election.status === 'cancelled'
                       ? ' Scrutinul a fost anulat, deci nu are rezultat.'

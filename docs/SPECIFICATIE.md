@@ -450,10 +450,10 @@ Notații: `e = election.id`, `P = protocolVersion` (lipsă = 1), `t = threshold`
 ### 16.1 Pasul 0: cheile
 
 1. Fără niciun trustee: problemă (cheia nu poate fi verificată).
-2. Pentru fiecare trustee: lipsește `publicKeyShare` sau `keyProof` ⇒ problemă; altfel cheia trebuie să se decodeze, să nu fie `O`, iar dovada Schnorr (§9.1) să treacă.
+2. Pentru fiecare trustee: lipsește `publicKeyShare` sau `keyProof` ⇒ problemă (dar la un scrutin în configurare, `status = draft`, doar „în așteptare”: trustees își trimit cheile pe rând); altfel cheia trebuie să se decodeze, să nu fie `O`, iar dovada Schnorr (§9.1) să treacă.
 3. Dacă `P ≥ 2`, pentru fiecare trustee care are cheie și dovadă: lipsește `keyCommitment` ⇒ problemă; altfel `keyCommitment` (în litere mici) trebuie să fie egal cu angajamentul recalculat (§9.2).
-4. Dacă pasul e încă `ok`: `hex(Y₁ + … + Yₙ)` trebuie să fie egal cu `election.publicKey`.
-5. Dacă `t` e dat și pasul e încă `ok`: `t` trebuie să fie întreg cu `1 ≤ t ≤ n_trustees`. Pentru fiecare trustee (indicele `k + 1` după poziția în listă): `dkg` lipsă ⇒ problemă; altfel `checkDealing` (§10.3) trebuie să treacă; `dkgConfirmed` trebuie să fie `true`. Dacă pasul e încă `ok`, se calculează `Y′ⱼ` pentru fiecare trustee (§10.5), din împărțirile tuturor.
+4. Dacă pasul e încă `ok` și sunt chei în așteptare: pasul devine `skipped` („Scrutinul e în configurare: …”). Altfel, dacă pasul e încă `ok`: `hex(Y₁ + … + Yₙ)` trebuie să fie egal cu `election.publicKey`.
+5. Dacă `t` e dat și pasul e încă `ok`: `t` trebuie să fie întreg cu `1 ≤ t ≤ n_trustees`. Pentru fiecare trustee (indicele `k + 1` după poziția în listă): `dkg` lipsă ⇒ problemă; altfel `checkDealing` (§10.3) trebuie să treacă; `dkgConfirmed` trebuie să fie `true`. La un scrutin în configurare, `dkg` lipsă sau `dkgConfirmed` fals sunt doar în așteptare, iar pasul devine `skipped` dacă nu a apărut nicio problemă. Dacă pasul e încă `ok`, se calculează `Y′ⱼ` pentru fiecare trustee (§10.5), din împărțirile tuturor.
 
 ### 16.2 Pasul 1: lanțul registrului
 
@@ -546,7 +546,7 @@ Versiunea 3 (protocolul 2), aceeași în CLI și în panoul comisiei:
 | `dkg`, `lagrange`, `babyStepGiantStep` | împărțirile, măștile, cheile de verificare, contestațiile, coeficienții Lagrange, totalurile |
 | `keyFile` | un fișier de cheie v3 criptat, cu parola, AAD-ul și secretul |
 | `rfc3161` | un TimeStampToken real de la FreeTSA (ECDSA cu SHA-512, `eContent` primitiv) și unul al autorității de test (ECDSA P-256 cu SHA-256, `eContent` construit), fiecare cu declarația și rădăcina |
-| `elections`, `variants` | două scrutine complete (două scrutine pe buletin cu revot; prag 2 din 3) și 28 de variante modificate, fiecare cu starea așteptată a celor opt pași |
+| `elections`, `variants` | două scrutine complete (două scrutine pe buletin cu revot; prag 2 din 3) și 30 de variante (modificate, anulat, deschis, protocolul 1, în configurare), fiecare cu starea așteptată a celor opt pași |
 
 La variante, `changes` se aplică pe o copie a pachetului de bază: `path` e lista de chei și indici, `value` noua valoare, `remove: true` ștergerea cheii.
 

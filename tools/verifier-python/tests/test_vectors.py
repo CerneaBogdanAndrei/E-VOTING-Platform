@@ -393,7 +393,7 @@ class ElectionsTest(unittest.TestCase):
         self.assertEqual(status(-TIMESTAMP_CLOCK_SKEW_MS - 1), "fail")
 
     def test_variants(self):
-        self.assertEqual(len(VECTORS["variants"]), 28)
+        self.assertEqual(len(VECTORS["variants"]), 30)
         for v in VECTORS["variants"]:
             with self.subTest(v["name"]):
                 self.check(apply_changes(self.bases[v["base"]]["bundle"], v["changes"]), v["expected"], v["name"])

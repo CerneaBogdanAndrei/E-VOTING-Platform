@@ -142,6 +142,16 @@ export const STEP_TITLES: Record<StepId, string> = {
 const MAX_LISTED_FAILURES = 50
 
 /**
+ * Numărul cu substantivul acordat, ca în română: „1 buletin”, „5 buletine”, „20 de buletine”, „101 buletine”
+ * („de” când ultimele două cifre fac 0 sau cel puțin 20, în afară de 0). Aceeași regulă ca `plural` din @evoting/api.
+ */
+function count(n: number, one: string, many: string): string {
+  if (n === 1) return `1 ${one}`
+  const lastTwo = Math.abs(n) % 100
+  return `${n} ${n !== 0 && (lastTwo === 0 || lastTwo >= 20) ? 'de ' : ''}${many}`
+}
+
+/**
  * Cât poate fi ora mărcii de timp înaintea ultimului buletin marcat: ora primirii o scrie ceasul serverului, iar ora
  * mărcii pe cel al autorității de timp, deci pot diferi cu câteva secunde (multe autorități rotunjesc și la secundă).
  * Un server cinstit care închide votul imediat după ultimul buletin, cu ceasul puțin înainte, nu trebuie să pice;
@@ -205,9 +215,13 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
   const keys = begin(step('keys'), election.trustees.length)
   // fără trustees nu există nicio cheie de verificat (și Y = ΣYᵢ n-ar avea termeni): pas picat, nu excepție
   if (election.trustees.length === 0) fail(keys, 'trustees', 'Scrutinul publicat nu are niciun trustee, deci cheia lui nu poate fi verificată')
+  // în configurare, trustees își trimit cheile pe rând: una care lipsește încă e o etapă, nu o problemă
+  const draft = election.status === 'draft'
+  let pendingKeys = 0
   for (const t of election.trustees) {
     if (!t.publicKeyShare || !t.keyProof) {
-      fail(keys, `trustee-ul ${t.name ?? t.id}`, 'Lipsește cheia publică sau dovada Schnorr')
+      if (draft) pendingKeys++
+      else fail(keys, `trustee-ul ${t.name ?? t.id}`, 'Lipsește cheia publică sau dovada Schnorr')
     } else if (!verifyTrusteeKey(election.id, { trusteeId: t.id, publicKeyShare: t.publicKeyShare, proof: t.keyProof })) {
       fail(keys, `trustee-ul ${t.name ?? t.id}`, 'Dovada Schnorr a cheii nu e validă')
     }
@@ -222,11 +236,17 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
       }
     }
   }
+  if (keys.status === 'ok' && pendingKeys > 0) {
+    keys.status = 'skipped'
+    keys.details.push(
+      `Scrutinul e în configurare: ${pendingKeys === election.trustees.length ? 'trustees nu și-au trimis încă cheile' : `${count(pendingKeys, 'trustee nu și-a', 'trustees nu și-au')} trimis încă cheia`}; cheile trimise până acum au dovezi valide`,
+    )
+  }
   if (keys.status === 'ok') {
     const expected = combinePublicKeys(election.trustees.map((t) => t.publicKeyShare!))
     if (expected !== election.publicKey) fail(keys, 'cheia scrutinului', 'Y publicat ≠ Y₁ + … + Yₙ')
     else {
-      keys.details.push(`${election.trustees.length} chei Yᵢ cu dovezi valide; Y = ΣYᵢ`)
+      keys.details.push(`${count(election.trustees.length, 'cheie Yᵢ cu dovadă validă', 'chei Yᵢ cu dovezi valide')}; Y = ΣYᵢ`)
       if (protocol >= 2) keys.details.push('Fiecare cheie corespunde angajamentului ei, publicat înainte ca vreo cheie să fie dezvăluită')
     }
   }
@@ -238,17 +258,25 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
     if (!Number.isInteger(threshold) || threshold < 1 || threshold > total) fail(keys, 'pragul', `Pragul ${threshold} nu e între 1 și ${total}`)
     else {
       const dealings: DkgDealing[] = []
+      let pendingDkg = 0
       for (const [k, t] of election.trustees.entries()) {
         if (!t.dkg) {
-          fail(keys, trusteeName(t), 'Lipsește împărțirea cheii (runda a doua a generării distribuite)')
+          if (draft) pendingDkg++
+          else fail(keys, trusteeName(t), 'Lipsește împărțirea cheii (runda a doua a generării distribuite)')
           continue
         }
         const problem = checkDealing({ trusteeId: t.id, ...t.dkg }, threshold, participants[k], participants)
         if (problem) fail(keys, trusteeName(t), problem)
         else dealings.push({ trusteeId: t.id, ...t.dkg })
-        if (!t.dkgConfirmed) fail(keys, trusteeName(t), 'Nu a confirmat părțile primite (runda a treia)')
+        if (!t.dkgConfirmed) {
+          if (draft) pendingDkg++
+          else fail(keys, trusteeName(t), 'Nu a confirmat părțile primite (runda a treia)')
+        }
       }
-      if (keys.status === 'ok') {
+      if (keys.status === 'ok' && pendingDkg > 0) {
+        keys.status = 'skipped'
+        keys.details.push('Scrutinul e în configurare: generarea distribuită a cheii (t-din-n) nu e încă gata')
+      } else if (keys.status === 'ok') {
         participants.forEach((p) => verificationKeys.set(p.trusteeId, verificationKey(dealings, p.index)))
         keys.details.push(
           `Prag ${threshold} din ${total}: angajamente Feldman valide, toți trustees au confirmat părțile; cheile de verificare Y'ⱼ calculate public`,
@@ -305,7 +333,7 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
     else if (entry?.hash !== hash.toLowerCase()) fail(chain, `intrarea #${seq}`, 'Registrul diferă de hash-ul publicat independent: istoria a fost rescrisă')
     else chain.details.push(`Intrarea #${seq} corespunde hash-ului publicat independent`)
   }
-  if (chain.status === 'ok') chain.details.push(`${board.length} intrări legate corect; ultimul hash ${head.slice(0, 16)}…`)
+  if (chain.status === 'ok') chain.details.push(`${count(board.length, 'intrare legată corect', 'intrări legate corect')}; ultimul hash ${head.slice(0, 16)}…`)
 
   // 1b. Marca de timp de la închidere: se referă la registrul publicat, întreg, și e semnată de autoritate
   const stamp = begin(step('timestamp'), 1)
@@ -330,7 +358,7 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
         const expectedHead = ts.boardSeq === 0 ? genesisHash(election.id) : board[ts.boardSeq - 1]?.hash
         if (ts.boardHead !== expectedHead) fail(stamp, where, `Hash-ul marcat nu e cel al intrării #${ts.boardSeq} din registru: registrul a fost rescris`)
         if (finished && ts.boardSeq !== board.length) {
-          fail(stamp, where, `Marca acoperă ${ts.boardSeq} buletine, registrul de la închidere are ${board.length}`)
+          fail(stamp, where, `Marca acoperă ${count(ts.boardSeq, 'buletin', 'buletine')}, registrul de la închidere are ${board.length}`)
         }
       }
       if (stamp.status === 'ok') {
@@ -341,7 +369,9 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
           stamp.details.push(...check.details)
         } else {
           stamp.status = 'skipped'
-          stamp.details.push(`Marca se referă la registrul publicat (${ts.boardSeq} buletine); semnătura autorității se verifică pe site și în CLI`)
+          stamp.details.push(
+            `Marca se referă la registrul publicat (${count(ts.boardSeq, 'buletin', 'buletine')}); semnătura autorității se verifică pe site și în CLI`,
+          )
         }
         const last = ts.boardSeq > 0 ? Date.parse(board[ts.boardSeq - 1]?.receivedAt) : NaN
         const marked = Date.parse(ts.genTime)
@@ -396,11 +426,20 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
   if (creds.status === 'ok') {
     creds.details.push(
       revote
-        ? `${board.length} semnături valide; revotul e permis: ${replaced === 0 ? 'nimeni nu a votat din nou' : `${replaced} buletine înlocuite de un vot ulterior al aceluiași credential`}, se numără ultimul`
-        : `${board.length} semnături valide, fiecare credential votează o singură dată`,
+        ? `${count(board.length, 'semnătură validă', 'semnături valide')}; revotul e permis: ${replaced === 0 ? 'nimeni nu a votat din nou' : `${count(replaced, 'buletin înlocuit', 'buletine înlocuite')} de un vot ulterior al aceluiași credential`}, se numără ultimul`
+        : `${count(board.length, 'semnătură validă', 'semnături valide')}, fiecare credential votează o singură dată`,
     )
-    creds.details.push(`${bundle.registrations.length} credentiale înregistrate, ${seen.size} au votat`)
-    if (registrar) creds.details.push(`Toate cele ${bundle.registrations.length} înregistrări sunt semnate de autoritatea de înregistrare`)
+    creds.details.push(
+      `${count(bundle.registrations.length, 'credential înregistrat', 'credentiale înregistrate')}, ${seen.size} ${seen.size === 1 ? 'a votat' : 'au votat'}`,
+    )
+    const regs = bundle.registrations.length
+    if (registrar && regs > 0) {
+      creds.details.push(
+        regs === 1
+          ? 'Înregistrarea e semnată de autoritatea de înregistrare'
+          : `Toate cele ${count(regs, '', 'înregistrări')} sunt semnate de autoritatea de înregistrare`,
+      )
+    }
   }
 
   // 3. Dovezile ZK
@@ -420,8 +459,8 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
     if (proofs.status === 'ok') {
       proofs.details.push(
         ranges.length > 1
-          ? `${board.length} buletine × ${n} dovezi 0/1 + câte o dovadă a sumei în fiecare din cele ${ranges.length} scrutine de pe buletin: toate valide`
-          : `${board.length} buletine × ${n} dovezi 0/1 + dovada sumei: toate valide`,
+          ? `${count(board.length, 'buletin', 'buletine')} × ${count(n, 'dovadă 0/1', 'dovezi 0/1')} + câte o dovadă a sumei în fiecare din cele ${count(ranges.length, 'scrutin', 'scrutine')} de pe buletin: toate valide`
+          : `${count(board.length, 'buletin', 'buletine')} × ${count(n, 'dovadă 0/1', 'dovezi 0/1')} + dovada sumei: toate valide`,
       )
     }
   }
@@ -453,8 +492,10 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
     if (aggregateStep.status === 'ok') {
       aggregateStep.details.push(
         counted.length === board.length
-          ? `Suma celor ${board.length} buletine coincide cu agregatul publicat`
-          : `Suma celor ${counted.length} buletine numărate (ultimul al fiecărui credential, din ${board.length} pe board) coincide cu agregatul publicat`,
+          ? board.length === 1
+            ? 'Singurul buletin coincide cu agregatul publicat'
+            : `Suma celor ${count(board.length, '', 'buletine')} coincide cu agregatul publicat`
+          : `Suma ${counted.length === 1 ? 'singurului buletin numărat' : `celor ${count(counted.length, '', 'buletine numărate')}`} (ultimul al fiecărui credential, din ${board.length} pe board) coincide cu agregatul publicat`,
       )
     }
   }
@@ -491,7 +532,11 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
     if (threshold === null && partials.length !== election.trustees.length)
       fail(dec, 'decriptări parțiale', 'Numărul decriptărilor nu corespunde numărului de trustees')
     if (threshold !== null && contributors.length < threshold) {
-      fail(dec, 'decriptări parțiale', `Sunt ${contributors.length} decriptări, pragul cere ${threshold}`)
+      fail(
+        dec,
+        'decriptări parțiale',
+        `${contributors.length === 1 ? 'Este o singură decriptare' : `Sunt ${count(contributors.length, '', 'decriptări')}`}, pragul cere ${threshold}`,
+      )
     }
     if (dec.status === 'ok') {
       try {
@@ -526,8 +571,8 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
         if (dec.status === 'ok') {
           dec.details.push(
             threshold === null
-              ? `${partials.length} decriptări cu dovezi valide; totaluri: ${counts.join(', ')}`
-              : `${contributors.length} decriptări (pragul: ${threshold} din ${election.trustees.length}) cu dovezi față de Y'ⱼ, combinate prin interpolare Lagrange; totaluri: ${counts.join(', ')}`,
+              ? `${count(partials.length, 'decriptare cu dovezi valide', 'decriptări cu dovezi valide')}; totaluri: ${counts.join(', ')}`
+              : `${count(contributors.length, 'decriptare', 'decriptări')} (pragul: ${threshold} din ${election.trustees.length}) cu dovezi față de Y'ⱼ, combinate prin interpolare Lagrange; totaluri: ${counts.join(', ')}`,
           )
         }
       } catch (err) {
@@ -560,8 +605,10 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
       }
     }
     if (audit.status === 'ok') {
-      audit.details.push(`${log.length} intrări legate corect; ultima: ${log.at(-1)?.action ?? '—'}`)
-      if (protocol >= 2) audit.details.push('Toate angajamentele cheilor apar în jurnal înaintea primei chei dezvăluite')
+      audit.details.push(`${count(log.length, 'intrare legată corect', 'intrări legate corect')}; ultima: ${log.at(-1)?.action ?? '—'}`)
+      if (protocol >= 2 && log.some((e) => e?.action === 'trustee.commit')) {
+        audit.details.push('Toate angajamentele cheilor apar în jurnal înaintea primei chei dezvăluite')
+      }
     }
     options.onProgress?.('audit', log.length, log.length)
   }

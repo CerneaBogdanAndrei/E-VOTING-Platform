@@ -1063,6 +1063,37 @@ const variants = [
       b.auditLog = null
     },
   ],
+  [
+    'doua-scrutine-revot',
+    'in-configurare-cheie-lipsa',
+    'Scrutin în configurare: un trustee nu și-a trimis încă cheia (pasul cheilor e sărit, nu picat)',
+    (b) => {
+      b.election.status = 'draft'
+      b.election.publicKey = null
+      b.election.trustees[1].publicKeyShare = null
+      b.election.trustees[1].keyProof = null
+      b.board = []
+      b.registrations = []
+      b.tally = null
+      b.result = null
+    },
+  ],
+  [
+    'prag-2-din-3',
+    'in-configurare-dkg-neterminat',
+    'Scrutin t-din-n în configurare: cheile sunt trimise, dar împărțirile și confirmările nu (pasul cheilor e sărit)',
+    (b) => {
+      b.election.status = 'draft'
+      for (const t of b.election.trustees) {
+        t.dkg = null
+        t.dkgConfirmed = false
+      }
+      b.board = []
+      b.registrations = []
+      b.tally = null
+      b.result = null
+    },
+  ],
   ['prag-2-din-3', 'prag-neatins', 'O singură decriptare parțială, pragul cere două', (b) => b.tally.partials.pop()],
   ['prag-2-din-3', 'impartire-lipsa', 'Împărțirea celui de-al doilea trustee lipsește', (b) => (b.election.trustees[1].dkg = null)],
   ['prag-2-din-3', 'neconfirmat', 'Al treilea trustee nu a confirmat părțile primite', (b) => (b.election.trustees[2].dkgConfirmed = false)],
@@ -1092,8 +1123,14 @@ for (const [base, name, description, change] of variants) {
   const expected = await expectation(bundle)
   variantVectors.push({ name, base, description, changes: diff(bases[base], bundle), expected })
 }
-const mustFail = variantVectors.filter((v) => !['anulat', 'vot-deschis', 'protocolul-1'].includes(v.name))
+const mustFail = variantVectors.filter(
+  (v) => !['anulat', 'vot-deschis', 'protocolul-1', 'in-configurare-cheie-lipsa', 'in-configurare-dkg-neterminat'].includes(v.name),
+)
 for (const v of mustFail) assert(!v.expected.ok, `varianta ${v.name} trebuie să pice`)
+for (const name of ['in-configurare-cheie-lipsa', 'in-configurare-dkg-neterminat']) {
+  const v = variantVectors.find((x) => x.name === name)
+  assert(v.expected.ok && v.expected.steps.keys === 'skipped', `varianta ${name}: cheile sărite, verificarea trece`)
+}
 
 const vectors = {
   format: 'evoting-test-vectors',

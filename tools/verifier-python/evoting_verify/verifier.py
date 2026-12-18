@@ -58,6 +58,14 @@ MAX_LISTED_FAILURES = 50
 TIMESTAMP_CLOCK_SKEW_MS = 5 * 60_000
 
 
+def count(n: int, one: str, many: str) -> str:
+    """Numărul cu substantivul acordat, ca în română: „1 buletin”, „5 buletine”, „20 de buletine”, „101 buletine”."""
+    if n == 1:
+        return f"1 {one}"
+    last_two = abs(n) % 100
+    return f"{n} {'de ' if n != 0 and (last_two == 0 or last_two >= 20) else ''}{many}"
+
+
 class BundleError(ValueError):
     """Datele nu sunt un pachet de audit (codul de ieșire 2)."""
 
@@ -189,10 +197,16 @@ def verify_election(
     keys = step("keys")
     if not trustees:
         keys.fail("trustees", "Scrutinul publicat nu are niciun trustee, deci cheia lui nu poate fi verificată")
+    # în configurare, trustees își trimit cheile pe rând: una care lipsește încă e o etapă, nu o problemă (SPECIFICATIE §16.1)
+    draft = get(election, "status") == "draft"
+    pending_keys = 0
     for t in trustees:
         share, proof = get(t, "publicKeyShare"), get(t, "keyProof")
         if not js_truthy(share) or not js_truthy(proof):
-            keys.fail(trustee_name(t), "Lipsește cheia publică sau dovada Schnorr")
+            if draft:
+                pending_keys += 1
+            else:
+                keys.fail(trustee_name(t), "Lipsește cheia publică sau dovada Schnorr")
         elif not verify_trustee_key(eid, t["id"], share, proof):
             keys.fail(trustee_name(t), "Dovada Schnorr a cheii nu e validă")
     if v2:
@@ -205,12 +219,20 @@ def verify_election(
                 keys.fail(trustee_name(t), "Lipsește angajamentul cheii (publicat înaintea ei)")
             elif not matches_commitment(eid, t["id"], share, proof, commitment):
                 keys.fail(trustee_name(t), "Cheia dezvăluită nu corespunde angajamentului publicat înainte")
+    if keys.status == "ok" and pending_keys > 0:
+        keys.status = "skipped"
+        missing = (
+            "trustees nu și-au trimis încă cheile"
+            if pending_keys == len(trustees)
+            else f"{count(pending_keys, 'trustee nu și-a', 'trustees nu și-au')} trimis încă cheia"
+        )
+        keys.details.append(f"Scrutinul e în configurare: {missing}; cheile trimise până acum au dovezi valide")
     if keys.status == "ok":
         expected = combine_public_keys([t["publicKeyShare"] for t in trustees])
         if expected != get(election, "publicKey"):
             keys.fail("cheia scrutinului", "Y publicat ≠ Y₁ + … + Yₙ")
         else:
-            keys.details.append(f"{len(trustees)} chei Yᵢ cu dovezi valide; Y = ΣYᵢ")
+            keys.details.append(f"{count(len(trustees), 'cheie Yᵢ cu dovadă validă', 'chei Yᵢ cu dovezi valide')}; Y = ΣYᵢ")
             if v2:
                 keys.details.append("Fiecare cheie corespunde angajamentului ei, publicat înainte ca vreo cheie să fie dezvăluită")
     participants = [Participant(t["id"], k + 1, coalesce(get(t, "publicKeyShare"), "")) for k, t in enumerate(trustees)]
@@ -222,10 +244,14 @@ def verify_election(
         else:
             threshold = int(threshold)
             dealings = []
+            pending_dkg = 0
             for k, t in enumerate(trustees):
                 dkg = get(t, "dkg")
                 if not js_truthy(dkg):
-                    keys.fail(trustee_name(t), "Lipsește împărțirea cheii (runda a doua a generării distribuite)")
+                    if draft:
+                        pending_dkg += 1
+                    else:
+                        keys.fail(trustee_name(t), "Lipsește împărțirea cheii (runda a doua a generării distribuite)")
                     continue
                 dealing = {"trusteeId": t["id"], **dkg} if isinstance(dkg, dict) else dkg
                 problem = check_dealing(dealing, threshold, participants[k], participants)
@@ -234,8 +260,14 @@ def verify_election(
                 else:
                     dealings.append(dealing)
                 if not js_truthy(get(t, "dkgConfirmed")):
-                    keys.fail(trustee_name(t), "Nu a confirmat părțile primite (runda a treia)")
-            if keys.status == "ok":
+                    if draft:
+                        pending_dkg += 1
+                    else:
+                        keys.fail(trustee_name(t), "Nu a confirmat părțile primite (runda a treia)")
+            if keys.status == "ok" and pending_dkg > 0:
+                keys.status = "skipped"
+                keys.details.append("Scrutinul e în configurare: generarea distribuită a cheii (t-din-n) nu e încă gata")
+            elif keys.status == "ok":
                 for p in participants:
                     verification_keys[p.trustee_id] = verification_key(dealings, p.index)
                 keys.details.append(
@@ -293,7 +325,7 @@ def verify_election(
         else:
             chain.details.append(f"Intrarea #{seq} corespunde hash-ului publicat independent")
     if chain.status == "ok":
-        chain.details.append(f"{len(board)} intrări legate corect; ultimul hash {head[:16]}…")
+        chain.details.append(f"{count(len(board), 'intrare legată corect', 'intrări legate corect')}; ultimul hash {head[:16]}…")
 
     # 1b. Marca de timp
     stamp = step("timestamp")
@@ -323,7 +355,7 @@ def verify_election(
                 if get(ts, "boardHead") != expected_head:
                     stamp.fail(where, f"Hash-ul marcat nu e cel al intrării #{seq} din registru: registrul a fost rescris")
                 if finished and seq != len(board):
-                    stamp.fail(where, f"Marca acoperă {seq} buletine, registrul de la închidere are {len(board)}")
+                    stamp.fail(where, f"Marca acoperă {count(seq, 'buletin', 'buletine')}, registrul de la închidere are {len(board)}")
             if stamp.status == "ok":
                 statement = board_timestamp_statement(eid, seq, get(ts, "boardHead"))
                 if timestamp is not None:
@@ -333,7 +365,7 @@ def verify_election(
                     stamp.details.extend(check.details)
                 else:
                     stamp.status = "skipped"
-                    stamp.details.append(f"Marca se referă la registrul publicat ({seq} buletine); semnătura autorității nu a fost verificată")
+                    stamp.details.append(f"Marca se referă la registrul publicat ({count(seq, 'buletin', 'buletine')}); semnătura autorității nu a fost verificată")
                 last = parse_date_ms(get(board[seq - 1], "receivedAt")) if seq > 0 else None
                 marked = parse_date_ms(get(ts, "genTime"))
                 if marked is None:
@@ -387,16 +419,25 @@ def verify_election(
     if creds.status == "ok":
         creds.details.append(
             (
-                f"{len(board)} semnături valide; revotul e permis: "
-                + ("nimeni nu a votat din nou" if replaced == 0 else f"{replaced} buletine înlocuite de un vot ulterior al aceluiași credential")
+                f"{count(len(board), 'semnătură validă', 'semnături valide')}; revotul e permis: "
+                + (
+                    "nimeni nu a votat din nou"
+                    if replaced == 0
+                    else f"{count(replaced, 'buletin înlocuit', 'buletine înlocuite')} de un vot ulterior al aceluiași credential"
+                )
                 + ", se numără ultimul"
             )
             if revote
-            else f"{len(board)} semnături valide, fiecare credential votează o singură dată"
+            else f"{count(len(board), 'semnătură validă', 'semnături valide')}, fiecare credential votează o singură dată"
         )
-        creds.details.append(f"{len(registrations)} credentiale înregistrate, {len(seen)} au votat")
-        if js_truthy(registrar):
-            creds.details.append(f"Toate cele {len(registrations)} înregistrări sunt semnate de autoritatea de înregistrare")
+        voted = len(seen)
+        creds.details.append(f"{count(len(registrations), 'credential înregistrat', 'credentiale înregistrate')}, {voted} {'a votat' if voted == 1 else 'au votat'}")
+        if js_truthy(registrar) and registrations:
+            creds.details.append(
+                "Înregistrarea e semnată de autoritatea de înregistrare"
+                if len(registrations) == 1
+                else f"Toate cele {count(len(registrations), '', 'înregistrări')} sunt semnate de autoritatea de înregistrare"
+            )
 
     # 3. Dovezile ZK
     proofs = step("proofs")
@@ -417,9 +458,9 @@ def verify_election(
             proofs.fail(f"{where}, {option_name(check.candidate)}" if check.candidate is not None else where, check.reason)
         if proofs.status == "ok":
             proofs.details.append(
-                f"{len(board)} buletine × {n} dovezi 0/1 + câte o dovadă a sumei în fiecare din cele {len(ranges)} scrutine de pe buletin: toate valide"
+                f"{count(len(board), 'buletin', 'buletine')} × {count(n, 'dovadă 0/1', 'dovezi 0/1')} + câte o dovadă a sumei în fiecare din cele {count(len(ranges), 'scrutin', 'scrutine')} de pe buletin: toate valide"
                 if len(ranges) > 1
-                else f"{len(board)} buletine × {n} dovezi 0/1 + dovada sumei: toate valide"
+                else f"{count(len(board), 'buletin', 'buletine')} × {count(n, 'dovadă 0/1', 'dovezi 0/1')} + dovada sumei: toate valide"
             )
 
     # 4. Agregatul
@@ -447,9 +488,11 @@ def verify_election(
                     aggregate_step.fail(f"candidatul {option_name(j)}", "Agregatul publicat nu e suma criptotextelor din registru")
         if aggregate_step.status == "ok":
             aggregate_step.details.append(
-                f"Suma celor {len(board)} buletine coincide cu agregatul publicat"
+                ("Singurul buletin coincide cu agregatul publicat" if len(board) == 1 else f"Suma celor {count(len(board), '', 'buletine')} coincide cu agregatul publicat")
                 if len(counted) == len(board)
-                else f"Suma celor {len(counted)} buletine numărate (ultimul al fiecărui credential, din {len(board)} pe board) coincide cu agregatul publicat"
+                else "Suma "
+                + ("singurului buletin numărat" if len(counted) == 1 else f"celor {count(len(counted), '', 'buletine numărate')}")
+                + f" (ultimul al fiecărui credential, din {len(board)} pe board) coincide cu agregatul publicat"
             )
 
     # 5. Decriptarea și rezultatul
@@ -487,7 +530,8 @@ def verify_election(
         if threshold is None and len(partials) != len(trustees):
             dec.fail("decriptări parțiale", "Numărul decriptărilor nu corespunde numărului de trustees")
         if threshold is not None and len(contributors) < threshold:
-            dec.fail("decriptări parțiale", f"Sunt {len(contributors)} decriptări, pragul cere {threshold}")
+            shown = "Este o singură decriptare" if len(contributors) == 1 else f"Sunt {count(len(contributors), '', 'decriptări')}"
+            dec.fail("decriptări parțiale", f"{shown}, pragul cere {threshold}")
         if dec.status == "ok":
             try:
                 counts_list = get(result, "counts")
@@ -522,9 +566,9 @@ def verify_election(
                 if dec.status == "ok":
                     totals = ", ".join(map(str, counts))
                     dec.details.append(
-                        f"{len(partials)} decriptări cu dovezi valide; totaluri: {totals}"
+                        f"{count(len(partials), 'decriptare cu dovezi valide', 'decriptări cu dovezi valide')}; totaluri: {totals}"
                         if threshold is None
-                        else f"{len(contributors)} decriptări (pragul: {threshold} din {len(trustees)}) cu dovezi față de Y'ⱼ, combinate prin interpolare Lagrange; totaluri: {totals}"
+                        else f"{count(len(contributors), 'decriptare', 'decriptări')} (pragul: {threshold} din {len(trustees)}) cu dovezi față de Y'ⱼ, combinate prin interpolare Lagrange; totaluri: {totals}"
                     )
             except Exception as err:
                 dec.fail("combinare", str(err))
@@ -553,8 +597,10 @@ def verify_election(
             if reveals and commits and min(reveals) < max(commits):
                 audit.fail(f"intrarea #{min(reveals) + 1} din jurnal", "O cheie a fost dezvăluită înainte ca toți trustees să-și fi publicat angajamentul")
         if audit.status == "ok":
-            audit.details.append(f"{len(log)} intrări legate corect; ultima: {js_str(coalesce(get(log[-1], 'action'), '—')) if log else '—'}")
-            if v2:
+            audit.details.append(
+                f"{count(len(log), 'intrare legată corect', 'intrări legate corect')}; ultima: {js_str(coalesce(get(log[-1], 'action'), '—')) if log else '—'}"
+            )
+            if v2 and any(get(x, "action") == "trustee.commit" for x in log):
                 audit.details.append("Toate angajamentele cheilor apar în jurnal înaintea primei chei dezvăluite")
 
     return Report(all(s.status != "fail" for s in steps), steps, head, len(board))
