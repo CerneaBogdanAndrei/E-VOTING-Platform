@@ -5033,6 +5033,191 @@
       }
     },
     {
+      "name": "in-configurare-cheie-lipsa",
+      "base": "doua-scrutine-revot",
+      "description": "Scrutin în configurare: un trustee nu și-a trimis încă cheia (pasul cheilor e sărit, nu picat)",
+      "changes": [
+        {
+          "path": [
+            "election",
+            "status"
+          ],
+          "value": "draft"
+        },
+        {
+          "path": [
+            "election",
+            "publicKey"
+          ],
+          "value": null
+        },
+        {
+          "path": [
+            "election",
+            "trustees",
+            1,
+            "publicKeyShare"
+          ],
+          "value": null
+        },
+        {
+          "path": [
+            "election",
+            "trustees",
+            1,
+            "keyProof"
+          ],
+          "value": null
+        },
+        {
+          "path": [
+            "registrations"
+          ],
+          "value": []
+        },
+        {
+          "path": [
+            "board"
+          ],
+          "value": []
+        },
+        {
+          "path": [
+            "tally"
+          ],
+          "value": null
+        },
+        {
+          "path": [
+            "result"
+          ],
+          "value": null
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "head": "1bf906e96cdf8d1de3adfa099dbf4ba89ffff751ce756098a1605c1f8901ea9c",
+        "ballots": 0,
+        "steps": {
+          "keys": "skipped",
+          "chain": "ok",
+          "timestamp": "skipped",
+          "credentials": "ok",
+          "proofs": "skipped",
+          "aggregate": "skipped",
+          "decryption": "skipped",
+          "audit": "ok"
+        }
+      }
+    },
+    {
+      "name": "in-configurare-dkg-neterminat",
+      "base": "prag-2-din-3",
+      "description": "Scrutin t-din-n în configurare: cheile sunt trimise, dar împărțirile și confirmările nu (pasul cheilor e sărit)",
+      "changes": [
+        {
+          "path": [
+            "election",
+            "status"
+          ],
+          "value": "draft"
+        },
+        {
+          "path": [
+            "election",
+            "trustees",
+            0,
+            "dkg"
+          ],
+          "value": null
+        },
+        {
+          "path": [
+            "election",
+            "trustees",
+            0,
+            "dkgConfirmed"
+          ],
+          "value": false
+        },
+        {
+          "path": [
+            "election",
+            "trustees",
+            1,
+            "dkg"
+          ],
+          "value": null
+        },
+        {
+          "path": [
+            "election",
+            "trustees",
+            1,
+            "dkgConfirmed"
+          ],
+          "value": false
+        },
+        {
+          "path": [
+            "election",
+            "trustees",
+            2,
+            "dkg"
+          ],
+          "value": null
+        },
+        {
+          "path": [
+            "election",
+            "trustees",
+            2,
+            "dkgConfirmed"
+          ],
+          "value": false
+        },
+        {
+          "path": [
+            "registrations"
+          ],
+          "value": []
+        },
+        {
+          "path": [
+            "board"
+          ],
+          "value": []
+        },
+        {
+          "path": [
+            "tally"
+          ],
+          "value": null
+        },
+        {
+          "path": [
+            "result"
+          ],
+          "value": null
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "head": "9dea26cd37cfeca45f93ae814b7bbda6a0f3813a9ba5ba85540271e9fb6de733",
+        "ballots": 0,
+        "steps": {
+          "keys": "skipped",
+          "chain": "ok",
+          "timestamp": "skipped",
+          "credentials": "ok",
+          "proofs": "ok",
+          "aggregate": "skipped",
+          "decryption": "skipped",
+          "audit": "ok"
+        }
+      }
+    },
+    {
       "name": "prag-neatins",
       "base": "prag-2-din-3",
       "description": "O singură decriptare parțială, pragul cere două",

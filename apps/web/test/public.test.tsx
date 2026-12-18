@@ -4,7 +4,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { encryptBallot, generateCredential } from '@evoting/crypto'
-import { api, electionParams } from '../src/api'
+import { api, demoTools, electionParams, prepareBallot, submitBallot } from '../src/api'
 import { demoElection, renderAt } from './render'
 
 describe('pagina de start', () => {
@@ -67,6 +67,40 @@ describe('board-ul public', () => {
     await user.type(input, '{Backspace}{Backspace}')
     expect(screen.queryByText(/conținutul a fost modificat/)).toBeNull()
     expect(screen.getByText(/Hash-ul recalculat în browser corespunde codului/)).toBeTruthy()
+  })
+
+  it('la revot, codul unui buletin înlocuit spune că alegătorul a votat din nou și că se numără doar ultimul', async () => {
+    const hour = 3600_000
+    const { election } = await api.createElection({
+      title: 'Revot pe registru',
+      opensAt: new Date(Date.now() - hour).toISOString(),
+      closesAt: new Date(Date.now() + 24 * hour).toISOString(),
+      candidates: [
+        { name: 'Ana', description: '' },
+        { name: 'Bogdan', description: '' },
+      ],
+      trustees: [{ name: 'T1' }],
+      allowRevote: true,
+    })
+    await demoTools!.simulateTrusteeKeys(election.id)
+    await api.importEligible(election.id, '5040312170018')
+    const e = await api.openElection(election.id)
+    const voter = generateCredential()
+    await api.registerOcr(e.id, { cnp: '5040312170018', credentialPubkey: voter.publicKey })
+    const first = await submitBallot(api, e, voter, prepareBallot(e, voter, 0))
+    const second = await submitBallot(api, e, voter, prepareBallot(e, voter, 1))
+    const { user } = renderAt(`/scrutin/${e.id}?tab=registru`)
+    const input = await screen.findByPlaceholderText('Cod de urmărire (64 de caractere hex)')
+    await user.type(input, first.trackingCode)
+    await user.click(screen.getByRole('button', { name: 'Caută' }))
+    const notice = await screen.findByText(/a votat din nou mai târziu \(buletinul #2/)
+    expect(notice.closest('.alert')!.className).toContain('alert-ok')
+    // ultimul buletin: fără notă
+    await user.clear(input)
+    await user.type(input, second.trackingCode)
+    await user.click(screen.getByRole('button', { name: 'Caută' }))
+    await screen.findByText(/Buletinul #2 e în registru/)
+    expect(screen.queryByText(/a votat din nou mai târziu/)).toBeNull()
   })
 
   it('un cod inexistent e raportat ca negăsit', async () => {
@@ -188,8 +222,14 @@ describe('procesul-verbal', () => {
     expect(screen.getByText(/Document generat la/).textContent).toContain(String(new Date().getFullYear()))
     // consultarea de demonstrație n-are cvorum: eticheta e „Cvorum”, iar valoarea o spune în cuvinte
     expect(screen.getByText('Cvorum', { selector: 'th' }).nextElementSibling!.textContent).toBe('fără cvorum')
+    // marca de timp se verifică odată cu registrul; înainte, rândul spune asta
+    const stamp = () => screen.getByText('Marca de timp de la închidere (RFC 3161)').nextElementSibling!.textContent
+    expect(stamp()).toContain('Rulează verificarea publică')
     await user.click(screen.getByRole('button', { name: 'Rulează verificarea publică' }))
     expect(await screen.findByText(/Toate verificările trec \(7 pași trecuți din 8/)).toBeTruthy()
+    expect(stamp()).toMatch(/marcă de timp/)
+    // datele personale încă nu sunt șterse: rândul lipsește
+    expect(screen.queryByText('Datele personale', { selector: 'th' })).toBeNull()
   })
 
   it('pe scrutinul deschis, verificarea din procesul-verbal spune ce se poate verifica acum, nu „toate trec”', async () => {

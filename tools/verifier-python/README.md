@@ -73,7 +73,7 @@ Algoritmii de semnătură acceptați la marca de timp: ECDSA, RSA PKCS#1 v1.5, R
 python -m unittest discover -s tools/verifier-python/tests -v
 ```
 
-`tests/test_vectors.py` trece prin toți vectorii din [`docs/test-vectors.json`](../../docs/test-vectors.json), generați din implementarea de referință de `scripts/test-vectors.mjs`: primitivele, codificările, dovezile, DKG, fișierul de cheie, cele două mărci de timp, două scrutine complete și 28 de variante modificate, la care starea fiecărui pas trebuie să fie exact cea dată de verificatorul în TypeScript. `tests/test_cli.py` verifică linia de comandă (codurile de ieșire, JSON-ul, fluxul NDJSON, `--head`, auditul Benaloh).
+`tests/test_vectors.py` trece prin toți vectorii din [`docs/test-vectors.json`](../../docs/test-vectors.json), generați din implementarea de referință de `scripts/test-vectors.mjs`: primitivele, codificările, dovezile, DKG, fișierul de cheie, cele două mărci de timp, două scrutine complete și 30 de variante modificate, la care starea fiecărui pas trebuie să fie exact cea dată de verificatorul în TypeScript. `tests/test_cli.py` verifică linia de comandă (codurile de ieșire, JSON-ul, fluxul NDJSON, `--head`, auditul Benaloh).
 
 În CI mai rulează și `apps/backend/test/python-verifier.e2e.test.ts`: un scrutin complet pe serverul real, cu PostgreSQL (ceremonia automată a cheilor cu prag 2 din 3, voturi cu revot, un audit Benaloh, închiderea cu marca autorității de timp de test, decriptarea a doi trustees, ștergerea datelor de identitate), apoi acest verificator pe pachetul exportat (exit 0), pe unul modificat (exit 1) și pe date care nu sunt un pachet de audit (exit 2).
 

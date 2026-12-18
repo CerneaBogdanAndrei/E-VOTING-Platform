@@ -2,7 +2,7 @@
 // opțional față de hash-ul publicat independent. Codul de ieșire e 0 doar dacă trece tot.
 
 import { readFile, writeFile } from 'node:fs/promises'
-import { ApiError, createHttpClient, decimal, fetchAuditBundleStream, type AuditBundleResponse } from '@evoting/api'
+import { ApiError, createHttpClient, decimal, fetchAuditBundleStream, plural, type AuditBundleResponse } from '@evoting/api'
 import { createTimestampVerifier, FREETSA_ROOT_PEM } from '@evoting/api/timestamp'
 import { sequentialWork, verifyElection, type BallotWork, type StepId } from '@evoting/crypto'
 import { createNodeWork, defaultThreads } from '@evoting/crypto/node'
@@ -68,7 +68,9 @@ export async function verify(options: VerifyOptions) {
   const quiet = options.json
   if (!quiet) {
     console.log(`\n${e.title}  [${e.id}]`)
-    console.log(`Stare: ${e.status} · ${bundle.board.length} buletine · ${bundle.registrations.length} credentiale înregistrate\n`)
+    console.log(
+      `Stare: ${e.status} · ${plural(bundle.board.length, 'buletin', 'buletine')} · ${plural(bundle.registrations.length, 'credential înregistrat', 'credentiale înregistrate')}\n`,
+    )
   }
 
   const publishedHead = parseHead(options.head)

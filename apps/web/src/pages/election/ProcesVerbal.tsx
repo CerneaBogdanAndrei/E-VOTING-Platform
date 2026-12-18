@@ -37,9 +37,18 @@ function verdict(report: VerificationReport) {
   const skipped = report.steps.filter((s) => s.status === 'skipped').length
   // rezultatul nepublicat încă: pasul decriptării sărit (marca de timp poate lipsi și după rezultat)
   const pending = report.steps.find((s) => s.id === 'decryption')?.status === 'skipped'
-  const counts = `${passed} pași trecuți din ${report.steps.length}${skipped ? `; ${skipped} ${skipped === 1 ? 'sărit' : 'săriți'}` : ''}, ${report.ballots} buletine`
+  const counts = `${passed} ${passed === 1 ? 'pas trecut' : 'pași trecuți'} din ${report.steps.length}${skipped ? `; ${skipped} ${skipped === 1 ? 'sărit' : 'săriți'}` : ''}, ${plural(report.ballots, 'buletin', 'buletine')}`
   if (!report.ok) return `VERIFICAREA A PICAT (${counts})`
   return `${pending ? 'Tot ce se poate verifica acum trece' : 'Toate verificările trec'} (${counts})`
+}
+
+/** Marca de timp, din pasul ei al verificării publice (pachetul de audit se descarcă doar la verificare). */
+function timestampLine(report: VerificationReport | undefined): string {
+  if (!report) return 'Se verifică împreună cu registrul: butonul „Rulează verificarea publică” de mai sus.'
+  const step = report.steps.find((s) => s.id === 'timestamp')
+  if (!step) return '—'
+  if (step.status === 'fail') return `Nu trece: ${step.failures.map((f) => f.message).join('; ')}`
+  return step.details.join(' ') || (step.status === 'skipped' ? 'Fără marcă de timp.' : 'Verificată.')
 }
 
 export function ProcesVerbal() {
@@ -260,6 +269,19 @@ export function ProcesVerbal() {
                 {head.seq}:{head.hash}
               </td>
             </tr>
+            <tr>
+              <th>Marca de timp de la închidere (RFC 3161)</th>
+              <td>{timestampLine(verification?.report)}</td>
+            </tr>
+            {e.purgedAt && (
+              <tr>
+                <th>Datele personale</th>
+                <td>
+                  Șterse definitiv la {formatFullDateTime(e.purgedAt)}: lista alegătorilor eligibili și legătura dintre persoane și credentiale. Registrul,
+                  rezultatul și jurnalul de audit rămân publice și verificabile.
+                </td>
+              </tr>
+            )}
             <tr>
               <th>Verificarea publică</th>
               <td>
