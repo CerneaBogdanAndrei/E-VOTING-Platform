@@ -4,7 +4,7 @@ Toate schimbările importante ale proiectului, pe versiuni. Formatul urmează [K
 
 ## [Unreleased]
 
-Pregătirea versiunii 1.0.0: prima versiune stabilă, după dezvoltarea din 16 noiembrie – 17 decembrie 2026 (descrisă în `docs/GHID-COMPLET.md`, Partea 9).
+Pregătirea versiunii 1.0.0: prima versiune stabilă, după dezvoltarea din 16 noiembrie – 18 decembrie 2026 (descrisă în `docs/GHID-COMPLET.md`, Partea 9).
 
 ### Securitate
 
@@ -25,6 +25,13 @@ Pregătirea versiunii 1.0.0: prima versiune stabilă, după dezvoltarea din 16 n
 - Marca de timp RFC 3161 pe registru la închiderea votului (implicit FreeTSA, `TSA_URL`), reîncercată dacă autoritatea nu răspunde, verificată de site și de CLI-uri până la rădăcina autorității (`--tsa-ca` pentru altele).
 - Auditul Benaloh pe alt dispozitiv, ca în Helios: aplicația publică buletinul auditat sub un cod scurt (ABCD-EFGH), iar site-ul reface criptarea după cod.
 - Verificatorul public are doi pași noi („Marca de timp de la închidere”, „Jurnalul de audit”); verdictul „rezultat nepublicat” depinde doar de pasul decriptării.
+
+### Specificația și verificatorul independent
+
+- `docs/SPECIFICATIE.md`: specificația completă a protocolului (versiunea 2), de sine stătătoare: codificările, hash-urile, fiecare dovadă cu domeniul și contextul ei, registrul, DKG-ul t-din-n, numărarea, jurnalul, marca de timp, pachetul de audit și regulile exacte ale celor opt pași ai verificatorului.
+- `docs/test-vectors.json`, generat determinist din implementarea reală de `scripts/test-vectors.mjs` (cu `--check` în CI): primitivele (cu vectorii din RFC 9496 și RFC 8032), dovezile, DKG, fișierul de cheie, două mărci de timp, două scrutine complete și 28 de variante modificate, cu rezultatul așteptat al fiecărui pas.
+- `tools/verifier-python/`: un al doilea verificator, în Python, scris doar după specificație (ristretto255 și Ed25519 de la zero; `cryptography` și `asn1crypto` doar pentru marca de timp), cu raport lizibil sau JSON, coduri de ieșire 0/1/2 și auditul Benaloh. Dă aceleași rezultate ca verificatorul în TypeScript pe toți vectorii; în CI verifică și un scrutin complet desfășurat pe serverul real și pe PostgreSQL.
+- Reparate, găsite de verificatorul în Python: certificatele autorității de timp de test aveau numele codificat ne-DER; funcția care pregătea octeții pentru WebCrypto nu copia corect un `Buffer` din Node. Specificația cere explicit acceptarea formei BER a conținutului mărcii de timp.
 
 ### Trustees
 

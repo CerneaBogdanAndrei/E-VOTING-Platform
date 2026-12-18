@@ -1,6 +1,6 @@
 # Auditul codului criptografic
 
-**Data:** 15 decembrie 2026. **Cine:** Claude (asistentul de programare care a scris și codul), la cererea autorului lucrării.
+**Data:** 15 decembrie 2026, actualizat pe 18 decembrie (verificarea independentă, secțiunea 4). **Cine:** Claude (asistentul de programare care a scris și codul), la cererea autorului lucrării.
 
 **Limita acestui audit.** E o revizuire internă, făcută riguros, dar nu e un audit independent. Cine a scris codul are aceleași puncte oarbe când îl recitește. Un audit extern (o firmă specializată sau un criptograf care n-a lucrat la proiect) rămâne recomandat înainte de alegeri reale. Pentru o lucrare de licență, documentul arată ce s-a verificat, cum, ce s-a găsit și ce s-a reparat.
 
@@ -109,8 +109,10 @@ Scrutinele create înainte (protocolul 1) se verifică în continuare după regu
 
 Protecția anti-clonare adăugată pe 15 decembrie are două limite asumate (ANALIZA.md, punctul 18):
 
-- **Active Authentication:** semnătura cipului e verificată de server, dar provocarea de 8 octeți o alege telefonul la citire, nu serverul la înscriere. Dovedește că datele au fost citite de pe cipul original, nu că acel cip e prezent la fiecare înscriere.
-  - **Reparată în versiunea 1.0 (17 decembrie):** la scrutinele „doar NFC”, provocarea o dă serverul chiar înaintea înscrierii (`POST /elections/:id/register/nfc/challenge`): 8 octeți aleatori, legați de scrutin, de unică folosință, valabili 5 minute (tabela `nfc_challenges`, migrarea 018). Cipul o semnează la citire, iar serverul verifică semnătura cu cheia din DG15, al cărui hash e semnat de stat în SOD; o semnătură veche nu mai poate fi refolosită. Condiția: cipul să aibă DG15. Politica per scrutin decide ce se întâmplă cu documentele fără DG15: acceptate („Dacă e disponibilă”, implicit) sau refuzate („Obligatorie”). Codul: `apps/backend/src/registration/registration.service.ts`, `nfc/chip-auth.ts`; testele: `apps/backend/test/active-auth.e2e.test.ts`.
+- **Active Authentication:** semnătura cipului e verificată de server, dar provocarea de 8 octeți o alegea telefonul la citire, nu serverul la înscriere. Dovedea că datele au fost citite de pe cipul original, nu că acel cip e prezent la fiecare înscriere (o semnătură înregistrată odată putea fi refolosită).
+  - **Reparată în versiunea 1.0 (17 decembrie), la scrutinele „doar NFC”:** provocarea o dă serverul chiar înaintea înscrierii, `POST /elections/:id/register/nfc/challenge`: 8 octeți aleatori, legați de scrutin, de unică folosință și valabili 5 minute (tabela `nfc_challenges`, migrarea 018). Aplicația o trimite cipului la citire (ecranul „Confirmă cu cipul”, `apps/mobile/src/app/scrutin/[id]/cip.tsx`; modulul Kotlin `readDocument(can, challenge)` din `apps/mobile/modules/evoting-nfc/.../EvotingNfcModule.kt`), cipul o semnează cu cheia lui secretă, iar serverul verifică semnătura (ECDSA sau RSA ISO 9796-2) cu cheia publică din DG15, al cărui hash e semnat de stat în SOD. Serverul consumă provocarea atomic (un singur `UPDATE … RETURNING`: doar pentru acest scrutin, nefolosită și neexpirată), înaintea înscrierii, deci o semnătură veche sau provocarea altui scrutin nu mai trec.
+  - **Condiția: cipul trebuie să aibă DG15.** Politica per scrutin (`elections.active_auth`) decide ce se întâmplă cu documentele fără DG15: acceptate cu dovezile de la citire („Dacă e disponibilă”, implicit) sau refuzate cu `AA_UNSUPPORTED` („Obligatorie”). Celelalte coduri: `AA_CHALLENGE_REQUIRED` (lipsește provocarea), `AA_CHALLENGE_INVALID` (expirată, folosită, a altui scrutin sau alta decât cea semnată), `AA_INVALID` (lipsesc DG15 sau semnătura, ori semnătura nu trece), `AA_UNVERIFIABLE` (cheia sau semnătura nu pot fi înțelese, de exemplu o curbă necunoscută; doar la politica „Obligatorie”, altfel nu e luată drept dovadă de clonare). Rezultatul apare în înregistrare ca `chipCheck = "active-authentication-server"`. Dacă cartea electronică românească are DG15 în aplicația ICAO rămâne de văzut pe un document real (ANALIZA.md, punctul 18).
+  - **Codul:** `apps/backend/src/registration/registration.service.ts` (provocarea și consumarea ei), `apps/backend/src/nfc/chip-auth.ts` (verificarea semnăturii), `packages/api/src/active-authentication.ts` (politica și mesajele). **Testele:** `apps/backend/test/active-auth.e2e.test.ts`, cinci cazuri: politica la creare și în configurare; cipul cu DG15 care semnează provocarea, de unică folosință; provocarea altui scrutin, una expirată, alta decât cea semnată sau o semnătură greșită, refuzate; documentul fără DG15 la cele două politici; scrutinele cu OCR, unde rămân dovezile de la citire. Plus `apps/backend/test/chip-auth.test.ts` pentru semnăturile ECDSA și RSA ISO 9796-2.
 - **Chip Authentication:** e nerepudiabilă prin construcție, deci serverul nu o poate reface. Primește rezultatul de la aplicație și verifică doar că DG14 (cheia cipului) e semnat de stat.
 
 O variantă complet verificabilă de server ar fi un server care joacă rolul terminalului, cu telefonul doar ca releu, ca la cartea de identitate germană (eID-Server).
@@ -124,7 +126,23 @@ Pe lângă reparațiile A4 și A5, versiunea 1.0 a adăugat patru mecanisme, fie
 - **Auditul Benaloh pe alt dispozitiv** (migrarea 015): verificarea făcută chiar de telefonul auditat nu ajunge, pentru că un telefon compromis ar putea minți și acolo. Buletinul auditat se publică sub un cod scurt, iar site-ul reface criptarea pe alt dispozitiv. Serverul verifică doar forma, ca un buletin criptat greșit să rămână vizibil.
 - **Pseudonimul CNP diferit la fiecare scrutin**: HMAC-SHA256(k, LP("evoting/v2/cnp-pseudonym", scrutin, CNP)). Cine vede baza nu mai poate lega aceeași persoană între scrutine. După perioada de contestații, datele de identitate se pot șterge definitiv (migrarea 016), fără efect asupra verificării publice.
 
-## 4. Ce a trecut verificarea
+## 4. Verificarea independentă: specificația, vectorii de test și al doilea verificator (18 decembrie)
+
+Un singur verificator, scris de aceeași persoană ca restul codului, poate avea aceleași greșeli ca implementarea. De aceea, versiunea 1.0 are:
+
+- **Specificația protocolului**, [`docs/SPECIFICATIE.md`](SPECIFICATIE.md): de sine stătătoare, cu tot ce trebuie pentru un verificator nou (codificările, hash-urile, fiecare dovadă cu domeniul și contextul ei, registrul, DKG, numărarea, jurnalul, marca de timp, pachetul de audit și regulile exacte ale celor opt pași).
+- **Vectorii de test**, [`docs/test-vectors.json`](test-vectors.json), generați din implementarea reală de `scripts/test-vectors.mjs`, determinist: primitivele (cu vectorii oficiali din RFC 9496, anexa A, și RFC 8032, secțiunea 7.1, verificați întâi față de `@noble/curves`), codificările, dovezile, DKG, fișierul de cheie, două mărci de timp, două scrutine complete și 28 de variante modificate, fiecare cu starea așteptată a celor opt pași. CI-ul îi reface și îi compară (`node scripts/test-vectors.mjs --check`).
+- **Al doilea verificator, în Python** ([`tools/verifier-python/`](../tools/verifier-python/README.md)), scris doar după specificație, fără cod comun: ristretto255, Ed25519 strict, toată logica protocolului, cu biblioteca standard; `cryptography` și `asn1crypto` doar pentru CMS și X.509. Trece pe toți vectorii (39 de teste unittest), iar la toate cele 30 de scrutine (2 de bază și 28 modificate) dă exact aceeași stare, pas cu pas, ca verificatorul în TypeScript. În CI, testul `apps/backend/test/python-verifier.e2e.test.ts` desfășoară un scrutin complet pe serverul real și pe PostgreSQL (ceremonia automată cu prag 2 din 3, revot, audit Benaloh, marca autorității de test, decriptarea a doi trustees, ștergerea GDPR); verificatorul în Python trece pe pachetul exportat (exit 0), pică pe unul cu un criptotext schimbat sau cu un rezultat falsificat (exit 1) și refuză datele care nu sunt un pachet de audit (exit 2).
+
+**Ce a găsit.** Nicio greșeală în protocol sau în verificatorul public: la toți vectorii, cele două implementări sunt de acord. Trei lucruri mai mici, toate reparate:
+
+1. Autoritatea de timp de test (`packages/api/src/timestamp/test-tsa.ts`) punea toate atributele numelui din certificate într-un singur SET, neordonat. E BER acceptat de pkijs, dar nu DER, iar `cryptography` (Rust) refuză certificatul. Reparat: câte un atribut în fiecare RDN, ca la autoritățile reale. FreeTSA, folosită în producție, nu era afectată.
+2. pkijs scrie `eContent` din marca de timp ca OCTET STRING construit (din bucăți). E valid în CMS (BER, RFC 5652), dar clasele standard din `asn1crypto` îl acceptă doar primitiv. Specificația spune acum explicit că verificatorul trebuie să accepte ambele forme (§14), iar vectorii au câte o marcă din fiecare.
+3. Funcția care copia octeții pentru WebCrypto în `packages/api/src/timestamp/` folosea `slice()`, care la un `Buffer` din Node nu copiază: o declarație dată ca `Buffer` ar fi fost hash-uită împreună cu tot bazinul de memorie, iar marca ar fi părut greșită. Aplicația trimite doar `Uint8Array`, deci nu era afectată; funcția copiază acum corect orice `Uint8Array`, cu un test de regresie.
+
+**Limita.** Verificatorul în Python e o implementare independentă (alt limbaj, fără cod comun, scrisă după document), nu un auditor independent: l-a scris tot Claude. Prinde greșelile de implementare și ambiguitățile specificației, nu și o greșeală de proiectare pe care specificația ar descrie-o fidel.
+
+## 5. Ce a trecut verificarea
 
 | Verificat | Rezultat |
 | --- | --- |
@@ -141,9 +159,9 @@ Pe lângă reparațiile A4 și A5, versiunea 1.0 a adăugat patru mecanisme, fie
 | Datele personale și sesiunile | HMAC-SHA256 pe CNP, cu o cheie de 256 de biți ținută în afara bazei. Sesiunile sunt semnate HMAC și comparate cu `timingSafeEqual`. |
 | Passive Authentication | Se verifică SOD-ul (CMS), hash-urile grupurilor de date, atributele semnate, semnătura Document Signer-ului, lanțul până la CSCA și perioadele de valabilitate. Pe 15 decembrie s-au adăugat DG14 și DG15. |
 
-## 5. Ce ar adăuga un audit extern
+## 6. Ce ar adăuga un audit extern
 
-- O privire nouă, fără ipotezele autorului.
+- O privire nouă, fără ipotezele autorului; de exemplu, un al treilea verificator scris de altcineva doar după `docs/SPECIFICATIE.md` și verificat pe `docs/test-vectors.json`.
 - Fuzzing pe toate intrările serverului: buletine, decriptări, pachete de audit.
 - Măsurarea efectivă a scurgerilor prin timp, pe telefon și pe calculatorul trustee-ului.
 - O analiză formală a protocolului complet: verificabilitate, confidențialitatea votului (ballot privacy), cu un instrument ca ProVerif sau Tamarin, cum s-a făcut pentru Belenios.
