@@ -365,6 +365,33 @@ class ElectionsTest(unittest.TestCase):
             with self.subTest(e["name"]):
                 self.check(e["bundle"], e["expected"], e["name"])
 
+    def test_timestamp_clock_skew(self):
+        """Ora mărcii poate fi cu cel mult 5 minute înaintea ultimului buletin (ceasuri diferite), nu mai mult."""
+        from datetime import datetime, timedelta, timezone
+
+        from evoting_verify.rfc3161 import TimestampCheck
+        from evoting_verify.verifier import TIMESTAMP_CLOCK_SKEW_MS
+
+        base = self.bases["doua-scrutine-revot"]["bundle"]
+        last = datetime.fromisoformat(base["board"][-1]["receivedAt"])
+
+        def status(delta_ms: int) -> str:
+            bundle = copy.deepcopy(base)
+            when = (last + timedelta(milliseconds=delta_ms)).astimezone(timezone.utc)
+            bundle["timestamp"] = {
+                "boardSeq": len(bundle["board"]),
+                "boardHead": bundle["board"][-1]["hash"],
+                "tsaUrl": "https://tsa.test",
+                "token": "AA==",
+                "genTime": when.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+            }
+            report = verify_election(bundle, timestamp=lambda ts, statement: TimestampCheck(True))
+            return next(s.status for s in report.steps if s.id == "timestamp")
+
+        self.assertEqual(status(-1_000), "ok")
+        self.assertEqual(status(-TIMESTAMP_CLOCK_SKEW_MS), "ok")
+        self.assertEqual(status(-TIMESTAMP_CLOCK_SKEW_MS - 1), "fail")
+
     def test_variants(self):
         self.assertEqual(len(VECTORS["variants"]), 28)
         for v in VECTORS["variants"]:

@@ -54,6 +54,8 @@ STEP_TITLES = {
     "audit": "Jurnalul de audit, cu lanțul lui de hash-uri",
 }
 MAX_LISTED_FAILURES = 50
+# Cât poate fi ora mărcii de timp înaintea ultimului buletin marcat (ceasul serverului față de cel al autorității), SPECIFICATIE §16.3
+TIMESTAMP_CLOCK_SKEW_MS = 5 * 60_000
 
 
 class BundleError(ValueError):
@@ -336,8 +338,8 @@ def verify_election(
                 marked = parse_date_ms(get(ts, "genTime"))
                 if marked is None:
                     stamp.fail(where, "Ora mărcii nu e validă")
-                elif last is not None and marked < last:
-                    stamp.fail(where, "Ora mărcii e mai veche decât ultimul buletin marcat")
+                elif last is not None and marked + TIMESTAMP_CLOCK_SKEW_MS < last:
+                    stamp.fail(where, "Ora mărcii e mai veche decât ultimul buletin marcat (cu mai mult de 5 minute, diferența admisă între ceasuri)")
         except Exception as err:
             stamp.fail(where, f"Marcă malformată: {err}")
 

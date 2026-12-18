@@ -113,6 +113,7 @@ export {
 export {
   verifyElection,
   STEP_TITLES,
+  TIMESTAMP_CLOCK_SKEW_MS,
   type AuditBundle,
   type VerificationReport,
   type VerificationStep,

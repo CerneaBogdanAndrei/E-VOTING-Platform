@@ -470,7 +470,7 @@ Cu `prev = genesis(e)`, pentru fiecare intrare `k = 0, 1, …` (locul: „buleti
 ### 16.3 Pasul 1b: marca de timp
 
 - Fără `timestamp`: pasul e `skipped`, sau `fail` dacă marca e obligatorie și `finished`.
-- Altfel: `boardSeq` trebuie să fie întreg în `[0, numărul de intrări]`; `boardHead` trebuie să fie hash-ul intrării `boardSeq` (`genesis(e)` pentru 0); dacă `finished`, `boardSeq` trebuie să fie chiar numărul de intrări. Dacă acestea trec, se verifică marca (§14) cu declarația `LP("evoting/v2/board-timestamp", e, str(boardSeq), boardHead)`; fiecare problemă a ei e o problemă a pasului. Apoi `genTime` trebuie să fie o dată validă și, dacă `boardSeq > 0` și `receivedAt` al intrării `boardSeq` e valid, nu mai veche decât el.
+- Altfel: `boardSeq` trebuie să fie întreg în `[0, numărul de intrări]`; `boardHead` trebuie să fie hash-ul intrării `boardSeq` (`genesis(e)` pentru 0); dacă `finished`, `boardSeq` trebuie să fie chiar numărul de intrări. Dacă acestea trec, se verifică marca (§14) cu declarația `LP("evoting/v2/board-timestamp", e, str(boardSeq), boardHead)`; fiecare problemă a ei e o problemă a pasului. Apoi `genTime` trebuie să fie o dată validă și, dacă `boardSeq > 0` și `receivedAt` al intrării `boardSeq` e valid, nu mai veche decât el **cu mai mult de 5 minute** (`genTime + 300 000 ms ≥ receivedAt`). Toleranța acoperă diferența dintre ceasul serverului (care scrie `receivedAt`) și cel al autorității de timp, plus rotunjirea la secundă pe care o fac multe autorități: un server cinstit care închide votul imediat după ultimul buletin nu trebuie să pice. Ce garantează marca (registrul cu acest hash exista la `genTime`) nu depinde de toleranță.
 
 ### 16.4 Pasul 2: credentialele și semnăturile
 

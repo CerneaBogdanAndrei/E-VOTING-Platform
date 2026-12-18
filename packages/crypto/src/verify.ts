@@ -141,6 +141,14 @@ export const STEP_TITLES: Record<StepId, string> = {
 
 const MAX_LISTED_FAILURES = 50
 
+/**
+ * Cât poate fi ora mărcii de timp înaintea ultimului buletin marcat: ora primirii o scrie ceasul serverului, iar ora
+ * mărcii pe cel al autorității de timp, deci pot diferi cu câteva secunde (multe autorități rotunjesc și la secundă).
+ * Un server cinstit care închide votul imediat după ultimul buletin, cu ceasul puțin înainte, nu trebuie să pice;
+ * ce garantează marca (registrul exista la ora ei, cu acest hash) nu depinde de această toleranță.
+ */
+export const TIMESTAMP_CLOCK_SKEW_MS = 5 * 60_000
+
 /** Criptotextele unei intrări, ca text (null dacă intrarea nu are forma așteptată; asta o raportează alt pas). */
 function ballotContentKey(e: BoardEntry | undefined): string | null {
   if (!e || !Array.isArray(e.ciphertexts)) return null
@@ -338,7 +346,9 @@ export async function verifyElection(bundle: AuditBundle, options: VerifyOptions
         const last = ts.boardSeq > 0 ? Date.parse(board[ts.boardSeq - 1]?.receivedAt) : NaN
         const marked = Date.parse(ts.genTime)
         if (Number.isNaN(marked)) fail(stamp, where, 'Ora mărcii nu e validă')
-        else if (!Number.isNaN(last) && marked < last) fail(stamp, where, 'Ora mărcii e mai veche decât ultimul buletin marcat')
+        else if (!Number.isNaN(last) && marked + TIMESTAMP_CLOCK_SKEW_MS < last) {
+          fail(stamp, where, 'Ora mărcii e mai veche decât ultimul buletin marcat (cu mai mult de 5 minute, diferența admisă între ceasuri)')
+        }
       }
     } catch (err) {
       fail(stamp, where, `Marcă malformată: ${errorText(err)}`)

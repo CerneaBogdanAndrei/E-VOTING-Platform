@@ -20,6 +20,7 @@ import {
   lengthPrefixed,
   matchesCommitment,
   sha256Hex,
+  TIMESTAMP_CLOCK_SKEW_MS,
   verifyElection,
   type AuditBundle,
   type AuditChainEntry,
@@ -136,6 +137,23 @@ describe('protocolul 2', () => {
     const plain = await verifyElection(bundle)
     assert.equal(plain.ok, true)
     assert.equal(plain.steps.find((s) => s.id === 'timestamp')!.status, 'skipped')
+  })
+
+  it('verificatorul: ora mărcii poate fi cu puțin înaintea ultimului buletin (ceasuri diferite), nu cu mult', async () => {
+    const ok = { ok: true, details: [], problems: [] }
+    const at = (bundle: AuditBundle, deltaMs: number) => {
+      const last = Date.parse(bundle.board.at(-1)!.receivedAt)
+      bundle.timestamp = { ...bundle.timestamp!, genTime: new Date(last + deltaMs).toISOString() }
+      return bundle
+    }
+    const step = async (bundle: AuditBundle) => (await verifyElection(bundle, { timestamp: async () => ok })).steps.find((s) => s.id === 'timestamp')!
+    // ceasul serverului cu o secundă înainte (sau autoritatea care rotunjește la secundă): trece
+    assert.equal((await step(at(v2Bundle(), -1_000))).status, 'ok')
+    assert.equal((await step(at(v2Bundle(), -TIMESTAMP_CLOCK_SKEW_MS))).status, 'ok')
+    // marca cu mult înaintea buletinelor pe care le acoperă: pică, cu motivul
+    const late = await step(at(v2Bundle(), -TIMESTAMP_CLOCK_SKEW_MS - 1))
+    assert.equal(late.status, 'fail')
+    assert.match(late.failures[0].message, /mai veche decât ultimul buletin/)
   })
 
   it('verificatorul: o cheie care nu corespunde angajamentului pică', async () => {
