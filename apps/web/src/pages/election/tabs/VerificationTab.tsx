@@ -175,6 +175,10 @@ export function VerificationTab({ election }: { election: Election }) {
           <code className="mono">
             npx evoting-verify --api {server.url} --election {election.id}
           </code>
+          . Cu verificatorul independent, scris în Python doar după specificația protocolului (tools/verifier-python):{' '}
+          <code className="mono">
+            python -m evoting_verify --api {server.url} --election {election.id}
+          </code>
         </p>
       )}
     </section>

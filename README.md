@@ -51,13 +51,13 @@ scripts/            versiunea (version.mjs), CHANGELOG-ul, licențele terților,
 ```bash
 npm install && npm run build
 npm run lint && npm run format:check
-npm test                                   # 84 + 71 de teste unitare, 98 pentru server (67 end-to-end pe PostgreSQL), 33 pentru site
+npm test                                   # 85 + 71 de teste unitare, 99 pentru server (68 end-to-end pe PostgreSQL), 33 pentru site
 
 npm run dev -w @evoting/web                # site-ul, cu serverul integrat: http://localhost:5173
 cd apps/mobile && npm ci && npm test             # aplicația mobilă: 33 de teste (pe telefon, APK-ul de mai jos)
 
 pip install -r tools/verifier-python/requirements.txt   # verificatorul independent (Python 3.10+)
-python -m unittest discover -s tools/verifier-python/tests   # 39 de teste pe docs/test-vectors.json
+python -m unittest discover -s tools/verifier-python/tests   # 40 de teste pe docs/test-vectors.json
 
 cp .env.example .env && docker compose up --build # tot sistemul, ca în producție: https://localhost (API la /api)
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build   # demo: și web :8080, API :3000, cipuri de test

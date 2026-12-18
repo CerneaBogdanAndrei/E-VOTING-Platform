@@ -2,7 +2,7 @@
 
 Acest fișier explică **tot** proiectul, pas cu pas, pentru cineva care n-a mai văzut codul și nu știe nici criptografie, nici programare web. Explică ce face sistemul, ideile matematice din spate, fiecare tehnologie și de ce a fost aleasă, fiecare folder și fiecare fișier, drumul unui vot prin cod, baza de date, securitatea, testele, cum pornești totul și ce te pot întreba la susținere.
 
-> Starea descrisă: **18 decembrie 2026**, după reorganizarea codului (16 nov.), etapele de dezvoltare din noiembrie, mutarea bazei pe Supabase (2 dec.), runda din 3 decembrie (mai multe scrutine pe același buletin, revotul, trustees t-din-n, autoritatea de înregistrare separată, cvorumul, anularea, certificatele CSCA ale României, scalarea, notificările și testele aplicației; Partea 9, de la 9.29), aplicația refăcută ca produs (3 dec. seara, 9.41), aspectul ei nou (4 dec., 9.47) tema întunecată, cu ștampila „VOTAT” și fontul Atkinson Hyperlegible (4 dec. seara, 9.49) și site-ul refăcut, cu varianta de telefon, tema întunecată și bug-urile reparate (6 dec., 9.52), apoi tema întunecată după Material Design și amprenta de culoare a hash-urilor (6 dec. seara, 9.55) panoul comisiei mai sigur, cu revocarea confirmată și „Copiază” (7 dec., 9.56), și paginile publice verificate pe ecran, cu verdictul corect pe un scrutin încă deschis (7 dec., 9.57), apoi votul electronic ca un canal în plus pe lângă votul la secție, cu lista celor care au votat electronic, și accesibilitatea aplicației (12 dec., 2.22 și 9.58), iar pe 15 decembrie limitarea de rată comună instanțelor, protecția anti-clonare a cipului (Chip Authentication și Active Authentication, ICAO 9303), auditul criptografic, APK-ul publicat ca Release și curățenia documentației (9.59), iar pe 16 și 17 decembrie pregătirea versiunii 1.0 (9.60, 9.61, 9.62: sesiunile comisiei și confirmarea dublă, revocarea certificatelor, cipul care semnează provocarea serverului, exportul rezultatelor; 9.63: ștergerea completă a profilului, cheile de vot legate de deblocare, verificarea finală automată, actualizarea, confidențialitatea, R8), iar pe 18 decembrie specificația protocolului, vectorii de test și verificatorul independent în Python (9.64). Toate cifrele de aici (teste, tabele, rute) sunt numărate pe codul de acum. Diagramele sunt în `DIAGRAME.md`.
+> Starea descrisă: **18 decembrie 2026**, după reorganizarea codului (16 nov.), etapele de dezvoltare din noiembrie, mutarea bazei pe Supabase (2 dec.), runda din 3 decembrie (mai multe scrutine pe același buletin, revotul, trustees t-din-n, autoritatea de înregistrare separată, cvorumul, anularea, certificatele CSCA ale României, scalarea, notificările și testele aplicației; Partea 9, de la 9.29), aplicația refăcută ca produs (3 dec. seara, 9.41), aspectul ei nou (4 dec., 9.47) tema întunecată, cu ștampila „VOTAT” și fontul Atkinson Hyperlegible (4 dec. seara, 9.49) și site-ul refăcut, cu varianta de telefon, tema întunecată și bug-urile reparate (6 dec., 9.52), apoi tema întunecată după Material Design și amprenta de culoare a hash-urilor (6 dec. seara, 9.55) panoul comisiei mai sigur, cu revocarea confirmată și „Copiază” (7 dec., 9.56), și paginile publice verificate pe ecran, cu verdictul corect pe un scrutin încă deschis (7 dec., 9.57), apoi votul electronic ca un canal în plus pe lângă votul la secție, cu lista celor care au votat electronic, și accesibilitatea aplicației (12 dec., 2.22 și 9.58), iar pe 15 decembrie limitarea de rată comună instanțelor, protecția anti-clonare a cipului (Chip Authentication și Active Authentication, ICAO 9303), auditul criptografic, APK-ul publicat ca Release și curățenia documentației (9.59), iar pe 16 și 17 decembrie pregătirea versiunii 1.0 (9.60, 9.61, 9.62: sesiunile comisiei și confirmarea dublă, revocarea certificatelor, cipul care semnează provocarea serverului, exportul rezultatelor; 9.63: ștergerea completă a profilului, cheile de vot legate de deblocare, verificarea finală automată, actualizarea, confidențialitatea, R8), iar pe 18 decembrie specificația protocolului, vectorii de test și verificatorul independent în Python (9.64), apoi verificarea finală și versiunea 1.0.0 (9.65). Toate cifrele de aici (teste, tabele, rute) sunt numărate pe codul de acum. Diagramele sunt în `DIAGRAME.md`.
 
 ## Cum să folosești ghidul
 
@@ -838,7 +838,7 @@ NestJS + PostgreSQL. Un folder per modul (o „responsabilitate”). Fiecare mod
 | `test/crl.test.ts` | 6 teste, fără bază: CRL-ul PKI-ului de test (DSC valid trece, cel revocat pică), CRL semnat de altcineva, CRL vechi, CSCA revocat, `CRL_REQUIRED`, încărcarea din director, descărcarea cu cache de pe un server HTTP local. |
 | `test/interval.e2e.test.ts` | 5 teste: vot înainte de deschidere, scrutin cu închiderea în trecut, voturi simultane cu ore crescătoare, ceasuri diferite, închiderea automată. |
 | `test/commission.e2e.test.ts` | 8 teste: membrii și rolurile, modificarea și ștergerea, votul alb, scoaterea din lista de eligibili, scrutinul „doar NFC”, cipul original (semnătura lui verificată, copia refuzată), cvorumul și anularea (și trigger-ul stării finale). |
-| `test/rate-limit.e2e.test.ts` | 5 teste: ghicirea token-ului oprită cu 429, rutele publice neafectate, `/health` (și baza), blocarea păstrată după repornire și văzută de altă instanță, două instanțe care împart aceeași limită. |
+| `test/rate-limit.e2e.test.ts` | 6 teste: ghicirea token-ului oprită cu 429, `RATE_LIMIT=off` oprește și limita strictă, rutele publice neafectate, `/health` (și baza), blocarea păstrată după repornire și văzută de altă instanță, două instanțe care împart aceeași limită. |
 | `test/config.test.ts` | 3 teste, fără bază: în producție, `SESSION_SECRET` și `CORS_ORIGINS` sunt obligatorii. |
 | `test/chip-auth.test.ts` | 4 teste, fără bază: Active Authentication cu ECDSA și cu RSA (ISO 9796-2), o cheie de necitit, DG14. |
 | `test/database.e2e.test.ts` | 6 teste, „ca în producție”: `schema.sql` creează exact schema migrărilor; trei migrări pornite deodată; conexiuni libere tăiate de server; o tranzacție tăiată în plină desfășurare; înregistrări simultane (aceeași persoană de pe două telefoane); o parolă cu caractere speciale dată prin `DATABASE_PASSWORD`. |
@@ -2007,6 +2007,53 @@ Până acum, verificabilitatea depindea de un singur verificator, scris de aceea
 
 Testele: de la 318 la **319** în JavaScript (serverul are 98, dintre care 67 pe PostgreSQL: testul cap-coadă cu verificatorul în Python), plus **39 de teste Python** ale verificatorului independent.
 
+## 9.65 Versiunea 1.0.0: verificarea finală
+
+Faza a șasea a rulat tot, a încercat sistemul cap-coadă ca un utilizator și a trecut CHANGELOG-ul la **`## [1.0.0] - 2026-12-18`**.
+
+**Ce s-a rulat:**
+
+- toate testele: criptografie, API, server pe PostgreSQL (cu Docker), site, aplicația mobilă (și tipurile ei), verificatorul în Python;
+- lint, formatarea, build-ul (și al site-ului), tipurile, licențele, versiunea (`version.mjs check --tag v1.0.0`, ca workflow-ul „Lansare”), CHANGELOG-ul, vectorii de test;
+- `docker compose config` pe ambele fișiere: în producție doar Caddy publică porturi (80, 443), în varianta de dezvoltare se adaugă 3000 și 8080;
+- `caddy validate` (cu `localhost` și cu un domeniu real) și `nginx -t` pe șablonul site-ului (API pe același server și pe altul), în containerele `caddy:2-alpine` și `nginx:1.27-alpine`;
+- `actionlint` pe workflow-uri: nicio eroare, doar două observații informative (`ls` pe directorul `build-tools`, corect acolo).
+
+**Cap-coadă, pe serverul real, cu o bază de unică folosință și marca de timp de la FreeTSA (prin internet):**
+
+- **Simulatorul**, cu 40 de alegători (11 cu cipuri NFC de test). Rezultatul publicat e exact cel simulat.
+- **Panoul comisiei, în Chrome:** intrarea cu sesiune, un scrutin nou cu vot alb, revot și prag 2 din 3, ceremonia automată („Mod rapid”: angajamente, chei, părți confirmate de toți trei, fișierul de chei criptat), deschiderea (refuzată corect cu lista de eligibili goală), cinci voturi, un buletin auditat verificat pe site după cod (scris cu litere mici și cratimă), închiderea și „Decriptare automată” din fișierul de chei (doi trustees, combinați prin Lagrange).
+- **Același verdict de trei ori:** pe ambele scrutine, verificarea publică din browser (pe 16 Web Workers), verificatorul în Node și cel independent în Python trec toți pașii, inclusiv marca FreeTSA verificată până la rădăcina ei. Auditul Benaloh trece și în Python.
+
+**Ce a găsit și s-a reparat:**
+
+1. **`RATE_LIMIT=off` nu oprea limita strictă.** În @nestjs/throttler, `skipIf`-ul unei trepte îl înlocuiește pe cel global, deci treapta strictă (30 de cereri pe minut pe rută) rămânea pornită, iar simulatorul se oprea cu 429 la a 31-a înregistrare. Acum fiecare treaptă ține cont de setare (`common/throttle.ts`), cu un test nou.
+2. **Marca de timp și ceasurile.** Ceasul calculatorului era cu ~1 s înainte, iar votul s-a închis imediat după ultimul buletin. Ora semnată de FreeTSA (exactă) a ieșit cu 0,4 s înaintea orei de primire a ultimului buletin, iar verificatorul pica pe un server cinstit. Ar fi apărut și în verificarea finală din aplicație, iar multe autorități rotunjesc la secundă. Acum ora mărcii poate fi cu cel mult 5 minute înaintea ultimului buletin (`TIMESTAMP_CLOCK_SKEW_MS`), la fel în TypeScript, în Python și în specificație (§16.3), cu câte un test. Ce garantează marca (registrul cu acest hash exista la ora ei) nu depinde de toleranță.
+3. **Pachetul cu cheile ceremoniei** (`<ID>-chei-trustees.json`) e ignorat de git, ca fișierele de cheie ale CLI-ului.
+4. **Pagina „Verificare publică”** arată și comanda verificatorului independent (`python -m evoting_verify --api … --election …`).
+
+**Observat, dar nu e o eroare:** „Deschide votul” înainte de ora de deschidere pune scrutinul în starea „deschis” (înscrierea merge), dar votul începe tot la ora setată, cum arată și pagina („Votul începe pe …”) și cum cere testul `interval.e2e`.
+
+**Cheile trustees, pe scurt:**
+
+- **Modul rapid** (din panou): „Mod rapid: generează automat cheile tuturor trustees”, cu o parolă. Se descarcă fișierul cu toate cheile, criptat. După închidere: „Decriptare automată”, cu fișierul și parola.
+- **Separat** (fiecare trustee pe calculatorul lui): `npx evoting-trustee keygen … --encrypt` (publică angajamentul și așteaptă, sau `--no-wait` urmat de `reveal`); la t-din-n, `share` și `confirm`; după închidere, `decrypt`.
+- Fișierul modului rapid se poate decripta și din linia de comandă: `npx evoting-trustee decrypt --bundle <ID>-chei-trustees.json`.
+
+**Pașii rămași pentru autor** (nu se pot face din cod):
+
+1. Cheia de semnare a aplicației: `node scripts/generate-release-keystore.mjs`, apoi cele patru `gh secret set` afișate de script (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). Directorul `~/.evoting-release` se păstrează cu o copie de siguranță (fără el, nicio actualizare nu se mai poate semna). Primul APK semnat cu cheia nouă cere o singură dezinstalare a aplicației vechi.
+2. APK-ul release cu R8, pe telefon (Actions → Android APK → Run workflow → „publicare: test”). De încercat:
+   - citirea cipului (PACE, DG15, Active Authentication cu provocarea serverului la un scrutin „doar NFC”);
+   - camera;
+   - blocarea cu amprentă și seiful cheilor (votul cu blocarea pornită, apoi oprirea ei);
+   - FLAG_SECURE (captura de ecran pe ecranul de vot trebuie refuzată);
+   - „Șterge profilul”.
+3. `npm run crl -w @evoting/backend`, când serverul `pasapoarte.mai.gov.ro` răspunde (pe 17 decembrie dădea 502).
+4. Tag-ul: `git tag v1.0.0 && git push origin v1.0.0`; workflow-ul „Lansare” publică Release-ul cu APK-ul semnat.
+
+Testele: **321** în JavaScript (criptografie 85, API 71, server 99, dintre care 68 pe PostgreSQL, site 33, aplicația mobilă 33), plus **40** în Python.
+
 ---
 
 # Partea 10. Cum pornești și folosești totul, pas cu pas
@@ -2055,11 +2102,11 @@ TEST_DATABASE_URL=postgres://evoting:evoting@localhost:5433/evoting_test npm tes
 $env:TEST_DATABASE_URL = "postgres://evoting:evoting@localhost:5433/evoting_test"; npm test
 ```
 
-Rezultatul așteptat: **84 + 71 + 98 = 253 de teste** (criptografie, API, server) **plus 33 de teste ale site-ului** (Vitest), deci **286**, toate trecute; cele 33 ale aplicației mobile se rulează separat (`cd apps/mobile && npm test`). Testul cap-coadă al verificatorului în Python e sărit dacă nu găsește Python cu `cryptography` și `asn1crypto` (variabila `PYTHON` alege interpretorul). Vectorii de test și verificatorul în Python:
+Rezultatul așteptat: **85 + 71 + 99 = 255 de teste** (criptografie, API, server) **plus 33 de teste ale site-ului** (Vitest), deci **288**, toate trecute; cele 33 ale aplicației mobile se rulează separat (`cd apps/mobile && npm test`). Testul cap-coadă al verificatorului în Python e sărit dacă nu găsește Python cu `cryptography` și `asn1crypto` (variabila `PYTHON` alege interpretorul). Vectorii de test și verificatorul în Python:
 
 ```bash
 node scripts/test-vectors.mjs --check                          # vectorii corespund implementării
-python -m unittest discover -s tools/verifier-python/tests     # 39 de teste
+python -m unittest discover -s tools/verifier-python/tests     # 40 de teste
 ```
  Doar testele site-ului: `npm test -w @evoting/web` (după `npm run build:packages`). Atenție: testele **golesc** baza de test la fiecare rulare, deci nu folosi o bază cu date de păstrat (niciodată baza de pe Supabase).
 
@@ -2338,22 +2385,22 @@ Ca să se vadă pe proiector cum votul de pe telefon ajunge în panoul comisiei,
 
 # Partea 11. Testele: ce verifică fiecare
 
-Un **test automat** e un mic program care folosește codul proiectului și verifică un rezultat așteptat („buletinul cu două voturi trebuie respins”). Dacă o modificare strică ceva, testul pică. Proiectul are **319 teste** în JavaScript (253 pentru criptografie, API și server, 33 pentru site, 33 pentru aplicația mobilă), rulate cu `npm test` (aplicația mobilă separat, cu `cd apps/mobile && npm test`), plus **39 de teste Python** ale verificatorului independent (`python -m unittest discover -s tools/verifier-python/tests`), toate rulate și la fiecare `git push`, de GitHub Actions.
+Un **test automat** e un mic program care folosește codul proiectului și verifică un rezultat așteptat („buletinul cu două voturi trebuie respins”). Dacă o modificare strică ceva, testul pică. Proiectul are **321 de teste** în JavaScript (255 pentru criptografie, API și server, 33 pentru site, 33 pentru aplicația mobilă), rulate cu `npm test` (aplicația mobilă separat, cu `cd apps/mobile && npm test`), plus **40 de teste Python** ale verificatorului independent (`python -m unittest discover -s tools/verifier-python/tests`), toate rulate și la fiecare `git push`, de GitHub Actions.
 
 | Suită | Teste | Rulează pe |
 | --- | --- | --- |
-| `packages/crypto` | 84 | doar matematica, fără server (inclusiv protocolul 2: angajamentele cheilor, jurnalul cu lanț, marca de timp în verificator, t-din-n, scrutinele multiple, revotul și buletinul vechi pus din nou, autoritatea de înregistrare, semnăturile stricte și verificarea pe `worker_threads` reale) |
+| `packages/crypto` | 85 | doar matematica, fără server (inclusiv protocolul 2: angajamentele cheilor, jurnalul cu lanț, marca de timp în verificator, t-din-n, scrutinele multiple, revotul și buletinul vechi pus din nou, autoritatea de înregistrare, semnăturile stricte și verificarea pe `worker_threads` reale) |
 | `packages/api` | 71 | timeout-ul clientului HTTP, verificarea finală, versiunile și compatibilitatea aplicației, exportul rezultatului și `/health` pe serverul integrat, provocarea pentru Active Authentication și DG15 lipsă, fișierul de cheie v3 (AAD) și ceremonia automată cap-coadă, marca de timp RFC 3161 (și un răspuns real al FreeTSA), buletinele auditate, ștergerea datelor de identitate, parserele de identitate, rezultatul Chip Authentication și Active Authentication pe înțeles, formatările în română (și amprenta de culoare a hash-urilor), măsurătorile de pe telefon și serverul integrat (și datele păstrate între porniri, cine a votat electronic) |
-| `apps/backend` | 98 | serverul real, pornit pe un PostgreSQL real (67: și sesiunile comisiei, confirmarea dublă, Active Authentication cu provocarea serverului, verificatorul în Python pe un scrutin complet); testele CLI rulează programele ca procese separate; 31 de teste fără bază (opțiunile conexiunii, configurarea de producție și PKI-ul de test refuzat, Active Authentication, listele de revocare, scriptul SQL, `/health`, copia de siguranță, lista CSCA) |
+| `apps/backend` | 99 | serverul real, pornit pe un PostgreSQL real (68: și sesiunile comisiei, confirmarea dublă, Active Authentication cu provocarea serverului, verificatorul în Python pe un scrutin complet); testele CLI rulează programele ca procese separate; 31 de teste fără bază (opțiunile conexiunii, configurarea de producție și PKI-ul de test refuzat, Active Authentication, listele de revocare, scriptul SQL, `/health`, copia de siguranță, lista CSCA) |
 | `apps/web` | 33 | site-ul întreg, cu rutele reale, într-un browser simulat (jsdom), pe serverul integrat; antetele de securitate din nginx și Caddy |
 | `apps/mobile` | 33 | componentele și logica aplicației (jest-expo, React Native Testing Library), pe serverul integrat, plus accesibilitatea (textul mărit, TalkBack, ajutorul pentru cip) și ecranul de eroare |
-| `tools/verifier-python` | 39 | verificatorul independent, în Python: toți vectorii de test (primitivele, dovezile, DKG, mărcile de timp, cele 30 de scrutine, pas cu pas ca verificatorul în TypeScript) și linia de comandă |
+| `tools/verifier-python` | 40 | verificatorul independent, în Python: toți vectorii de test (primitivele, dovezile, DKG, mărcile de timp, cele 30 de scrutine, pas cu pas ca verificatorul în TypeScript) și linia de comandă |
 
 Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, îi trimit cereri HTTP adevărate și verifică inclusiv ce a ajuns în baza de date.
 
-## 11.1 `packages/crypto` (84)
+## 11.1 `packages/crypto` (85)
 
-**`protocol-v2.test.ts` (8):** codificarea cu lungimi (4 octeți big-endian, apoi UTF-8); pseudonimul CNP diferit la fiecare scrutin, refăcut cu HMAC-SHA256 obișnuit, și amprenta veche păstrată la protocolul 1; angajamentul cheii se potrivește doar cu cheia, trustee-ul și scrutinul angajate; lanțul jurnalului prinde o intrare modificată, scoasă sau copiată în alt scrutin; un scrutin în protocolul 2 trece toți cei opt pași (marca de timp verificată de funcția injectată, cu amprenta corectă); o cheie care nu corespunde angajamentului pică; o cheie dezvăluită înaintea ultimului angajament e prinsă în jurnal; jurnalul lipsă și o marcă de timp pe alt registru pică.
+**`protocol-v2.test.ts` (9):** codificarea cu lungimi (4 octeți big-endian, apoi UTF-8); pseudonimul CNP diferit la fiecare scrutin, refăcut cu HMAC-SHA256 obișnuit, și amprenta veche păstrată la protocolul 1; angajamentul cheii se potrivește doar cu cheia, trustee-ul și scrutinul angajate; lanțul jurnalului prinde o intrare modificată, scoasă sau copiată în alt scrutin; un scrutin în protocolul 2 trece toți cei opt pași (marca de timp verificată de funcția injectată, cu amprenta corectă); ora mărcii poate fi cu cel mult 5 minute înaintea ultimului buletin (ceasuri diferite), nu mai mult; o cheie care nu corespunde angajamentului pică; o cheie dezvăluită înaintea ultimului angajament e prinsă în jurnal; jurnalul lipsă și o marcă de timp pe alt registru pică.
 
 **`encoding.test.ts` (6):** JSON-ul canonic nu depinde de ordinea cheilor; ignoră câmpurile `undefined` și respinge valorile instabile; HMAC-SHA256 respectă vectorul de test oficial RFC 4231; HMAC(CNP) diferă la chei diferite și e același la aceeași cheie; scalarii se codifică reversibil, iar valorile ≥ q sunt respinse; hex-ul de lungime greșită sau cu caractere invalide e respins.
 
@@ -2401,7 +2448,7 @@ Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, �
 
 **`format.test.ts` (6):** acordul numeralelor („1 cheie”, „2 chei”, „20 de chei”, „105 voturi”, „120 de voturi”); duratele („45 de minute”, „21 de ore”, „2 zile și 3 ore”); procentele și zecimalele cu virgulă („58,2%”, „60%”); data completă, cu anul, pentru procesul-verbal; faza intervalului, cu marginile incluse.
 
-## 11.3 `apps/backend` (98, dintre care 67 pe PostgreSQL)
+## 11.3 `apps/backend` (99, dintre care 68 pe PostgreSQL)
 
 **`election-flow.e2e.test.ts` (18), un scrutin cap-coadă:**
 
@@ -2428,7 +2475,7 @@ Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, �
 
 **`commission.e2e.test.ts` (8):** cipul original (semnătura Active Authentication verificată de server, o provocare schimbată și un DG15 străin refuzate, Chip Authentication notată, jurnalul); membrii comisiei (token propriu, observatorul doar citește, revocarea, actorul din jurnal); modificarea și ștergerea doar în configurare; votul alb, numărat separat; scoaterea din lista de eligibili (observatorul refuzat, înregistrarea nevotată ștearsă, votul păstrat, persoana scoasă nu mai votează și nu se mai înregistrează, re-adăugarea, jurnalul fără CNP-uri, refuz după închidere, verificatorul public trece); scrutinul „doar NFC” (OCR refuzat, un cip de test semnat acceptat, setarea schimbată doar în configurare, jurnalul).
 
-**`rate-limit.e2e.test.ts` (5):** ghicirea token-ului comisiei e oprită după câteva încercări (429); rutele publice nu sunt afectate; `/health` răspunde fără token și verifică și baza; blocarea e în bază (rămâne după repornire, o vede altă instanță, cheia e un hash); două instanțe împart aceeași limită.
+**`rate-limit.e2e.test.ts` (6):** ghicirea token-ului comisiei e oprită după câteva încercări (429); cu `RATE_LIMIT=off` nu se aplică nicio limită, nici cea strictă; rutele publice nu sunt afectate; `/health` răspunde fără token și verifică și baza; blocarea e în bază (rămâne după repornire, o vede altă instanță, cheia e un hash); două instanțe împart aceeași limită.
 
 **`timestamps.e2e.test.ts` (5):** la închidere, registrul primește marca autorității de test, verificată până la rădăcina ei (și refuzată fără ea); cu autoritatea indisponibilă, închiderea merge, iar marca se obține la reîncercare; marca primită și jurnalul nu se pot schimba sau șterge nici direct în bază, iar o intrare scrisă direct în jurnal primește și ea hash-ul ei; cu `TSA_URL=off`, pasul e sărit; buletinele auditate: doar cu votul deschis, găsite după cod, fără identitate în bază, o minciună rămâne vizibilă.
 
@@ -2486,9 +2533,9 @@ Testele serverului se numesc **end-to-end** (e2e): pornesc serverul adevărat, �
 
 **`crash.test.tsx` (3):** o eroare la randare apare pe ecranul de eroare, cu mesajul, iar „Încearcă din nou” redă aplicația; o eroare fatală din afara randării ajunge pe același ecran, iar cele nefatale merg mai departe la handler-ul de dinainte; în dezvoltare, handler-ul nu se schimbă (rămâne ecranul roșu al React Native).
 
-## 11.4.2 `tools/verifier-python` (39, unittest)
+## 11.4.2 `tools/verifier-python` (40, unittest)
 
-**`test_vectors.py` (32):** grupul (q, G, identitatea, RFC 9496 A.1 și A.2, adunări, scalari valizi și nevalizi, reducerea a 64 de octeți); codificările (JSON canonic cu ordinea UTF-16, LP, `hashToScalar` cu lungimi UTF-16, SHA-256); Ed25519 (RFC 8032, cazurile refuzate de verificarea strictă, cheile de credential); ElGamal și cele trei dovezi, fiecare și cu o variantă stricată; cheia și angajamentul unui trustee; buletinele (rezumatul, semnătura, hash-ul, dovezile, auditul Benaloh și o minciună prinsă); registrul, declarația mărcii, jurnalul; mesajele semnate și pseudonimul CNP; DKG (împărțirile, măștile, cheile de verificare, contestațiile); Lagrange și baby-step giant-step; fișierul de cheie v3 deschis cu `cryptography` (și AAD-ul schimbat, refuzat); marca reală FreeTSA și cea a autorității de test (BER), cu altă declarație, fără rădăcină, stricată sau cu ora publicată diferită; **cele 2 scrutine complete și cele 28 de variante**, cu aceeași stare a fiecărui pas ca verificatorul în TypeScript.
+**`test_vectors.py` (33):** grupul (q, G, identitatea, RFC 9496 A.1 și A.2, adunări, scalari valizi și nevalizi, reducerea a 64 de octeți); codificările (JSON canonic cu ordinea UTF-16, LP, `hashToScalar` cu lungimi UTF-16, SHA-256); Ed25519 (RFC 8032, cazurile refuzate de verificarea strictă, cheile de credential); ElGamal și cele trei dovezi, fiecare și cu o variantă stricată; cheia și angajamentul unui trustee; buletinele (rezumatul, semnătura, hash-ul, dovezile, auditul Benaloh și o minciună prinsă); registrul, declarația mărcii, jurnalul; mesajele semnate și pseudonimul CNP; DKG (împărțirile, măștile, cheile de verificare, contestațiile); Lagrange și baby-step giant-step; fișierul de cheie v3 deschis cu `cryptography` (și AAD-ul schimbat, refuzat); marca reală FreeTSA și cea a autorității de test (BER), cu altă declarație, fără rădăcină, stricată sau cu ora publicată diferită; **cele 2 scrutine complete și cele 28 de variante**, cu aceeași stare a fiecărui pas ca verificatorul în TypeScript; toleranța de 5 minute dintre ora mărcii și ultimul buletin.
 
 **`test_cli.py` (7):** pachetul valid dă 0 și „REZULTATUL ESTE VERIFICAT”; cel modificat dă 1; JSON stricat, un pachet incomplet, un fișier lipsă, lipsa argumentelor și un `--head` greșit dau 2; raportul JSON, cu pașii în ordine, și `--head` (corect, apoi greșit); `--require-timestamp` fără marcă; fluxul NDJSON (complet trece, întrerupt dă 2); `audit-ballot` (corect 0, minciuna 1, date incomplete 2).
 

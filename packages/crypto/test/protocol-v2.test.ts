@@ -20,6 +20,7 @@ import {
   lengthPrefixed,
   matchesCommitment,
   sha256Hex,
+  TIMESTAMP_CLOCK_SKEW_MS,
   verifyElection,
   type AuditBundle,
   type AuditChainEntry,
@@ -100,7 +101,9 @@ describe('protocolul 2', () => {
     assert.equal(log[1].hash, auditEntryHash('scrutin-v2', log[1]))
 
     const edited = clone(log)
-    edited[2].payload = edited[2].payload.replace(/"commitment":"[0-9a-f]/, '"commitment":"0')
+    // altă primă cifră a angajamentului (aleator, deci poate începe chiar cu 0): intrarea e mereu alta
+    edited[2].payload = edited[2].payload.replace(/"commitment":"([0-9a-f])/, (_, c: string) => `"commitment":"${c === '0' ? '1' : '0'}`)
+    assert.notEqual(edited[2].payload, log[2].payload)
     assert.match(checkAuditChain('scrutin-v2', edited)[0].message, /modificată/)
     const removed = log.filter((_, k) => k !== 3)
     assert.ok(checkAuditChain('scrutin-v2', removed).some((p) => /Poziție/.test(p.message)))
@@ -136,6 +139,23 @@ describe('protocolul 2', () => {
     const plain = await verifyElection(bundle)
     assert.equal(plain.ok, true)
     assert.equal(plain.steps.find((s) => s.id === 'timestamp')!.status, 'skipped')
+  })
+
+  it('verificatorul: ora mărcii poate fi cu puțin înaintea ultimului buletin (ceasuri diferite), nu cu mult', async () => {
+    const ok = { ok: true, details: [], problems: [] }
+    const at = (bundle: AuditBundle, deltaMs: number) => {
+      const last = Date.parse(bundle.board.at(-1)!.receivedAt)
+      bundle.timestamp = { ...bundle.timestamp!, genTime: new Date(last + deltaMs).toISOString() }
+      return bundle
+    }
+    const step = async (bundle: AuditBundle) => (await verifyElection(bundle, { timestamp: async () => ok })).steps.find((s) => s.id === 'timestamp')!
+    // ceasul serverului cu o secundă înainte (sau autoritatea care rotunjește la secundă): trece
+    assert.equal((await step(at(v2Bundle(), -1_000))).status, 'ok')
+    assert.equal((await step(at(v2Bundle(), -TIMESTAMP_CLOCK_SKEW_MS))).status, 'ok')
+    // marca cu mult înaintea buletinelor pe care le acoperă: pică, cu motivul
+    const late = await step(at(v2Bundle(), -TIMESTAMP_CLOCK_SKEW_MS - 1))
+    assert.equal(late.status, 'fail')
+    assert.match(late.failures[0].message, /mai veche decât ultimul buletin/)
   })
 
   it('verificatorul: o cheie care nu corespunde angajamentului pică', async () => {

@@ -4,7 +4,9 @@ Toate schimbările importante ale proiectului, pe versiuni. Formatul urmează [K
 
 ## [Unreleased]
 
-Pregătirea versiunii 1.0.0: prima versiune stabilă, după dezvoltarea din 16 noiembrie – 18 decembrie 2026 (descrisă în `docs/GHID-COMPLET.md`, Partea 9).
+## [1.0.0] - 2026-12-18
+
+Prima versiune stabilă, după dezvoltarea din 16 noiembrie – 18 decembrie 2026 (descrisă în `docs/GHID-COMPLET.md`, Partea 9).
 
 ### Securitate
 
@@ -32,6 +34,12 @@ Pregătirea versiunii 1.0.0: prima versiune stabilă, după dezvoltarea din 16 n
 - `docs/test-vectors.json`, generat determinist din implementarea reală de `scripts/test-vectors.mjs` (cu `--check` în CI): primitivele (cu vectorii din RFC 9496 și RFC 8032), dovezile, DKG, fișierul de cheie, două mărci de timp, două scrutine complete și 28 de variante modificate, cu rezultatul așteptat al fiecărui pas.
 - `tools/verifier-python/`: un al doilea verificator, în Python, scris doar după specificație (ristretto255 și Ed25519 de la zero; `cryptography` și `asn1crypto` doar pentru marca de timp), cu raport lizibil sau JSON, coduri de ieșire 0/1/2 și auditul Benaloh. Dă aceleași rezultate ca verificatorul în TypeScript pe toți vectorii; în CI verifică și un scrutin complet desfășurat pe serverul real și pe PostgreSQL.
 - Reparate, găsite de verificatorul în Python: certificatele autorității de timp de test aveau numele codificat ne-DER; funcția care pregătea octeții pentru WebCrypto nu copia corect un `Buffer` din Node. Specificația cere explicit acceptarea formei BER a conținutului mărcii de timp.
+
+### Reparate la verificarea finală
+
+- `RATE_LIMIT=off` oprește acum și limita strictă a rutelor sensibile (în @nestjs/throttler, opțiunea unei trepte o înlocuia pe cea globală), deci simulatorul și măsurătorile nu se mai opresc cu 429.
+- Marca de timp: ora semnată de autoritate poate fi cu cel mult 5 minute înaintea ultimului buletin marcat (diferența dintre ceasul serverului și cel al autorității, rotunjirea la secundă). Înainte, un server cinstit cu ceasul puțin înainte, care închidea votul imediat după ultimul buletin, pica verificarea.
+- Autoritatea de timp de test emite certificate DER, iar octeții pentru WebCrypto se copiază corect și dintr-un `Buffer` din Node (găsite de verificatorul în Python).
 
 ### Trustees
 
@@ -62,4 +70,5 @@ Pregătirea versiunii 1.0.0: prima versiune stabilă, după dezvoltarea din 16 n
 - O singură versiune pentru tot proiectul (`scripts/version.mjs`, verificată în CI); `versionCode` al aplicației Android se calculează din ea (MAJOR·1.000.000 + MINOR·1.000 + PATCH), deci crește la fiecare versiune.
 - Licența proiectului (MIT, `LICENSE`) și licențele componentelor terțe (`THIRD_PARTY_LICENSES.md`, generat de `scripts/third-party-licenses.mjs` și verificat în CI): JMRTD și SCUBA (LGPL-2.1), Bouncy Castle, ML Kit, fonturile Atkinson Hyperlegible (OFL-1.1) și pachetele npm, cu textele integrale. În aplicație: Profil → Licențe; pe site: Despre → Licențe.
 
-[Unreleased]: https://github.com/CerneaBogdanAndrei/E-VOTING-Platform/commits/master
+[Unreleased]: https://github.com/CerneaBogdanAndrei/E-VOTING-Platform/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/CerneaBogdanAndrei/E-VOTING-Platform/releases/tag/v1.0.0
