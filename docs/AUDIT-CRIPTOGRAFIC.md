@@ -1,6 +1,6 @@
 # Auditul codului criptografic
 
-**Data:** 15 decembrie 2026, actualizat pe 18 decembrie (verificarea independentă, secțiunea 4). **Cine:** Claude (asistentul de programare care a scris și codul), la cererea autorului lucrării.
+**Data:** 15 decembrie 2026, actualizat pe 18 decembrie (verificarea independentă, secțiunea 4).
 
 **Limita acestui audit.** E o revizuire internă, făcută riguros, dar nu e un audit independent. Cine a scris codul are aceleași puncte oarbe când îl recitește. Un audit extern (o firmă specializată sau un criptograf care n-a lucrat la proiect) rămâne recomandat înainte de alegeri reale. Pentru o lucrare de licență, documentul arată ce s-a verificat, cum, ce s-a găsit și ce s-a reparat.
 
@@ -142,7 +142,7 @@ Un singur verificator, scris de aceeași persoană ca restul codului, poate avea
 
 **La verificarea finală** (scrutine reale pe server, cu FreeTSA), regula „ora mărcii nu poate fi mai veche decât ultimul buletin” s-a dovedit prea strictă: cu ceasul serverului cu o secundă înainte și închiderea imediat după ultimul vot, un server cinstit pica. Specificația (§16.3) și ambele verificatoare admit acum o diferență de cel mult 5 minute între cele două ceasuri; garanția mărcii (registrul cu acest hash exista la ora ei) nu depinde de ea.
 
-**Limita.** Verificatorul în Python e o implementare independentă (alt limbaj, fără cod comun, scrisă după document), nu un auditor independent: l-a scris tot Claude. Prinde greșelile de implementare și ambiguitățile specificației, nu și o greșeală de proiectare pe care specificația ar descrie-o fidel.
+**Limita.** Verificatorul în Python e o implementare independentă (alt limbaj, fără cod comun, scrisă după document), nu un auditor independent: a fost scris în cadrul aceluiași proiect. Prinde greșelile de implementare și ambiguitățile specificației, nu și o greșeală de proiectare pe care specificația ar descrie-o fidel.
 
 ## 5. Ce a trecut verificarea
 
